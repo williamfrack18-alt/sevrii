@@ -13,7 +13,7 @@ import { previewOk } from "@/lib/preview";
 import { allow, clientIp } from "@/lib/guard";
 import { JOB_SITE_TEXT, STORE_TEXT } from "@/lib/storeI18n";
 import { reachLabel, resolveReach } from "@/lib/reach";
-import { activeOffer, HIDEABLE, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
+import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
 import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, UntilOfferEnds, type MediaItem } from "./StoreParts";
@@ -139,6 +139,7 @@ export default async function PublicBusinessPage({
   // The template gallery in the Store shows the owner their own page in each
   // design (?diseno=…) before they pick one: complete, nothing saved.
   const designParam = typeof sp.diseno === "string" ? sp.diseno : "";
+  // (Only "classic" exists now; an old gallery link still shows the page as is.)
   const trying = isOwner && !editing && (PAGE_DESIGNS as readonly string[]).includes(designParam);
   const ui = editing || (isOwner && !live) ? await getLang() : "es";
   // Payment links the owner turned on (only when their Stripe account can take payments).
@@ -255,14 +256,16 @@ export default async function PublicBusinessPage({
   }
   // Sections the owner chose to hide (in edit mode they stay, dimmed, so they can bring them back).
   const on = (k: PageSection) => editing || trying || !site.hidden.includes(k);
-  // The parts of the first screen that can be hidden too (a blank page starts
-  // with all of them hidden; the owner shows each one when they want it).
-  const onTop = (k: TopPart) => editing || trying || !site.hidden.includes(k);
-  const ghostTop = (k: TopPart) => editing && site.hidden.includes(k);
-  const topTools = (k: TopPart) => (editing ? <SectionTools slug={business.slug} section={k} peers={[]} hidden={site.hidden.includes(k)} ui={ui} fixed /> : null);
-  // Without the photo column the first screen is laid out like "simple".
-  const design: PageDesign = trying ? (designParam as PageDesign) : !onTop("media") ? "simple" : site.design;
-  const blankHint = isOwner && !live && !editing && !trying && site.start === "blank" && HIDEABLE.every((k) => site.hidden.includes(k));
+  // The first screen is Sevrii's fixed template, the same for every page (like
+  // a product page on Amazon or Shopify): photos, title, description, offer,
+  // packages with prices, the chat and the reviews. The owner changes what's
+  // in it (photos, texts, prices, offer), never its layout: nothing there hides
+  // or moves, and there's one design. Sections below it are the owner's to edit.
+  const onTop = (_k: TopPart) => true;
+  const ghostTop = (_k: TopPart) => false;
+  const topTools = (_k: TopPart): React.ReactNode => null;
+  const design: PageDesign = "classic";
+  const blankHint = false;
   // A text of the page: plain for visitors, editable in place in edit mode.
   const edit = (field: EditField, value: string, o: { index?: number; sub?: string; id?: string; multiline?: boolean; ph?: string } = {}): React.ReactNode =>
     editing ? <Ed slug={business.slug} field={field} value={value} {...o} /> : value;
@@ -742,6 +745,16 @@ export default async function PublicBusinessPage({
             )}
 
             <h1>{edit("headline", mainTitle)}</h1>
+            {reviews.count > 0 && reviews.avg !== null && (
+              <a className="rv-inline" href="#resenas">
+                <span className="rv-inline-stars" aria-hidden="true">
+                  {"★★★★★".slice(0, Math.round(reviews.avg))}
+                  <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
+                </span>
+                <strong>{reviews.avg.toFixed(1)}</strong>
+                <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
+              </a>
+            )}
             {onTop("intro") && (
               <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
                 {topTools("intro")}
@@ -798,6 +811,9 @@ export default async function PublicBusinessPage({
           </section>
         )}
 
+        {/* Reviews belong to the fixed template: right after the first screen. */}
+        {reviewsNode}
+
         {order.flatMap((k) => {
           const out: React.ReactNode[] = [];
           const node = nodes[k];
@@ -814,7 +830,6 @@ export default async function PublicBusinessPage({
             );
           }
           if (k === "services" && payNode) out.push(<Fragment key="pay">{payNode}</Fragment>);
-          if (k === "photos" && reviewsNode) out.push(<Fragment key="reviews">{reviewsNode}</Fragment>);
           return out;
         })}
       </main>

@@ -17,7 +17,7 @@ import {
   type BusinessRow,
   type ServiceRow,
 } from "./db";
-import { HIDEABLE, LIMITS, PAGE_DESIGNS, PAGE_SECTIONS, missingForSales, normalizePhone, parseSite, publishGaps, safeUrl, sectionOrder, type Hideable, type PageDesign, type PageSection, type SiteData } from "./site";
+import { LIMITS, PAGE_SECTIONS, missingForSales, normalizePhone, parseSite, publishGaps, safeUrl, sectionOrder, type Hideable, type PageSection, type SiteData } from "./site";
 import { publishBusiness } from "./marketplace";
 import { isPlaceholderName, renameProject } from "./projectName";
 import { ownerPricedPackages, pageMatchesPlan, planFingerprint, planReadyForStore, refPriceUnconfirmed } from "./planToStore";
@@ -202,15 +202,14 @@ const TOOLS: Tool[] = [
   {
     name: "set_layout",
     description:
-      "Change how the page looks, beyond its texts: the price/offer cards inside the photo gallery, which sections show, the ORDER of the sections, the DESIGN of the first screen, which photo goes first, and what the owner said no to (so you never push it again). Use it whenever the owner wants something on the page shown, hidden, moved or removed.",
+      "Change how the sections UNDER the first screen look: which of them show and their ORDER; also the price/offer cards inside the photo gallery, which photo goes first, and what the owner said no to (so you never push it again). The first screen (photos, title, description, offer, packages with prices, chat, reviews) is Sevrii's fixed template: it can't be hidden, moved or redesigned, only its content changes (with update_page, save_service, set_photo).",
     input_schema: {
       type: "object",
       properties: {
         galleryCards: { type: "string", enum: ["auto", "on", "off"], description: "Price and offer cards inside the photo gallery: off = never, on = always, auto = only while there are no real photos" },
-        hide: { type: "array", items: { type: "string", enum: [...HIDEABLE] }, description: "Parts to hide: trust (facts bar), offerBand (offer banner), services (packages list), photos (photo grid), steps (how it works), faq, cta (closing section); and on the first screen: media (the photo/video column), intro (the pitch and its key points), packages (the packages and info cards under the photos). The media column only shows with design classic or hero: when you show it on a simple-design page, also set design" },
-        show: { type: "array", items: { type: "string", enum: [...HIDEABLE] }, description: "Parts to show (again), same names as hide" },
+        hide: { type: "array", items: { type: "string", enum: [...PAGE_SECTIONS] }, description: "Sections under the first screen to hide: trust (facts bar), offerBand (offer banner), services (packages list), photos (photo grid), steps (how it works), faq, cta (closing section)" },
+        show: { type: "array", items: { type: "string", enum: [...PAGE_SECTIONS] }, description: "Sections to show (again), same names as hide" },
         order: { type: "array", items: { type: "string", enum: [...PAGE_SECTIONS] }, description: "The new order of the sections under the first screen, top to bottom (list every section you want placed; the rest keep their relative order after them)" },
-        design: { type: "string", enum: [...PAGE_DESIGNS], description: "Look of the first screen: classic = photos left and details right; hero = a wide banner photo with the details centered under it; simple = text only, centered, no photo column" },
         firstPhoto: { type: "string", description: "URL of a gallery photo to put first" },
         declined: { type: "array", items: { type: "string", enum: ["video", "publish", "alerts", "reviews", "photos", "offer", "hours"] }, description: "Things the owner said no to (never suggest them again)" },
       },
@@ -249,8 +248,8 @@ How to work:
 
 How to think (always):
 - Read what the owner REALLY asks in this message and do exactly that first, with your tools, in this same turn. Then stop. Don't add a new suggestion unless they ask what's next.
-- You have full freedom over the page: texts and sections (update_page), services and prices (save_service, delete_service), photos (set_photo), and the layout (set_layout: price/offer cards in the gallery on/off, hide or show any section, move sections up or down with "order", change the design of the first screen with "design" — classic, hero (wide banner) or simple (text only) —, which photo goes first). The owner sees the real page live, right beside this chat, and it updates after every change you save (on a phone they switch between the chat and «Vista previa» with one button). They can also tap «Editar mi página» above the preview to change any text by touching it on the page, move sections with arrows, show or hide parts and pick the design; tell them so when they want to arrange things themselves.
-- How the page started ("page.start"): "ready" = Sevrii's ready-to-sell template, already complete; "template" = a design the owner picked from the gallery; "blank" = the owner chose to build it from scratch, so every part starts hidden and they add what they want. On a blank page never fill or show parts on your own: show (set_layout.show) only the parts they ask for, one request at a time, with the content approved in the Brain, and suggest the next part only if they ask what to add.
+- The page has two parts. The FIRST SCREEN is Sevrii's fixed, proven template (it sells like a product page on Amazon, Walmart or Shopify): photos and video, title, description and key points, the offer, the packages with prices, the chat to contact the owner and the verified reviews. Its layout never changes: nothing there can be hidden, moved or redesigned, and there's only one design. You (and the owner) only change its CONTENT: photos (set_photo), title, description, key points and offer (update_page), packages and prices (save_service, delete_service). UNDER it, the sections (trust facts, offer banner, services, photo grid, how it works, FAQ, closing) are the owner's to shape: rewrite their texts to sell better (update_page), hide or show them and change their order (set_layout). If the owner asks to hide or redesign part of the first screen, say kindly in one line that it's Sevrii's fixed template so every page sells well, and offer to change its content instead. The owner sees the real page live, right beside this chat, and it updates after every change you save (on a phone they switch between the chat and «Vista previa» with one button). They can also tap «Editar» above the preview to change any text by touching it on the page and to move, hide or show the sections under the first screen; tell them so when they want to arrange things themselves.
+- Every page starts from Sevrii's template, filled with what the owner approved; there's no blank start anymore (an older page may say "page.start" = "blank" or "template": treat it the same way).
 - Never invent anything on the page: no photos, testimonials, reviews, results or prices that the owner didn't give or the Brain didn't approve.
 - Empleo ("page.kind" is "job"): this is the page of someone LOOKING FOR A JOB, read by employers, not a business selling a service. "Services" are their ways of working (full time, part time, shifts) with the pay they expect; the chat is how employers reach them. Talk about employers and interviews, not clients or sales. Never suggest offers, promotions, discounts, Payments, payment links or affiliates. The name on the page is their own name. Ask for a clear photo of them (work clothes, good light) and photos of their work, and once it's published, tell them to send the link with every job application.
 - The Brain's expediente ("brainPlan") is already confirmed by the owner: never ask again what it or "cardAnswers" already say. "neverWants" is a sacred limit: nothing of it appears on the page, not even as a suggestion. "rejectedIdeas" are services they turned down: never propose them. A package with "ref": true is a market reference, not the owner's price: the page shows it without a price; ask the owner for their own price (one question) before putting one, and never present the reference as theirs. Write the page in "flowLanguage" when it's set. Never say "no tengo herramienta" or "no puedo" for something these tools do. If something truly can't be done, say so in one line and do the closest thing you can.
@@ -619,7 +618,8 @@ async function runTool(
         done.push(`price/offer cards in the gallery: ${input.galleryCards}`);
       }
       const valid = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is PageSection => (PAGE_SECTIONS as readonly string[]).includes(String(x)));
-      const parts = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is Hideable => (HIDEABLE as readonly string[]).includes(String(x)));
+      // Only sections under the first screen (the first screen is the fixed template).
+      const parts = (v: unknown): Hideable[] => valid(v);
       const hide = parts(input.hide);
       const show = parts(input.show);
       if (hide.length || show.length) {
@@ -629,10 +629,6 @@ async function runTool(
       if (Array.isArray(input.order) && input.order.length) {
         patch.order = sectionOrder([...valid(input.order), ...cur.order]);
         done.push(`section order: ${patch.order.join(" > ")}`);
-      }
-      if (typeof input.design === "string" && (PAGE_DESIGNS as readonly string[]).includes(input.design)) {
-        patch.design = input.design as PageDesign;
-        done.push(`design: ${input.design}`);
       }
       if (typeof input.firstPhoto === "string" && cur.gallery.includes(input.firstPhoto)) {
         patch.gallery = [input.firstPhoto, ...cur.gallery.filter((g) => g !== input.firstPhoto)];

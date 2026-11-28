@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { moveSectionAction, saveSiteTextAction, setDesignAction, toggleSectionAction, type EditField } from "@/app/siteEditActions";
+import { moveSectionAction, saveSiteTextAction, toggleSectionAction, type EditField } from "@/app/siteEditActions";
 import type { Hideable, PageDesign, PageSection } from "@/lib/site";
 
 type Ui = "es" | "en";
@@ -15,7 +15,7 @@ type Status = "idle" | "saving" | "saved" | "error";
 const TXT = {
   es: {
     title: "Editando tu página",
-    help: "Toca cualquier texto para cambiarlo. Usa las flechas para mover secciones, «Ocultar» para quitar una y «Mostrar» para agregarla.",
+    help: "Toca cualquier texto para cambiarlo. La primera parte (fotos, título, descripción, oferta, paquetes, chat y reseñas) es la plantilla fija de Sevrii: ahí cambias el contenido, no el diseño. Más abajo puedes mover secciones con las flechas, «Ocultar» una o «Mostrar» otra.",
     design: "Diseño",
     designs: { classic: "Clásico", hero: "Portada grande", simple: "Solo texto" } as Record<PageDesign, string>,
     done: "Listo",
@@ -31,7 +31,7 @@ const TXT = {
   },
   en: {
     title: "Editing your page",
-    help: "Tap any text to change it. Use the arrows to move sections, “Hide” to remove one and “Show” to add it.",
+    help: "Tap any text to change it. The first part (photos, title, description, offer, packages, chat and reviews) is Sevrii's fixed template: you change its content, not its design. Further down you can move sections with the arrows, “Hide” one or “Show” another.",
     design: "Design",
     designs: { classic: "Classic", hero: "Big cover", simple: "Text only" } as Record<PageDesign, string>,
     done: "Done",
@@ -134,12 +134,11 @@ export function Ed({
   );
 }
 
-// The bar on top of the page in edit mode: the three designs and "Done".
-export function EditBar({ slug, design, ui, exitHref }: { slug: string; design: PageDesign; ui: Ui; exitHref: string }) {
+// The bar on top of the page in edit mode: what's saving and "Done". (There's
+// one design now: the first screen is Sevrii's fixed template.)
+export function EditBar({ ui, exitHref }: { slug: string; design: PageDesign; ui: Ui; exitHref: string }) {
   const t = TXT[ui];
-  const router = useRouter();
   const [status, setStatus] = useState<Status>("idle");
-  const [pending, start] = useTransition();
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const on = (e: Event) => {
@@ -155,15 +154,6 @@ export function EditBar({ slug, design, ui, exitHref }: { slug: string; design: 
     };
   }, []);
 
-  function pick(d: PageDesign) {
-    if (d === design) return;
-    report("saving");
-    start(async () => {
-      const r = await setDesignAction(slug, d);
-      report(r.ok ? "saved" : "error");
-      router.refresh();
-    });
-  }
   function exit() {
     if (window.parent !== window) window.parent.postMessage({ type: "sevrii-edit-done" }, window.location.origin);
     else window.location.href = exitHref;
@@ -179,14 +169,6 @@ export function EditBar({ slug, design, ui, exitHref }: { slug: string; design: 
         <button type="button" className="mt-editbar-done" onClick={exit}>
           {t.done}
         </button>
-      </div>
-      <div className="mt-editbar-row mt-editbar-designs">
-        <span>{t.design}:</span>
-        {(Object.keys(t.designs) as PageDesign[]).map((d) => (
-          <button key={d} type="button" disabled={pending} aria-pressed={d === design} className={d === design ? "on" : ""} onClick={() => pick(d)}>
-            {t.designs[d]}
-          </button>
-        ))}
       </div>
       <p className="mt-editbar-help">{t.help}</p>
     </div>

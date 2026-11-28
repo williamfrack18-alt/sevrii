@@ -651,3 +651,10 @@
 .mt .rv-reply { margin-top: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(10, 10, 10, 0.04); font-size: 13.5px; }
 .mt .rv-reply strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
 .mt .rv-reply p { margin: 0; color: var(--ink-dim); line-height: 1.5; }
+
+/* Rating under the title, like a product page */
+.mt .rv-inline { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 12px; font-size: 14px; color: var(--muted, #52525b); text-decoration: none; }
+.mt .rv-inline:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mt .rv-inline-stars { color: #f59e0b; letter-spacing: 1px; font-size: 15px; }
+.mt .rv-inline-stars .rv-off { color: #e4e4e7; }
+.mt .rv-inline strong { color: var(--ink, #0a0a0a); font-weight: 600; }

@@ -445,27 +445,16 @@ type StartResult = Awaited<ReturnType<typeof chooseStartAction>>;
 // template (recommended, picked by default), one from the gallery, or blank.
 function StartPicker({ business, lang, onDone }: { business: ClientBusiness; lang: "es" | "en"; onDone: (res: StartResult) => void }) {
   const es = lang === "es";
-  const [mode, setMode] = useState<"ready" | "template" | "blank">("ready");
-  const [design, setDesign] = useState<PageDesign>("classic");
+  // One way to start: Sevrii's fixed, proven template, filled with what was approved.
+  const mode = "ready" as const;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const designs: { id: PageDesign; name: string; text: string }[] = es
-    ? [
-        { id: "classic", name: "Clásica", text: "Fotos a la izquierda y tus paquetes a la derecha. Es la que usa la plantilla lista para vender." },
-        { id: "hero", name: "Portada grande", text: "Una foto ancha arriba y tus datos centrados debajo." },
-        { id: "simple", name: "Solo texto", text: "Sin columna de fotos: tu mensaje y tus paquetes, centrados." },
-      ]
-    : [
-        { id: "classic", name: "Classic", text: "Photos on the left and your packages on the right. The ready-to-sell template uses it." },
-        { id: "hero", name: "Big cover", text: "A wide photo on top and your details centered below." },
-        { id: "simple", name: "Text only", text: "No photo column: your message and your packages, centered." },
-      ];
 
   async function go() {
     setBusy(true);
     setError(false);
     try {
-      const res = await chooseStartAction(mode, mode === "template" ? design : undefined);
+      const res = await chooseStartAction(mode);
       if (!res.ok) {
         setError(true);
         return;
@@ -478,50 +467,6 @@ function StartPicker({ business, lang, onDone }: { business: ClientBusiness; lan
     }
   }
 
-  const option = (id: "ready" | "template" | "blank", title: string, text: string, extra?: React.ReactNode, recommended = false) => {
-    const on = mode === id;
-    return (
-      <div
-        role="radio"
-        aria-checked={on}
-        tabIndex={0}
-        onClick={() => setMode(id)}
-        onKeyDown={(e) => {
-          if (e.key === " " || e.key === "Enter") {
-            e.preventDefault();
-            setMode(id);
-          }
-        }}
-        className="dash-on-dark rounded-[22px] p-4 md:p-5 flex flex-col gap-3 cursor-pointer text-left outline-none focus-visible:ring-2"
-        // Dark glass like the rest of the panel (the page preview inside stays
-        // light: it is the customer's page as it will look).
-        style={{
-          background: on ? "rgba(74,222,128,0.07)" : "rgba(255,255,255,0.045)",
-          backdropFilter: "blur(14px)",
-          boxShadow: on ? "0 0 0 2px #4ADE80, 0 18px 40px -22px rgba(0,0,0,.7)" : "inset 0 0 0 1px rgba(255,255,255,0.10)",
-        }}
-      >
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 h-5 w-5 rounded-full shrink-0 flex items-center justify-center" style={{ boxShadow: `inset 0 0 0 2px ${on ? "#4ADE80" : "rgba(255,255,255,.32)"}` }} aria-hidden="true">
-            {on && <span className="h-2.5 w-2.5 rounded-full" style={{ background: "#4ADE80" }} />}
-          </span>
-          <div className="min-w-0 flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[16.5px] font-semibold text-pfg">{title}</span>
-              {recommended && (
-                <span className="inline-flex items-center h-6 px-2.5 rounded-full text-[11.5px] font-bold uppercase tracking-[0.06em]" style={{ background: "rgba(74,222,128,0.16)", color: "#86EFAC" }}>
-                  {es ? "Recomendada" : "Recommended"}
-                </span>
-              )}
-            </div>
-            <p className="text-[14px] leading-relaxed text-psub">{text}</p>
-          </div>
-        </div>
-        {extra}
-      </div>
-    );
-  };
-
   return (
     <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen px-4 py-6 md:py-10 flex justify-center">
       <div className="w-full max-w-[960px] flex flex-col gap-5">
@@ -529,7 +474,7 @@ function StartPicker({ business, lang, onDone }: { business: ClientBusiness; lan
           <span className="text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: "#4ADE80" }}>
             {es ? "Store · tu estrategia está aprobada" : "Store · your strategy is approved"}
           </span>
-          <h1 className="text-[26px] md:text-[34px] font-light tracking-[-0.02em] text-pfg leading-tight">{es ? "¿Cómo quieres crear tu página?" : "How do you want to create your page?"}</h1>
+          <h1 className="text-[26px] md:text-[34px] font-light tracking-[-0.02em] text-pfg leading-tight">{es ? "Creemos tu página" : "Let's create your page"}</h1>
           <p className="text-[14.5px] text-psub leading-relaxed max-w-[680px]">
             {es
               ? `Todo se arma con lo que aprobaste en el Cerebro${isPlaceholderName(business.name) ? "" : ` para ${business.name}`}: tu servicio, tus paquetes${business.plan.offer && !business.plan.noOffer ? ", tus precios y tu oferta" : " y tus precios"}. No inventamos fotos, testimonios ni precios.`
@@ -537,53 +482,19 @@ function StartPicker({ business, lang, onDone }: { business: ClientBusiness; lan
           </p>
         </div>
 
-        <div role="radiogroup" aria-label={es ? "Cómo empezar tu página" : "How to start your page"} className="flex flex-col gap-3">
-          {option(
-            "ready",
-            es ? "Plantilla lista para vender" : "Ready-to-sell template",
-            es
-              ? "La plantilla de alta conversión de Sevrii, ya hecha y optimizada para vender. Solo completas tus datos y tu página queda lista."
-              : "Sevrii's high-converting template, already built and optimized to sell. You only complete your details and your page is ready.",
-            <Thumb slug={business.slug} design="classic" label={es ? "Tu página con la plantilla lista para vender" : "Your page with the ready-to-sell template"} />,
-            true
-          )}
-          {option(
-            "template",
-            es ? "Elegir una plantilla" : "Pick a template",
-            es ? "Mira las plantillas que tenemos con tus datos y escoge la que prefieras. Luego completas lo que falte." : "See our templates with your details and pick the one you like. Then complete what's missing.",
-            mode === "template" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label={es ? "Plantillas" : "Templates"} onClick={(e) => e.stopPropagation()}>
-                {designs.map((d) => {
-                  const on = design === d.id;
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => setDesign(d.id)}
-                      className="rounded-2xl p-2 flex flex-col gap-2 text-left"
-                      style={{ background: "rgba(255,255,255,0.04)", boxShadow: on ? "0 0 0 2px #4ADE80" : "inset 0 0 0 1px rgba(255,255,255,0.12)" }}
-                    >
-                      <Thumb slug={business.slug} design={d.id} label={d.name} />
-                      <span className="px-1 text-[14px] font-semibold text-pfg">
-                        {on ? "✓ " : ""}
-                        {d.name}
-                      </span>
-                      <span className="px-1 pb-1 text-[12.5px] leading-snug text-psub">{d.text}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : undefined
-          )}
-          {option(
-            "blank",
-            es ? "Construir desde cero" : "Build from scratch",
-            es
-              ? "Una página en blanco para armarla a tu manera: le pides al chat cada parte o la muestras tocando la página, siempre con lo que aprobaste."
-              : "A blank page to build your way: ask the chat for each part or show it by tapping the page, always with what you approved."
-          )}
+        <div
+          className="dash-on-dark rounded-[22px] p-4 md:p-5 flex flex-col gap-3 text-left"
+          style={{ background: "rgba(74,222,128,0.07)", backdropFilter: "blur(14px)", boxShadow: "0 0 0 2px #4ADE80, 0 18px 40px -22px rgba(0,0,0,.7)" }}
+        >
+          <div className="flex flex-col gap-1">
+            <span className="text-[16.5px] font-semibold text-pfg">{es ? "Plantilla de Sevrii lista para vender" : "Sevrii's ready-to-sell template"}</span>
+            <p className="text-[14px] leading-relaxed text-psub">
+              {es
+                ? "La misma estructura probada para todos, como una página de producto en Amazon o Shopify: fotos, título, descripción, oferta, paquetes con precio, chat y reseñas. Tú pones tu contenido; más abajo puedes escribir y ordenar tus secciones a tu manera."
+                : "The same proven structure for everyone, like a product page on Amazon or Shopify: photos, title, description, offer, packages with prices, chat and reviews. You add your content; further down you can write and arrange your sections your way."}
+            </p>
+          </div>
+          <Thumb slug={business.slug} design="classic" label={es ? "Tu página con la plantilla de Sevrii" : "Your page with Sevrii's template"} />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

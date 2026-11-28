@@ -20,7 +20,7 @@ import {
   type BusinessRow,
   type ServiceRow,
 } from "@/lib/db";
-import { isOurBlob, ownsBlob, LIMITS, normalizePhone, publishGaps, startLayout, PAGE_DESIGNS, START_MODES, type PageDesign, type PublishGap, type SiteData } from "@/lib/site";
+import { isOurBlob, ownsBlob, LIMITS, normalizePhone, publishGaps, startLayout, START_MODES, type PageDesign, type PublishGap, type SiteData } from "@/lib/site";
 import { pageMatchesPlan, planReadyForStore } from "@/lib/planToStore";
 import { allow, LIMITS as RATE } from "@/lib/guard";
 import { addChatMessage, listChatMessages } from "@/lib/db";
@@ -366,8 +366,11 @@ export async function chooseStartAction(mode: string, design?: string): Promise<
 }> {
   const business = await requireBusiness();
   const lang = await getLang();
+  // Every page starts from Sevrii's fixed template now (no gallery, no blank start).
+  void design;
   const valid = (START_MODES as readonly string[]).includes(mode);
-  const pick = (PAGE_DESIGNS as readonly string[]).includes(String(design)) ? (design as PageDesign) : "classic";
+  mode = "ready";
+  const pick: PageDesign = "classic";
   // The store opens only after the strategy is approved (same gate as the screen).
   const open = BRAIN_OFF || business.published || business.plan.stage === "approved";
   let ok = false;
