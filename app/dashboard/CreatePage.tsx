@@ -1,0 +1,399 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { upload } from "@vercel/blob/client";
+import { createPageAction, setStoreVideoAction, uploadStoreImageAction, type CreatePageResult } from "@/app/storeActions";
+import { prepareImage } from "@/lib/clientImage";
+import { isPlaceholderName } from "@/lib/site";
+import type { ClientBusiness } from "./types";
+
+// Creating the page, like a product listing on Amazon: the required fields of
+// Sevrii's fixed first screen. Photos (one main + more, and a video), title,
+// short description, packages with prices and the offer (or none). Then
+// "Crear mi página" → the Store, where the chat builds the sections below.
+
+type Pkg = { name: string; price: string; description: string };
+type Done = Extract<CreatePageResult, { ok: true }>;
+
+const T = {
+  es: {
+    eyebrow: "Store · paso 1",
+    title: "Crea tu página",
+    sub: "Llena lo que va arriba en tu página: es la plantilla fija de Sevrii, probada para vender (como una página de producto en Amazon). Las secciones de abajo las armas después con el chat.",
+    media: "Fotos y video",
+    mediaHelp: "La foto principal es lo primero que ve el cliente: que se vea tu trabajo, con buena luz y que llame la atención. Agrega más fotos para el carrusel y, si tienes, un video corto.",
+    main: "Foto principal",
+    addMain: "Subir foto principal",
+    more: "Más fotos",
+    addMore: "Agregar fotos",
+    video: "Video (opcional)",
+    addVideo: "Subir video",
+    videoOk: "Video listo ✓",
+    makeMain: "Hacer principal",
+    mainTag: "Principal",
+    uploading: "Subiendo…",
+    name: "Nombre de tu negocio o tu nombre",
+    nameHelp: "Opcional. Sale arriba de tu página.",
+    namePh: "Ej. Limpiezas Ana",
+    headline: "Título",
+    headlineHelp: "Qué vendes, claro y con gancho.",
+    headlinePh: "Ej. Limpieza profunda de sofás a domicilio en Houston",
+    pitch: "Descripción corta",
+    pitchHelp: "En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
+    pitchPh: "Ej. Dejamos tu sofá como nuevo en 2 horas, sin mudarlo de lugar. Productos seguros para niños y mascotas.",
+    packages: "Paquetes y precios",
+    packagesHelp: "Mínimo uno. Como las opciones de un producto: cada paquete con su precio.",
+    pkgName: "Nombre del paquete",
+    pkgNamePh: "Ej. Sofá de 3 puestos",
+    pkgPrice: "Precio",
+    pkgPricePh: "Ej. $120",
+    pkgDesc: "Qué incluye (opcional)",
+    pkgDescPh: "Ej. Aspirado, lavado y secado",
+    addPkg: "+ Agregar otro paquete",
+    remove: "Quitar",
+    offer: "Oferta",
+    offerHelp: "Una oferta real vende más (por ejemplo para clientes nuevos o por tiempo limitado). Si no quieres, marca que no.",
+    offerYes: "Sí, tengo una oferta",
+    offerNo: "No por ahora",
+    offerLabel: "La oferta",
+    offerLabelPh: "Ej. 20% de descuento en tu primera limpieza",
+    oldPrice: "Precio antes (opcional)",
+    newPrice: "Precio ahora (opcional)",
+    endsAt: "Termina (opcional)",
+    create: "Crear mi página",
+    creating: "Creando tu página…",
+    required: "Obligatorio",
+    missing: {
+      headline: "Escribe el título.",
+      pitch: "Escribe la descripción corta.",
+      photo: "Sube la foto principal.",
+      packages: "Agrega al menos un paquete con nombre y precio.",
+      offer: "Elige si tienes oferta; si es sí, escribe cuál es.",
+    } as Record<string, string>,
+    failed: "No se pudo. Revisa tu conexión e inténtalo otra vez.",
+    photoErr: { tooBig: "La foto pesa más de 4 MB.", badType: "Usa una foto JPG, PNG o WEBP.", galleryFull: "Ya tienes el máximo de fotos (8).", unavailable: "Subir fotos no está disponible ahora.", failed: "No se pudo subir la foto.", rate: "Subiste muchas fotos. Espera un rato." } as Record<string, string>,
+    videoErr: "No se pudo subir el video (máximo 200 MB, MP4 o MOV).",
+  },
+  en: {
+    eyebrow: "Store · step 1",
+    title: "Create your page",
+    sub: "Fill in the top of your page: it's Sevrii's fixed template, proven to sell (like a product page on Amazon). You build the sections below later with the chat.",
+    media: "Photos and video",
+    mediaHelp: "The main photo is the first thing customers see: show your work, with good light, eye-catching. Add more photos for the carousel and, if you have one, a short video.",
+    main: "Main photo",
+    addMain: "Upload main photo",
+    more: "More photos",
+    addMore: "Add photos",
+    video: "Video (optional)",
+    addVideo: "Upload video",
+    videoOk: "Video ready ✓",
+    makeMain: "Make main",
+    mainTag: "Main",
+    uploading: "Uploading…",
+    name: "Your business name or your name",
+    nameHelp: "Optional. It shows at the top of your page.",
+    namePh: "e.g. Ana's Cleaning",
+    headline: "Title",
+    headlineHelp: "What you sell, clear and catchy.",
+    headlinePh: "e.g. Deep sofa cleaning at your home in Houston",
+    pitch: "Short description",
+    pitchHelp: "In 2 or 3 sentences: what you do, for whom and why choose you.",
+    pitchPh: "e.g. We make your sofa look new in 2 hours, without moving it. Products safe for kids and pets.",
+    packages: "Packages and prices",
+    packagesHelp: "At least one. Like a product's options: each package with its price.",
+    pkgName: "Package name",
+    pkgNamePh: "e.g. 3-seat sofa",
+    pkgPrice: "Price",
+    pkgPricePh: "e.g. $120",
+    pkgDesc: "What's included (optional)",
+    pkgDescPh: "e.g. Vacuum, wash and dry",
+    addPkg: "+ Add another package",
+    remove: "Remove",
+    offer: "Offer",
+    offerHelp: "A real offer sells more (for new customers or for a limited time, for example). If you don't want one, choose no.",
+    offerYes: "Yes, I have an offer",
+    offerNo: "Not for now",
+    offerLabel: "The offer",
+    offerLabelPh: "e.g. 20% off your first cleaning",
+    oldPrice: "Price before (optional)",
+    newPrice: "Price now (optional)",
+    endsAt: "Ends (optional)",
+    create: "Create my page",
+    creating: "Creating your page…",
+    required: "Required",
+    missing: {
+      headline: "Write the title.",
+      pitch: "Write the short description.",
+      photo: "Upload the main photo.",
+      packages: "Add at least one package with a name and price.",
+      offer: "Choose whether you have an offer; if yes, write what it is.",
+    } as Record<string, string>,
+    failed: "That didn't work. Check your connection and try again.",
+    photoErr: { tooBig: "The photo is over 4 MB.", badType: "Use a JPG, PNG or WEBP photo.", galleryFull: "You already have the most photos (8).", unavailable: "Photo upload isn't available right now.", failed: "Couldn't upload the photo.", rate: "Too many photos uploaded. Wait a bit." } as Record<string, string>,
+    videoErr: "Couldn't upload the video (200 MB max, MP4 or MOV).",
+  },
+};
+
+export default function CreatePage({ business, lang, onDone }: { business: ClientBusiness; lang: "es" | "en"; onDone: (res: Done) => void }) {
+  const t = T[lang];
+  const [photos, setPhotos] = useState<string[]>([business.site.coverUrl, ...business.site.gallery].filter(Boolean));
+  const [main, setMain] = useState<string>(business.site.gallery[0] || business.site.coverUrl || "");
+  const [video, setVideo] = useState<string>(business.site.videoUrl || "");
+  const [name, setName] = useState(isPlaceholderName(business.name) ? "" : business.name);
+  const [headline, setHeadline] = useState(business.site.headline || "");
+  const [pitch, setPitch] = useState(business.pitch || "");
+  const [pkgs, setPkgs] = useState<Pkg[]>([{ name: "", price: "", description: "" }]);
+  const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : null);
+  const [offer, setOffer] = useState({ label: business.site.offer?.label ?? "", oldPrice: business.site.offer?.oldPrice ?? "", newPrice: business.site.offer?.newPrice ?? "", endsAt: (business.site.offer?.endsAt ?? "").slice(0, 10) });
+  const [busy, setBusy] = useState<"" | "photo" | "video" | "create">("");
+  const [err, setErr] = useState("");
+  const [missing, setMissing] = useState<string[]>([]);
+  const mainInput = useRef<HTMLInputElement>(null);
+  const moreInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+
+  async function addPhotos(files: FileList | null, asMain: boolean) {
+    if (!files?.length) return;
+    setErr("");
+    setBusy("photo");
+    try {
+      for (const [i, picked] of [...files].entries()) {
+        const file = await prepareImage(picked);
+        const fd = new FormData();
+        fd.set("kind", "gallery");
+        fd.set("file", file);
+        const res = await uploadStoreImageAction(fd);
+        if (!res.ok) {
+          setErr(t.photoErr[res.error] ?? t.photoErr.failed);
+          break;
+        }
+        const list = [res.business.site.coverUrl, ...res.business.site.gallery].filter(Boolean);
+        const url = res.business.site.gallery[res.business.site.gallery.length - 1];
+        setPhotos(list);
+        if (url && ((asMain && i === 0) || !main)) setMain(url);
+      }
+    } catch {
+      setErr(t.photoErr.failed);
+    } finally {
+      setBusy("");
+      setMissing((m) => m.filter((x) => x !== "photo"));
+    }
+  }
+
+  async function addVideo(files: FileList | null) {
+    const picked = files?.[0];
+    if (!picked) return;
+    setErr("");
+    if (picked.size > 200 * 1024 * 1024) return setErr(t.videoErr);
+    setBusy("video");
+    try {
+      const ext = /\.mov$/i.test(picked.name) || picked.type === "video/quicktime" ? "mov" : picked.type === "video/webm" ? "webm" : "mp4";
+      const blob = await upload(`stores/${business.id}/video-${Date.now()}.${ext}`, picked, { access: "public", handleUploadUrl: "/api/upload", multipart: picked.size > 30 * 1024 * 1024 });
+      const res = await setStoreVideoAction(blob.url);
+      if (!res.ok) throw new Error("save");
+      setVideo(blob.url);
+    } catch {
+      setErr(t.videoErr);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function create() {
+    setErr("");
+    // Checked here first so the person sees everything that's missing at once.
+    const miss: string[] = [];
+    if (!headline.trim()) miss.push("headline");
+    if (!pitch.trim()) miss.push("pitch");
+    if (!photos.length) miss.push("photo");
+    if (!pkgs.some((p) => p.name.trim() && p.price.trim())) miss.push("packages");
+    if (hasOffer === null || (hasOffer && !offer.label.trim())) miss.push("offer");
+    setMissing(miss);
+    if (miss.length) return;
+    setBusy("create");
+    try {
+      const res = await createPageAction({
+        name,
+        headline,
+        pitch,
+        mainPhoto: main,
+        packages: pkgs,
+        offer: hasOffer ? offer : null,
+      });
+      if (res.ok) onDone(res);
+      else if (res.missing.length) setMissing(res.missing);
+      else setErr(t.failed);
+    } catch {
+      setErr(t.failed);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const bad = (k: string) => missing.includes(k);
+  const others = photos.filter((p) => p !== main);
+
+  return (
+    <div className="cp-page min-h-[calc(100dvh-var(--hdr))] md:min-h-screen px-4 py-6 md:py-12">
+      <div className="max-w-[860px] mx-auto flex flex-col gap-6">
+        <header className="flex flex-col gap-2">
+          <span className="cp-eyebrow">{t.eyebrow}</span>
+          <h1 className="text-[30px] md:text-[42px] font-light tracking-[-0.02em] text-white leading-tight">{t.title}</h1>
+          <p className="text-[15px] leading-relaxed max-w-[680px]" style={{ color: "rgba(255,255,255,.7)" }}>{t.sub}</p>
+        </header>
+
+        <div className="cp-card">
+          {/* Photos and video */}
+          <section className={`cp-sec ${bad("photo") ? "bad" : ""}`}>
+            <Head title={t.media} req={t.required} help={t.mediaHelp} />
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-4">
+              <div className="flex flex-col gap-2">
+                <span className="cp-label">{t.main}</span>
+                <button type="button" onClick={() => mainInput.current?.click()} disabled={busy !== ""} className="cp-drop main">
+                  {main ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={main} alt="" />
+                  ) : (
+                    <span className="flex flex-col items-center gap-2">
+                      <Icon d="M4 16l4-4 3 3 5-5 4 4M4 6h16v12H4z" />
+                      {busy === "photo" ? t.uploading : t.addMain}
+                    </span>
+                  )}
+                </button>
+                <input ref={mainInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { addPhotos(e.target.files, true); e.target.value = ""; }} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className="cp-label">{t.more}</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {others.map((p) => (
+                    <div key={p} className="cp-thumb">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p} alt="" />
+                      <button type="button" onClick={() => setMain(p)}>{t.makeMain}</button>
+                    </div>
+                  ))}
+                  {photos.length < 8 && (
+                    <button type="button" onClick={() => moreInput.current?.click()} disabled={busy !== ""} className="cp-drop small">
+                      {busy === "photo" ? "…" : "+"}
+                    </button>
+                  )}
+                </div>
+                <input ref={moreInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { addPhotos(e.target.files, false); e.target.value = ""; }} />
+                <span className="cp-label mt-2">{t.video}</span>
+                <button type="button" onClick={() => videoInput.current?.click()} disabled={busy !== ""} className="cp-btn-soft self-start">
+                  {busy === "video" ? t.uploading : video ? t.videoOk : t.addVideo}
+                </button>
+                <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm" hidden onChange={(e) => { addVideo(e.target.files); e.target.value = ""; }} />
+              </div>
+            </div>
+          </section>
+
+          {/* Title, name, description */}
+          <section className={`cp-sec ${bad("headline") ? "bad" : ""}`}>
+            <Head title={t.headline} req={t.required} help={t.headlineHelp} />
+            <input value={headline} onChange={(e) => setHeadline(e.target.value.slice(0, 200))} placeholder={t.headlinePh} className="cp-input text-[17px] font-semibold" />
+          </section>
+          <section className="cp-sec">
+            <Head title={t.name} help={t.nameHelp} />
+            <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder={t.namePh} className="cp-input" />
+          </section>
+          <section className={`cp-sec ${bad("pitch") ? "bad" : ""}`}>
+            <Head title={t.pitch} req={t.required} help={t.pitchHelp} />
+            <textarea value={pitch} onChange={(e) => setPitch(e.target.value.slice(0, 700))} placeholder={t.pitchPh} rows={3} className="cp-input py-3 resize-y" />
+          </section>
+
+          {/* Packages */}
+          <section className={`cp-sec ${bad("packages") ? "bad" : ""}`}>
+            <Head title={t.packages} req={t.required} help={t.packagesHelp} />
+            <div className="flex flex-col gap-3">
+              {pkgs.map((p, i) => (
+                <div key={i} className="cp-pkg">
+                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_150px] gap-2">
+                    <input value={p.name} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value.slice(0, 100) } : x)))} placeholder={t.pkgNamePh} aria-label={t.pkgName} className="cp-input font-semibold" />
+                    <input value={p.price} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, price: e.target.value.slice(0, 80) } : x)))} placeholder={t.pkgPricePh} aria-label={t.pkgPrice} className="cp-input font-semibold" />
+                  </div>
+                  <input value={p.description} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, description: e.target.value.slice(0, 600) } : x)))} placeholder={t.pkgDescPh} aria-label={t.pkgDesc} className="cp-input" />
+                  {pkgs.length > 1 && (
+                    <button type="button" onClick={() => setPkgs((l) => l.filter((_, j) => j !== i))} className="cp-link self-end">
+                      {t.remove}
+                    </button>
+                  )}
+                </div>
+              ))}
+              {pkgs.length < 12 && (
+                <button type="button" onClick={() => setPkgs((l) => [...l, { name: "", price: "", description: "" }])} className="cp-link self-start">
+                  {t.addPkg}
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Offer */}
+          <section className={`cp-sec ${bad("offer") ? "bad" : ""}`}>
+            <Head title={t.offer} req={t.required} help={t.offerHelp} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setHasOffer(true)} aria-pressed={hasOffer === true} className={`cp-choice ${hasOffer === true ? "on" : ""}`}>
+                {t.offerYes}
+              </button>
+              <button type="button" onClick={() => setHasOffer(false)} aria-pressed={hasOffer === false} className={`cp-choice ${hasOffer === false ? "on" : ""}`}>
+                {t.offerNo}
+              </button>
+            </div>
+            {hasOffer && (
+              <div className="flex flex-col gap-2 mt-3">
+                <input value={offer.label} onChange={(e) => setOffer((o) => ({ ...o, label: e.target.value.slice(0, 160) }))} placeholder={t.offerLabelPh} aria-label={t.offerLabel} className="cp-input font-semibold" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="cp-label">{t.oldPrice}</span>
+                    <input value={offer.oldPrice} onChange={(e) => setOffer((o) => ({ ...o, oldPrice: e.target.value.slice(0, 30) }))} placeholder="$150" className="cp-input" />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="cp-label">{t.newPrice}</span>
+                    <input value={offer.newPrice} onChange={(e) => setOffer((o) => ({ ...o, newPrice: e.target.value.slice(0, 30) }))} placeholder="$120" className="cp-input" />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="cp-label">{t.endsAt}</span>
+                    <input type="date" value={offer.endsAt} onChange={(e) => setOffer((o) => ({ ...o, endsAt: e.target.value }))} className="cp-input" />
+                  </label>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {missing.length > 0 && (
+            <ul className="cp-missing">
+              {missing.map((m) => (
+                <li key={m}>{t.missing[m]}</li>
+              ))}
+            </ul>
+          )}
+          {err && <p className="text-[14px]" style={{ color: "#B42318" }}>{err}</p>}
+
+          <button type="button" onClick={create} disabled={busy !== ""} className="cp-create">
+            {busy === "create" ? t.creating : t.create}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Head({ title, req, help }: { title: string; req?: string; help?: string }) {
+  return (
+    <div className="flex flex-col gap-1 mb-3">
+      <div className="flex items-center gap-2">
+        <span className="text-[16px] font-bold text-[#0A0A0A]">{title}</span>
+        {req && <span className="cp-req">{req}</span>}
+      </div>
+      {help && <span className="text-[13.5px] text-[#52525B] leading-relaxed">{help}</span>}
+    </div>
+  );
+}
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}

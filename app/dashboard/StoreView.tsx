@@ -3,6 +3,7 @@
 import { BRAIN_OFF } from "@/lib/brainOff";
 import { useEffect, useRef, useState } from "react";
 import StoreChat from "./StoreChat";
+import CreatePage from "./CreatePage";
 import PageStatsPanel from "./PageStatsPanel";
 import ReviewsPanel from "./ReviewsPanel";
 import type { ChatChip } from "./ChatPanel";
@@ -10,10 +11,10 @@ import { useT, useLang } from "@/components/LangProvider";
 import { STORE_TEXT } from "@/lib/storeI18n";
 import { PLANS_TEXT } from "@/lib/plansI18n";
 import { toClientBusiness, type ClientBusiness, type ClientService } from "./types";
-import { chooseStartAction, fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPublishedAction } from "@/app/storeActions";
+import { fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPublishedAction } from "@/app/storeActions";
 import { pageMatchesPlan, planReadyForStore } from "@/lib/planToStore";
 import { cardsFor } from "@/lib/cards";
-import { isPlaceholderName, type PageDesign, type PublishGap } from "@/lib/site";
+import { type PublishGap } from "@/lib/site";
 import { MARKET_CATEGORY_EN, type MarketCategory } from "@/lib/marketCategories";
 import { ACCENT, BRAND_BTN, INK } from "@/lib/panel";
 
@@ -158,11 +159,11 @@ export default function StoreView({
       ]
     : hasPage
       ? [
-          // The first thing a new project needs: its real name on the page.
-          ...(isPlaceholderName(business.name) ? [{ label: es ? "Poner el nombre de mi negocio" : "Set my business name", text: es ? "Mi negocio se llama " : "My business is called " }] : []),
-          { label: es ? "Agregar fotos" : "Add photos", upload: true },
-          { label: es ? "Agregar un video" : "Add a video", upload: true },
-          { label: es ? "Cambiar el título" : "Change the headline", text: es ? "Cambia el título de mi página a: " : "Change my page headline to: " },
+          // The chat builds the sections under the fixed first screen.
+          { label: es ? "Agregar cómo trabajo" : "Add how I work", text: es ? "Agrega a mi página una sección de cómo trabajo, paso a paso." : "Add a how-I-work section to my page, step by step." },
+          { label: es ? "Agregar preguntas frecuentes" : "Add FAQ", text: es ? "Agrega a mi página las preguntas frecuentes de mis clientes con sus respuestas." : "Add my customers' frequent questions and answers to my page." },
+          { label: es ? "Por qué elegirme" : "Why choose me", text: es ? "Escribe en mi página una sección de por qué elegirme, con texto que venda." : "Write a why-choose-me section on my page, with copy that sells." },
+          { label: es ? "Agregar fotos o video" : "Add photos or video", upload: true },
           business.site.offer
             ? { label: es ? "Cambiar la oferta" : "Change the offer", text: es ? "Cambia la oferta: " : "Change the offer: " }
             : { label: es ? "Agregar una oferta" : "Add an offer", text: es ? "Agrega esta oferta para clientes nuevos: " : "Add this offer for new customers: " },
@@ -194,10 +195,11 @@ export default function StoreView({
   // already published stays editable). Until then: what's left, and a way back.
   if (storeLocked(business)) return <StrategyGate area="store" business={business} lang={lang} onBrain={onBrain} />;
 
-  // Creating the store: first, how to start it.
+  // Creating the page: first the required fields of the fixed template (like
+  // a product listing). Then the Store, where the chat builds the sections below.
   if (!business.published && !business.site.start)
     return (
-      <StartPicker
+      <CreatePage
         business={business}
         lang={lang}
         onDone={(res) => {
@@ -439,102 +441,6 @@ export default function StoreView({
   );
 }
 
-type StartResult = Awaited<ReturnType<typeof chooseStartAction>>;
-
-// The three ways to start the store, in this order: Sevrii's ready-to-sell
-// template (recommended, picked by default), one from the gallery, or blank.
-function StartPicker({ business, lang, onDone }: { business: ClientBusiness; lang: "es" | "en"; onDone: (res: StartResult) => void }) {
-  const es = lang === "es";
-  // One way to start: Sevrii's fixed, proven template, filled with what was approved.
-  const mode = "ready" as const;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-
-  async function go() {
-    setBusy(true);
-    setError(false);
-    try {
-      const res = await chooseStartAction(mode);
-      if (!res.ok) {
-        setError(true);
-        return;
-      }
-      onDone(res);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen px-4 py-6 md:py-10 flex justify-center">
-      <div className="w-full max-w-[960px] flex flex-col gap-5">
-        <div className="dash-on-dark flex flex-col gap-2">
-          <span className="text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: "#4ADE80" }}>
-            {es ? "Store · tu estrategia está aprobada" : "Store · your strategy is approved"}
-          </span>
-          <h1 className="text-[26px] md:text-[34px] font-light tracking-[-0.02em] text-pfg leading-tight">{es ? "Creemos tu página" : "Let's create your page"}</h1>
-          <p className="text-[14.5px] text-psub leading-relaxed max-w-[680px]">
-            {es
-              ? `Todo se arma con lo que aprobaste en el Cerebro${isPlaceholderName(business.name) ? "" : ` para ${business.name}`}: tu servicio, tus paquetes${business.plan.offer && !business.plan.noOffer ? ", tus precios y tu oferta" : " y tus precios"}. No inventamos fotos, testimonios ni precios.`
-              : `Everything is built from what you approved in the Brain${isPlaceholderName(business.name) ? "" : ` for ${business.name}`}: your service, packages${business.plan.offer && !business.plan.noOffer ? ", prices and offer" : " and prices"}. We never invent photos, testimonials or prices.`}
-          </p>
-        </div>
-
-        <div
-          className="dash-on-dark rounded-[22px] p-4 md:p-5 flex flex-col gap-3 text-left"
-          style={{ background: "rgba(74,222,128,0.07)", backdropFilter: "blur(14px)", boxShadow: "0 0 0 2px #4ADE80, 0 18px 40px -22px rgba(0,0,0,.7)" }}
-        >
-          <div className="flex flex-col gap-1">
-            <span className="text-[16.5px] font-semibold text-pfg">{es ? "Plantilla de Sevrii lista para vender" : "Sevrii's ready-to-sell template"}</span>
-            <p className="text-[14px] leading-relaxed text-psub">
-              {es
-                ? "La misma estructura probada para todos, como una página de producto en Amazon o Shopify: fotos, título, descripción, oferta, paquetes con precio, chat y reseñas. Tú pones tu contenido; más abajo puedes escribir y ordenar tus secciones a tu manera."
-                : "The same proven structure for everyone, like a product page on Amazon or Shopify: photos, title, description, offer, packages with prices, chat and reviews. You add your content; further down you can write and arrange your sections your way."}
-            </p>
-          </div>
-          <Thumb slug={business.slug} design="classic" label={es ? "Tu página con la plantilla de Sevrii" : "Your page with Sevrii's template"} />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={busy} onClick={go} className="h-11 px-6 rounded-full text-[15px] font-semibold disabled:opacity-60" style={{ background: "#fff", color: INK }}>
-            {busy ? (es ? "Armando tu página…" : "Building your page…") : es ? "Continuar" : "Continue"}
-          </button>
-          {error && <span className="text-[13.5px]" style={{ color: "#FCA5A5" }}>{es ? "No se pudo crear tu página. Inténtalo otra vez." : "Couldn't create your page. Try again."}</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// The owner's own page in one design, small and not clickable (a real page,
-// not a drawing: the template as it will look with their approved content).
-function Thumb({ slug, design, label }: { slug: string; design: PageDesign; label: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.25);
-  const W = 1280;
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setScale(el.clientWidth / W));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return (
-    <div ref={box} className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-white" style={{ boxShadow: "inset 0 0 0 1px rgba(10,10,10,.08)" }}>
-      <iframe
-        src={`/site/${slug}?diseno=${design}`}
-        title={label}
-        tabIndex={-1}
-        aria-hidden="true"
-        loading="lazy"
-        className="absolute top-0 left-0 border-0 pointer-events-none origin-top-left"
-        style={{ width: W, height: (W * 10) / 16, transform: `scale(${scale})` }}
-      />
-    </div>
-  );
-}
 
 // Draft pages: a link to show the page to someone before publishing.
 function BarIcon({ d, size = 16 }: { d: string; size?: number }) {

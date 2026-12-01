@@ -31,6 +31,7 @@ import { chatGate, gateLimit, gateMessage, runForUser } from "@/lib/usage";
 import type { LimitInfo } from "@/lib/upgrade";
 import { getLang } from "@/lib/lang";
 import { getDict } from "@/lib/i18n";
+import { isPlaceholderName, renameProject } from "@/lib/projectName";
 import { fillStoreFromPlan } from "@/lib/storeFill";
 
 async function requireBusiness(): Promise<BusinessRow> {
@@ -433,6 +434,78 @@ export async function chooseStartAction(mode: string, design?: string): Promise<
 
 // The Store as it is now on the server (the Brain may have built the page and
 // written its first message after this screen was loaded).
+// Creating the page from the required fields (like a product listing on
+// Amazon): title, description, main photo (+ more photos and a video, uploaded
+// before with uploadStoreImageAction / setStoreVideoAction), at least one
+// package with its price, and the offer (or "no offer"). The first screen is
+// Sevrii's fixed template; the sections below are built later with the chat.
+export type CreatePageInput = {
+  name: string;
+  headline: string;
+  pitch: string;
+  mainPhoto: string;
+  packages: { name: string; price: string; description: string }[];
+  offer: null | { label: string; oldPrice: string; newPrice: string; endsAt: string };
+};
+export type CreatePageResult =
+  | { ok: true; business: BusinessRow; services: ServiceRow[]; messages: { id: string; role: string; content: string }[] }
+  | { ok: false; missing: ("headline" | "pitch" | "photo" | "packages" | "offer")[] };
+
+export async function createPageAction(input: CreatePageInput): Promise<CreatePageResult> {
+  const business = await requireBusiness();
+  const lang = await getLang();
+  const es = lang === "es";
+  const headline = clip(input?.headline, LIMITS.headline);
+  const pitch = clip(input?.pitch, LIMITS.pitch);
+  const packages = (Array.isArray(input?.packages) ? input.packages : [])
+    .map((p) => ({ name: clip(p?.name, LIMITS.serviceName), price: clip(p?.price, LIMITS.servicePrice), description: clip(p?.description, LIMITS.serviceDescription) }))
+    .filter((p) => p.name && p.price)
+    .slice(0, 12);
+  const offer = input?.offer && clip(input.offer.label, LIMITS.offerLabel)
+    ? { label: clip(input.offer.label, LIMITS.offerLabel), oldPrice: clip(input.offer.oldPrice, LIMITS.offerPrice), newPrice: clip(input.offer.newPrice, LIMITS.offerPrice), endsAt: clip(input.offer.endsAt, 40) }
+    : null;
+  const fresh0 = (await getBusinessById(business.id)) ?? business;
+  const photos = [fresh0.site.coverUrl, ...fresh0.site.gallery].filter(Boolean);
+  const missing: ("headline" | "pitch" | "photo" | "packages" | "offer")[] = [];
+  if (!headline) missing.push("headline");
+  if (!pitch) missing.push("pitch");
+  if (!photos.length) missing.push("photo");
+  if (!packages.length) missing.push("packages");
+  // The offer is a required choice: one with its text, or explicitly none.
+  if (input?.offer !== null && !offer) missing.push("offer");
+  if (missing.length) return { ok: false, missing };
+  if (!(await allow(`createpage:${business.id}`, 20, 60 * 60))) return { ok: false, missing: [] };
+
+  const name = clip(input?.name, LIMITS.name);
+  if (name && !isPlaceholderName(name)) await renameProject(fresh0, name);
+  await updateBusinessDetails(business.id, { pitch });
+  // The main photo goes first in the gallery.
+  const main = String(input?.mainPhoto || "");
+  const gallery = main && fresh0.site.gallery.includes(main) ? [main, ...fresh0.site.gallery.filter((g) => g !== main)] : fresh0.site.gallery;
+  await mergeBusinessSite(business.id, fresh0.site, {
+    headline,
+    offer,
+    gallery,
+    start: "ready",
+    design: "classic",
+    hidden: [],
+    // Saying "no offer" here is an answer: the chat doesn't push one again.
+    declined: offer ? fresh0.site.declined.filter((d) => d !== "offer") : [...new Set([...fresh0.site.declined, "offer"])],
+  });
+  // The packages typed here are the page's packages (a second submit replaces them).
+  const current = await listServices(business.id);
+  for (const s of current) await deleteService(s.id);
+  for (const [i, p] of packages.entries()) await addService(business.id, p.name, p.price, p.description || undefined, i);
+
+  const done = es
+    ? "¡Tu página está creada! Arriba ya tiene tu foto, tu título, tu descripción, tus paquetes con precio" + (offer ? ", tu oferta" : "") + " y el chat para que te escriban. Ahora armemos las secciones de abajo para que venda más: dime cómo trabajas, qué incluye tu servicio o qué preguntas te hacen tus clientes, y yo escribo el texto. También puedes subirme más fotos o un video con el botón +."
+    : "Your page is created! The top already has your photo, title, description, packages with prices" + (offer ? ", your offer" : "") + " and the chat so customers can write to you. Now let's build the sections below so it sells more: tell me how you work, what your service includes or what customers usually ask, and I'll write the copy. You can also send me more photos or a video with the + button.";
+  await addChatMessage(business.id, "store", "ai", done);
+  const fresh = (await getBusinessById(business.id))!;
+  refresh(fresh.slug);
+  return { ok: true, business: fresh, services: await listServices(business.id), messages: await listChatMessages(business.id, "store") };
+}
+
 export async function loadStoreAction(): Promise<{
   business: BusinessRow;
   services: ServiceRow[];

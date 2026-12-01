@@ -658,3 +658,60 @@
 .mt .rv-inline-stars { color: #f59e0b; letter-spacing: 1px; font-size: 15px; }
 .mt .rv-inline-stars .rv-off { color: #e4e4e7; }
 .mt .rv-inline strong { color: var(--ink, #0a0a0a); font-weight: 600; }
+
+/* ==================================================================
+   More contrast on the fixed first screen (like a product page):
+   bold black titles, a big price, the discount in red.
+   ================================================================== */
+.mt[data-design] h1, .mt[data-design] h2 { color: #0a0a0a; font-weight: 700; letter-spacing: -0.02em; }
+.mt[data-design] .buybox h1 { font-size: clamp(28px, 3.6vw, 38px); line-height: 1.12; }
+.mt[data-design] .buybox { border: 1px solid rgba(10, 10, 10, 0.12); box-shadow: 0 1px 2px rgba(10, 10, 10, 0.04), 0 18px 40px -24px rgba(10, 10, 10, 0.18); gap: 16px; }
+.mt[data-design] .lede { color: #27272a; font-size: 16.5px; line-height: 1.55; }
+.mt[data-design] .about-list li { color: #3f3f46; font-size: 15px; }
+.mt[data-design] .about-list strong { color: #0a0a0a; font-weight: 700; }
+.mt[data-design] .about-list li::before { background: none; -webkit-text-fill-color: #15803d; color: #15803d; }
+.mt[data-design] .eyebrow { font-weight: 700; letter-spacing: 0.12em; }
+.mt[data-design] .gallery-title { font-size: 24px; font-weight: 800; color: #0a0a0a; }
+.mt[data-design] .pkg-card { border-color: rgba(10, 10, 10, 0.12); }
+.mt[data-design] .pkg-name { font-weight: 700; font-size: 15.5px; color: #0a0a0a; }
+.mt[data-design] .pkg-price { font-size: 19px; color: #0a0a0a; }
+.mt[data-design] .pkg-desc { color: #52525b; }
+.mt[data-design] .section-head h2 { font-size: clamp(24px, 3vw, 32px); }
+.mt .price-hero { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid rgba(10, 10, 10, 0.1); }
+.mt .ends-badge { align-self: flex-start; background: #cc0c39; color: #fff; font-size: 12.5px; font-weight: 700; padding: 4px 9px; border-radius: 6px; }
+.mt .price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mt .price-off { color: #cc0c39; font-size: 28px; font-weight: 400; letter-spacing: -0.01em; }
+.mt .price-from { font-size: 15px; color: #3f3f46; font-weight: 500; }
+.mt .price-big { font-size: 34px; font-weight: 800; color: #0a0a0a; letter-spacing: -0.02em; line-height: 1.05; }
+.mt .price-was { font-size: 13.5px; color: #52525b; }
+.mt .price-was s { color: #52525b; }
+.mt .about-head { font-size: 15px; font-weight: 800; color: #0a0a0a; margin-bottom: -8px; }
+.mt[data-design] .mt-intro .lede { color: #18181b; font-size: 17px; }
+.mt[data-design] .deal { font-size: 13.5px; padding: 11px 14px; border-radius: 10px; }
+
+/* ==================================================================
+   First screen like the Matheus Crédito page: photos (thumbnails down
+   the left) and the business details under them; on the right one card
+   with the rating, the offer, the title, the description, the package
+   chips and the chat.
+   ================================================================== */
+@media (min-width: 901px) { .mt[data-design="classic"] .product { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); grid-template-areas: "gallery buybox" "preview buybox"; grid-template-rows: auto 1fr; gap: 28px 48px; } }
+@media (max-width: 900px) { .mt[data-design="classic"] .product { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gallery" "buybox" "preview"; gap: 24px; } .mt[data-design="classic"] .buybox { padding: 20px; } }
+.mt[data-design="classic"] .buybox { border: 1px solid rgba(10, 10, 10, 0.12); border-radius: 22px; padding: 28px; gap: 18px; box-shadow: 0 1px 2px rgba(10, 10, 10, 0.04), 0 18px 40px -26px rgba(10, 10, 10, 0.2); }
+.mt[data-design="classic"] .buybox h1 { font-weight: 500; font-size: clamp(32px, 3.8vw, 46px); line-height: 1.15; letter-spacing: -0.02em; color: #0a0a0a; }
+.mt[data-design="classic"] .rv-inline { margin: 0; font-size: 15px; }
+.mt[data-design="classic"] .rv-inline-stars { color: #0a0a0a; font-size: 18px; letter-spacing: 2px; }
+.mt[data-design="classic"] .about-list li { font-size: 16.5px; line-height: 1.55; color: #3f3f46; padding-left: 26px; }
+.mt[data-design="classic"] .about-list li::before { font-size: 15px; top: 2px; }
+.mt[data-design="classic"] .selector-label { font-size: 15px; color: #3f3f46; }
+.mt[data-design="classic"] .chip { font-size: 15px; padding: 11px 20px; border-color: rgba(10, 10, 10, 0.18); background: #fff; }
+.mt[data-design="classic"] .chip.active { background: #0f3d29; color: #fff; }
+@media (min-width: 901px) {
+  /* Thumbnails down the left side of the main photo */
+  .mt[data-design="classic"] .gallery { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .mt[data-design="classic"] .gallery .stage { order: 2; aspect-ratio: 4 / 3; }
+  .mt[data-design="classic"] .gallery .thumbs { order: 1; display: flex; flex-direction: column; gap: 10px; }
+  .mt[data-design="classic"] .gallery .thumb { width: 64px; height: 64px; }
+}
+.mt .below-gallery > .block.wrap { padding: 0; max-width: none; margin: 0; }
+.mt .below-gallery .rv-grid { grid-template-columns: 1fr; }

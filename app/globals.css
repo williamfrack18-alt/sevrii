@@ -1464,3 +1464,44 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 }
 .auth-night .input { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(6px); }
 .auth-night .input:focus { border-color: #3ddc84; }
+
+/* Store: "Crea tu página" (the required fields of the fixed template) */
+.cp-page {
+  background:
+    url(/assets/stars.png) repeat,
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(24, 110, 78, 0.5), transparent 70%),
+    linear-gradient(180deg, #04120d 0%, #020a07 60%, #010504 100%);
+}
+.dash-dark .dash-main:has(.cp-page) { background: #020a07; }
+.cp-eyebrow { align-self: flex-start; display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 9999px; font-size: 12.5px; font-weight: 600; color: #8ff0bb; background: rgba(61, 220, 132, 0.1); box-shadow: inset 0 0 0 1px rgba(91, 227, 154, 0.3); }
+.cp-card { background: #fff; color: #0a0a0a; border-radius: 28px; padding: 8px 22px 24px; box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.7); display: flex; flex-direction: column; }
+@media (min-width: 768px) { .cp-card { padding: 12px 36px 32px; } }
+.cp-sec { padding: 22px 0; border-bottom: 1px solid rgba(10, 10, 10, 0.08); }
+.cp-sec.bad { box-shadow: inset 3px 0 0 #cc0c39; padding-left: 14px; margin-left: -14px; }
+.cp-label { font-size: 13px; font-weight: 600; color: #3f3f46; }
+.cp-req { font-size: 11px; font-weight: 700; color: #15803d; background: #e7f6ec; padding: 2px 8px; border-radius: 9999px; }
+.cp-input { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; background: #fafaf8; border: 1px solid rgba(10, 10, 10, 0.14); color: #0a0a0a; font-size: 16px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.cp-input:focus { border-color: #15803d; box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.15); background: #fff; }
+.cp-input::placeholder { color: #a1a1aa; font-weight: 400; }
+@media (min-width: 768px) { .cp-input { font-size: 15px; } }
+.cp-drop { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 2px dashed rgba(21, 128, 61, 0.35); background: #f3faf5; color: #15803d; font-size: 14px; font-weight: 600; overflow: hidden; transition: background 0.15s ease; }
+.cp-drop:hover { background: #e7f6ec; }
+.cp-drop.main { aspect-ratio: 4 / 3; width: 100%; }
+.cp-drop.main img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cp-drop.small { aspect-ratio: 1; font-size: 26px; font-weight: 400; }
+.cp-thumb { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #f4f4f5; }
+.cp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.cp-thumb button { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 10.5px; font-weight: 600; padding: 3px 4px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); color: #fff; opacity: 0; transition: opacity 0.15s ease; }
+.cp-thumb:hover button, .cp-thumb:focus-within button { opacity: 1; }
+@media (hover: none) { .cp-thumb button { opacity: 1; } }
+.cp-btn-soft { height: 40px; padding: 0 16px; border-radius: 9999px; font-size: 14px; font-weight: 600; color: #15803d; background: #e7f6ec; }
+.cp-pkg { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: #fafaf8; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.06); }
+.cp-pkg .cp-input { background: #fff; }
+.cp-link { font-size: 14px; font-weight: 600; color: #15803d; }
+.cp-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cp-choice { height: 44px; padding: 0 18px; border-radius: 9999px; font-size: 14.5px; font-weight: 600; color: #27272a; background: #f4f4f2; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.1); }
+.cp-choice.on { background: #15803d; color: #fff; box-shadow: none; }
+.cp-missing { margin: 18px 0 0; padding: 12px 16px; border-radius: 14px; background: #fff1f3; color: #b42318; font-size: 14px; list-style: disc inside; }
+.cp-create { margin-top: 22px; height: 54px; border-radius: 9999px; font-size: 16px; font-weight: 700; color: #fff; background: linear-gradient(180deg, #1f8a5b 0%, #15603f 100%); box-shadow: 0 14px 30px -14px rgba(21, 128, 61, 0.7); }
+.cp-create:hover { filter: brightness(1.06); }
+.cp-create:disabled { opacity: 0.6; }

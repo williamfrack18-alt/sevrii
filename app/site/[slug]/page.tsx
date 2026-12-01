@@ -70,6 +70,10 @@ function dollarPrefix(price: string): string {
   return /([A-Za-z]{0,3})\$/.exec(price)?.[1].toUpperCase() ?? "";
 }
 
+// Every page is white with Sevrii's green (the fixed template), whatever
+// accent color an older page had.
+const SEVRII_GREEN = "#15803D";
+
 // A service agent can work on the official pages during a chat request.
 export const maxDuration = 300;
 
@@ -279,6 +283,21 @@ export default async function PublicBusinessPage({
   const cur$ = `${prefixes[0] ?? ""}$`;
   const fromPrice = !single && nums.length > 0 && prefixes.length === 1 && nums.every((n) => n !== null) ? Math.min(...(nums as number[])) : null;
   const money = (n: number) => `${cur$}${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  // The price, big, like a product page: the offer's price with its "-X %" in
+  // red and the old one crossed out; else "From $X" or the only package's price.
+  const offOld = offer?.oldPrice ? plainDollars(offer.oldPrice) : null;
+  const offNew = offer?.newPrice ? plainDollars(offer.newPrice) : null;
+  const pctOff = offOld && offNew && offNew < offOld ? Math.round((1 - offNew / offOld) * 100) : null;
+  const bigPrice = offer?.newPrice || (fromPrice !== null ? money(fromPrice) : single && ordered[0]?.price ? ordered[0].price : "");
+  // "Ends tomorrow" in red when the offer ends within 3 days.
+  // Whole days left (less than a day = today, one more day = tomorrow).
+  const endsIn = offer?.endsAt ? Math.floor((Date.parse(offer.endsAt) - Date.now()) / 86_400_000) : null;
+  const endsLabel =
+    endsIn === null || endsIn > 3 || endsIn < 0
+      ? ""
+      : site.lang === "en"
+        ? endsIn <= 0 ? "Ends today" : endsIn === 1 ? "Ends tomorrow" : `Ends in ${endsIn} days`
+        : endsIn <= 0 ? "Finaliza hoy" : endsIn === 1 ? "Finaliza mañana" : `Finaliza en ${endsIn} días`;
   // Payment links that don't belong to a listed service get their own section.
   const extraPayLinks = payLinks.filter((l) => !ordered.some((sv) => payFor(sv.name)?.id === l.id));
 
@@ -601,7 +620,7 @@ export default async function PublicBusinessPage({
   const present = order.filter((k) => nodes[k]);
 
   return (
-    <div className={`mt${editing ? " editing" : ""}`} data-design={design} lang={site.lang} style={storeTheme(business.accentColor) as React.CSSProperties}>
+    <div className={`mt${editing ? " editing" : ""}`} data-design={design} lang={site.lang} style={storeTheme(SEVRII_GREEN) as React.CSSProperties}>
       {live && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson }} />}
       {affRef}
       {pixel}
@@ -654,33 +673,10 @@ export default async function PublicBusinessPage({
           </div>
           )}
 
-          {onTop("packages") && (ordered.length > 0 || area || site.hours || site.googleReviewsUrl) && (
-            <div className={`below-gallery${ghostTop("packages") ? " mt-ghost" : ""}`}>
-              {topTools("packages")}
-              {ordered.length > 1 && (
-                <div className="pkg-card">
-                  <div className="eyebrow grad-text">{t.packagesTitle}</div>
-                  <ul className="pkg-list">
-                    {ordered.map((sv) => {
-                      const pay = payFor(sv.name);
-                      return (
-                        <li key={sv.id} className={sv.featured ? "lead" : undefined}>
-                          <div className="pkg-main">
-                            <span className="pkg-name">{sv.name}</span>
-                            {sv.description && <span className="pkg-desc">{sv.description}</span>}
-                          </div>
-                          <span className="pkg-price grad-text">{sv.price || t.priceOnRequest}</span>
-                          {pay ? (
-                            <a href={`/pay/${pay.id}`} className="pkg-btn">{payText.button}</a>
-                          ) : hasChat ? (
-                            chatLink("pkg-btn", t.packagesAsk, sv.name)
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
+          {(area || site.hours || site.googleReviewsUrl || reviewsNode) && (
+          <div className="below-gallery">
+            {/* Reviews sit under the photos, like a product page. */}
+            {reviewsNode}
               {(area || site.hours || site.googleReviewsUrl) && (
               <div className="info-card">
                 <div className="eyebrow grad-text">{t.infoTitle}</div>
@@ -703,7 +699,7 @@ export default async function PublicBusinessPage({
                 )}
               </div>
               )}
-            </div>
+          </div>
           )}
 
           <div className="buybox">
@@ -715,6 +711,17 @@ export default async function PublicBusinessPage({
               </div>
             )}
 
+
+            {reviews.count > 0 && reviews.avg !== null && (
+              <a className="rv-inline" href="#resenas">
+                <span className="rv-inline-stars" aria-hidden="true">
+                  {"★★★★★".slice(0, Math.round(reviews.avg))}
+                  <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
+                </span>
+                <strong>{reviews.avg.toFixed(1)}</strong>
+                <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
+              </a>
+            )}
             {onTop("intro") && offer && (
               <UntilOfferEnds endsAt={offer.endsAt}>
               <div className={`deal${ghostTop("intro") ? " mt-ghost" : ""}`}>
@@ -743,26 +750,10 @@ export default async function PublicBusinessPage({
               </div>
               </UntilOfferEnds>
             )}
-
             <h1>{edit("headline", mainTitle)}</h1>
-            {reviews.count > 0 && reviews.avg !== null && (
-              <a className="rv-inline" href="#resenas">
-                <span className="rv-inline-stars" aria-hidden="true">
-                  {"★★★★★".slice(0, Math.round(reviews.avg))}
-                  <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
-                </span>
-                <strong>{reviews.avg.toFixed(1)}</strong>
-                <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
-              </a>
-            )}
             {onTop("intro") && (
               <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
                 {topTools("intro")}
-                {fromPrice !== null && (
-                  <div className="from-price">
-                    {t.fromPrice} <strong className="grad-text">{money(fromPrice)}</strong>
-                  </div>
-                )}
                 {!editing && menuItems(business.pitch) ? (
                   // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
                   <ul className="lede lede-menu">
@@ -796,10 +787,11 @@ export default async function PublicBusinessPage({
               chat={hasChat && !editing ? { slug: business.slug, businessName: business.name, logoUrl: site.logoUrl, ownerName: site.ownerName, ownerPhoto: site.ownerPhotoUrl, lang: site.lang, campaign: campaign || undefined, agent: chatAgent, hello } : null}
               ctaNote={site.ctaNote}
               lang={site.lang}
-              chatOnly={onTop("packages") && ordered.length > 1}
+              chatOnly={!onTop("packages")}
               labels={{ chooseLabel: t.chooseLabel, selected: t.selected, priceOnRequest: t.priceOnRequest, payNow: t.payNow }}
             />
           </div>
+
         </section>
 
         {blankHint && (
@@ -810,9 +802,6 @@ export default async function PublicBusinessPage({
               : "Dile al chat qué quieres agregar (tus paquetes, cómo trabajas, tus preguntas frecuentes…) o toca «Editar mi página» para mostrar sus partes. Todo sale de lo que aprobaste en el Cerebro."}
           </section>
         )}
-
-        {/* Reviews belong to the fixed template: right after the first screen. */}
-        {reviewsNode}
 
         {order.flatMap((k) => {
           const out: React.ReactNode[] = [];
