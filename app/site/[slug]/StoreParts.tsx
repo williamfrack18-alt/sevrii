@@ -241,3 +241,70 @@ export function BuyActions({
     </>
   );
 }
+
+// The price carousel under the business details: one card per service or
+// package (photo, price, name, what it includes) with its button. Works the
+// same for several services with their prices or one service sold in packages.
+export type PriceCard = { id: string; name: string; price: string; description: string; img: string; payHref?: string };
+export function PriceCarousel({
+  items,
+  title,
+  labels,
+  chat,
+}: {
+  items: PriceCard[];
+  title: string;
+  labels: { priceOnRequest: string; pay: string; ask: string; prev: string; next: string };
+  chat: boolean;
+}) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [edge, setEdge] = useState({ start: true, end: items.length <= 1 });
+  useEffect(() => {
+    if (!el) return;
+    const on = () => setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8 });
+    on();
+    el.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => {
+      el.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+    };
+  }, [el]);
+  const go = (dir: number) => {
+    if (!el) return;
+    const card = el.querySelector<HTMLElement>(".pc-card");
+    el.scrollBy({ left: dir * ((card?.offsetWidth ?? 260) + 14), behavior: "smooth" });
+  };
+  if (!items.length) return null;
+  return (
+    <div className="pc">
+      <div className="pc-head">
+        <span className="pc-title">{title}</span>
+        {items.length > 1 && (
+          <span className="pc-arrows">
+            <button type="button" onClick={() => go(-1)} disabled={edge.start} aria-label={labels.prev}>‹</button>
+            <button type="button" onClick={() => go(1)} disabled={edge.end} aria-label={labels.next}>›</button>
+          </span>
+        )}
+      </div>
+      <div className="pc-track" ref={setEl}>
+        {items.map((s) => (
+          <article key={s.id} className="pc-card">
+            <div className={`pc-media${s.img ? "" : " grad"}`} style={s.img ? { backgroundImage: `url("${s.img}")` } : undefined}>
+              <span className="pc-price">{s.price || labels.priceOnRequest}</span>
+            </div>
+            <div className="pc-body">
+              <strong className="pc-name">{s.name}</strong>
+              {s.description && <span className="pc-desc">{s.description}</span>}
+              {s.payHref ? (
+                <a href={s.payHref} className="pc-btn">{labels.pay}</a>
+              ) : chat ? (
+                <ChatLink service={s.name} className="pc-btn">{labels.ask}</ChatLink>
+              ) : null}
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}

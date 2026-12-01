@@ -17,7 +17,7 @@ import {
   type BusinessRow,
   type ServiceRow,
 } from "./db";
-import { LIMITS, PAGE_SECTIONS, missingForSales, normalizePhone, parseSite, publishGaps, safeUrl, sectionOrder, type Hideable, type PageSection, type SiteData } from "./site";
+import { ownsBlob, LIMITS, PAGE_SECTIONS, missingForSales, normalizePhone, parseSite, publishGaps, safeUrl, sectionOrder, type Hideable, type PageSection, type SiteData } from "./site";
 import { publishBusiness } from "./marketplace";
 import { isPlaceholderName, renameProject } from "./projectName";
 import { ownerPricedPackages, pageMatchesPlan, planFingerprint, planReadyForStore, refPriceUnconfirmed } from "./planToStore";
@@ -99,6 +99,7 @@ const TOOLS: Tool[] = [
         description: { type: "string", description: "One sentence" },
         featured: { type: "boolean", description: "Main / most important service (highlighted)" },
         tag: { type: "string", description: "Short label for a featured service, e.g. 'Most requested' — only if true" },
+        imageUrl: { type: "string", description: "Photo for this package's card in the price carousel: the URL of a photo the owner sent in this chat or one of the page's gallery photos. \"\" removes it" },
       },
       required: ["name"],
     },
@@ -299,7 +300,7 @@ export function pageState(b: BusinessRow, services: ServiceRow[], extra: { alert
     // they deliver it. Packages priced at what they charge today are theirs.
     brainPlan: b.plan.service ? { profile: { ownerName: b.plan.profile.ownerName, mainService: b.plan.profile.mainService, country: b.plan.profile.country || "US", region: b.plan.profile.region, city: b.plan.profile.city, state: b.plan.profile.state, zip: b.plan.profile.zip, radiusMiles: b.plan.profile.radiusMiles, serviceMode: b.plan.profile.serviceMode, remoteScope: b.plan.profile.remoteScope, languages: b.plan.profile.languages, yearsExperience: b.plan.profile.yearsExperience, yearsOwnBusiness: b.plan.profile.yearsOwnBusiness, currentPrice: b.plan.profile.currentPrice }, neverWants: b.plan.profile.notWant, rejectedIdeas: b.plan.rejectedIdeas, flowLanguage: b.plan.flowLang || null, cardAnswers: b.plan.cards, service: b.plan.service, customer: b.plan.customer, problem: b.plan.problem, promise: b.plan.promise, differentiators: b.plan.differentiators, packages: ownerPricedPackages(b.plan), offer: b.plan.offer, photoIdeas: b.plan.photoIdeas, videoScript: b.plan.videoScript ? "ready" : "" } : null,
     page: b.site,
-    services: services.map((s) => ({ id: s.id, name: s.name, price: s.price, description: s.description, featured: Boolean(s.featured), tag: s.tag ?? null })),
+    services: services.map((s) => ({ id: s.id, name: s.name, price: s.price, description: s.description, featured: Boolean(s.featured), tag: s.tag ?? null, photo: s.imageUrl ?? null })),
     missing: [
       // The page still shows the name every new project starts with.
       ...(isPlaceholderName(b.name) ? ["name (the business name: the page still shows the temporary one; ask what their business is called, or what name they want on the page — their own name is fine — and save it with update_page.name)"] : []),
@@ -499,15 +500,18 @@ async function runTool(
         price = isUpdate ? undefined : null;
       }
       const { description, featured, tag } = f;
+      // A package's photo: only the owner's own photos (sent here or in the gallery).
+      const img = typeof input.imageUrl === "string" ? input.imageUrl.trim() : undefined;
+      const imageUrl = img === undefined ? undefined : img === "" ? null : b.site.gallery.includes(img) || b.site.coverUrl === img || ownsBlob(img, b.id) ? img : undefined;
       if (!nameV && !isUpdate) return "error: name required";
       if (isUpdate) {
         if (!ctx.services.some((s) => s.id === input.id)) return "error: unknown service id";
         // Only what the AI sent changes: a new price never erases the
         // description (or the other way round), nor the featured mark.
-        await updateService(input.id as string, { name: nameV || undefined, price, description, featured, tag });
+        await updateService(input.id as string, { name: nameV || undefined, price, description, featured, tag, imageUrl });
       } else {
         if (ctx.services.length >= 30) return "error: too many services";
-        await addService(b.id, nameV, price ?? undefined, description ?? undefined, ctx.services.length);
+        await addService(b.id, nameV, price ?? undefined, description ?? undefined, ctx.services.length, imageUrl ?? undefined);
         const fresh = await listServices(b.id);
         const created = fresh[fresh.length - 1];
         if (created && (featured || tag)) await updateService(created.id, { featured, tag });

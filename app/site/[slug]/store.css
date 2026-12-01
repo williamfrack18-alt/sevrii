@@ -715,3 +715,22 @@
 }
 .mt .below-gallery > .block.wrap { padding: 0; max-width: none; margin: 0; }
 .mt .below-gallery .rv-grid { grid-template-columns: 1fr; }
+
+/* Price carousel under the business details */
+.mt .pc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.mt .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mt .pc-title { font-size: 18px; font-weight: 800; color: #0a0a0a; letter-spacing: -0.01em; }
+.mt .pc-arrows { display: flex; gap: 6px; }
+.mt .pc-arrows button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(10, 10, 10, 0.15); background: #fff; color: #0a0a0a; font-size: 20px; line-height: 1; cursor: pointer; }
+.mt .pc-arrows button:disabled { opacity: 0.35; cursor: default; }
+.mt .pc-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px; }
+.mt .pc-track::-webkit-scrollbar { display: none; }
+.mt .pc-card { flex: 0 0 min(260px, 78%); scroll-snap-align: start; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.1), 0 12px 28px -20px rgba(10, 10, 10, 0.3); }
+.mt .pc-media { position: relative; aspect-ratio: 4 / 3; background: #f4f4f5 center / cover; }
+.mt .pc-media.grad { background: var(--accent-grad); }
+.mt .pc-price { position: absolute; left: 12px; bottom: 12px; font-size: 20px; font-weight: 800; color: #0a0a0a; background: #fff; padding: 6px 12px; border-radius: 12px; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.35); max-width: calc(100% - 24px); overflow-wrap: anywhere; }
+.mt .pc-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; flex: 1; }
+.mt .pc-name { font-size: 16px; font-weight: 700; color: #0a0a0a; }
+.mt .pc-desc { font-size: 13.5px; color: #52525b; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mt .pc-btn { margin-top: auto; align-self: flex-start; font-size: 13.5px; font-weight: 700; padding: 9px 16px; border-radius: 999px; background: var(--accent-grad); color: var(--accent-on); text-decoration: none; border: none; cursor: pointer; font-family: inherit; }
+.mt .below-gallery { display: flex; flex-direction: column; gap: 22px; min-width: 0; }

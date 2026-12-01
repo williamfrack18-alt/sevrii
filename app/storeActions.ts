@@ -227,6 +227,26 @@ export async function uploadStoreImageAction(formData: FormData): Promise<Upload
   return { ok: true, business: fresh };
 }
 
+// A package's photo (the price carousel): uploaded to this business's folder,
+// not added to the gallery. The URL is saved with the package.
+export async function uploadServiceImageAction(formData: FormData): Promise<{ ok: true; url: string } | { ok: false; error: "unavailable" | "tooBig" | "badType" | "failed" | "rate" }> {
+  const business = await requireBusiness();
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return { ok: false, error: "unavailable" };
+  if (!(await allow(`upload:${business.id}`, 30, 60 * 60))) return { ok: false, error: "rate" };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, error: "failed" };
+  const ext = IMAGE_TYPES[file.type];
+  if (!ext) return { ok: false, error: "badType" };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, error: "tooBig" };
+  try {
+    const blob = await put(`stores/${business.id}/service-${Date.now()}.${ext}`, file, { access: "public", contentType: file.type, addRandomSuffix: true });
+    return { ok: true, url: blob.url };
+  } catch (err) {
+    console.error("[store] service photo upload failed", err);
+    return { ok: false, error: "failed" };
+  }
+}
+
 // Deletes a file, but only one inside this business's own folder.
 async function dropBlob(url: string, businessId: string) {
   if (!url || !ownsBlob(url, businessId) || !process.env.BLOB_READ_WRITE_TOKEN) return;
@@ -444,7 +464,7 @@ export type CreatePageInput = {
   headline: string;
   pitch: string;
   mainPhoto: string;
-  packages: { name: string; price: string; description: string }[];
+  packages: { name: string; price: string; description: string; imageUrl?: string }[];
   offer: null | { label: string; oldPrice: string; newPrice: string; endsAt: string };
 };
 export type CreatePageResult =
@@ -458,7 +478,13 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   const headline = clip(input?.headline, LIMITS.headline);
   const pitch = clip(input?.pitch, LIMITS.pitch);
   const packages = (Array.isArray(input?.packages) ? input.packages : [])
-    .map((p) => ({ name: clip(p?.name, LIMITS.serviceName), price: clip(p?.price, LIMITS.servicePrice), description: clip(p?.description, LIMITS.serviceDescription) }))
+    .map((p) => ({
+      name: clip(p?.name, LIMITS.serviceName),
+      price: clip(p?.price, LIMITS.servicePrice),
+      description: clip(p?.description, LIMITS.serviceDescription),
+      // Only a photo uploaded to this business's own folder.
+      imageUrl: typeof p?.imageUrl === "string" && ownsBlob(p.imageUrl, business.id) ? p.imageUrl : "",
+    }))
     .filter((p) => p.name && p.price)
     .slice(0, 12);
   const offer = input?.offer && clip(input.offer.label, LIMITS.offerLabel)
@@ -495,7 +521,7 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   // The packages typed here are the page's packages (a second submit replaces them).
   const current = await listServices(business.id);
   for (const s of current) await deleteService(s.id);
-  for (const [i, p] of packages.entries()) await addService(business.id, p.name, p.price, p.description || undefined, i);
+  for (const [i, p] of packages.entries()) await addService(business.id, p.name, p.price, p.description || undefined, i, p.imageUrl || undefined);
 
   const done = es
     ? "¡Tu página está creada! Arriba ya tiene tu foto, tu título, tu descripción, tus paquetes con precio" + (offer ? ", tu oferta" : "") + " y el chat para que te escriban. Ahora armemos las secciones de abajo para que venda más: dime cómo trabajas, qué incluye tu servicio o qué preguntas te hacen tus clientes, y yo escribo el texto. También puedes subirme más fotos o un video con el botón +."

@@ -16,7 +16,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import { ChatJump } from "./ChatWidget";
 import { Ed, EditBar, SectionTools } from "./EditBits";
 import AgentPage from "./AgentPage";
@@ -673,7 +673,7 @@ export default async function PublicBusinessPage({
           </div>
           )}
 
-          {(area || site.hours || site.googleReviewsUrl || reviewsNode) && (
+          {(area || site.hours || site.googleReviewsUrl || reviewsNode || ordered.length > 0) && (
           <div className="below-gallery">
             {/* Reviews sit under the photos, like a product page. */}
             {reviewsNode}
@@ -699,6 +699,32 @@ export default async function PublicBusinessPage({
                 )}
               </div>
               )}
+            {/* Prices: one card per service or package, with its photo. */}
+            {ordered.length > 0 && (
+              <PriceCarousel
+                title={ordered.length > 1 ? t.packagesTitle : site.lang === "en" ? "Price" : "Precio"}
+                chat={hasChat && !editing}
+                items={ordered.map((sv, n) => {
+                  const pay = payFor(sv.name);
+                  return {
+                    id: sv.id,
+                    name: sv.name,
+                    price: sv.price || "",
+                    description: sv.description || "",
+                    // Its own photo, else one of the page's photos.
+                    img: sv.imageUrl || (images.length ? images[(n + 1) % images.length] : ""),
+                    payHref: pay && !editing ? `/pay/${pay.id}` : undefined,
+                  };
+                })}
+                labels={{
+                  priceOnRequest: t.priceOnRequest,
+                  pay: payText.button,
+                  ask: t.packagesAsk,
+                  prev: site.lang === "en" ? "Previous" : "Anterior",
+                  next: site.lang === "en" ? "Next" : "Siguiente",
+                }}
+              />
+            )}
           </div>
           )}
 

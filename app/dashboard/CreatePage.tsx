@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { createPageAction, setStoreVideoAction, uploadStoreImageAction, type CreatePageResult } from "@/app/storeActions";
+import { createPageAction, setStoreVideoAction, uploadServiceImageAction, uploadStoreImageAction, type CreatePageResult } from "@/app/storeActions";
 import { prepareImage } from "@/lib/clientImage";
 import { isPlaceholderName } from "@/lib/site";
 import type { ClientBusiness } from "./types";
@@ -12,7 +12,7 @@ import type { ClientBusiness } from "./types";
 // short description, packages with prices and the offer (or none). Then
 // "Crear mi página" → the Store, where the chat builds the sections below.
 
-type Pkg = { name: string; price: string; description: string };
+type Pkg = { name: string; price: string; description: string; imageUrl: string };
 type Done = Extract<CreatePageResult, { ok: true }>;
 
 const T = {
@@ -42,7 +42,8 @@ const T = {
     pitchHelp: "En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
     pitchPh: "Ej. Dejamos tu sofá como nuevo en 2 horas, sin mudarlo de lugar. Productos seguros para niños y mascotas.",
     packages: "Paquetes y precios",
-    packagesHelp: "Mínimo uno. Como las opciones de un producto: cada paquete con su precio.",
+    packagesHelp: "Mínimo uno. Cada servicio o paquete con su precio y, si quieres, una foto: salen en el carrusel de precios de tu página. Si vendes un solo servicio, agrega sus paquetes (por ejemplo 1 clase, 5 clases, 10 clases).",
+    pkgPhoto: "Foto",
     pkgName: "Nombre del paquete",
     pkgNamePh: "Ej. Sofá de 3 puestos",
     pkgPrice: "Precio",
@@ -100,7 +101,8 @@ const T = {
     pitchHelp: "In 2 or 3 sentences: what you do, for whom and why choose you.",
     pitchPh: "e.g. We make your sofa look new in 2 hours, without moving it. Products safe for kids and pets.",
     packages: "Packages and prices",
-    packagesHelp: "At least one. Like a product's options: each package with its price.",
+    packagesHelp: "At least one. Each service or package with its price and, if you like, a photo: they show in your page's price carousel. If you sell one service, add its packages (e.g. 1 class, 5 classes, 10 classes).",
+    pkgPhoto: "Photo",
     pkgName: "Package name",
     pkgNamePh: "e.g. 3-seat sofa",
     pkgPrice: "Price",
@@ -142,7 +144,8 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
   const [name, setName] = useState(isPlaceholderName(business.name) ? "" : business.name);
   const [headline, setHeadline] = useState(business.site.headline || "");
   const [pitch, setPitch] = useState(business.pitch || "");
-  const [pkgs, setPkgs] = useState<Pkg[]>([{ name: "", price: "", description: "" }]);
+  const [pkgs, setPkgs] = useState<Pkg[]>([{ name: "", price: "", description: "", imageUrl: "" }]);
+  const [pkgBusy, setPkgBusy] = useState<number | null>(null);
   const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : null);
   const [offer, setOffer] = useState({ label: business.site.offer?.label ?? "", oldPrice: business.site.offer?.oldPrice ?? "", newPrice: business.site.offer?.newPrice ?? "", endsAt: (business.site.offer?.endsAt ?? "").slice(0, 10) });
   const [busy, setBusy] = useState<"" | "photo" | "video" | "create">("");
@@ -177,6 +180,25 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
     } finally {
       setBusy("");
       setMissing((m) => m.filter((x) => x !== "photo"));
+    }
+  }
+
+  async function pkgPhoto(i: number, files: FileList | null) {
+    const picked = files?.[0];
+    if (!picked) return;
+    setErr("");
+    setPkgBusy(i);
+    try {
+      const file = await prepareImage(picked);
+      const fd = new FormData();
+      fd.set("file", file);
+      const res = await uploadServiceImageAction(fd);
+      if (res.ok) setPkgs((l) => l.map((x, j) => (j === i ? { ...x, imageUrl: res.url } : x)));
+      else setErr(t.photoErr[res.error] ?? t.photoErr.failed);
+    } catch {
+      setErr(t.photoErr.failed);
+    } finally {
+      setPkgBusy(null);
     }
   }
 
@@ -308,9 +330,18 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
             <div className="flex flex-col gap-3">
               {pkgs.map((p, i) => (
                 <div key={i} className="cp-pkg">
-                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_150px] gap-2">
+                  <div className="grid grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[72px_minmax(0,1fr)_150px] gap-2 items-start">
+                    <label className="cp-pkg-photo" title={t.pkgPhoto}>
+                      {p.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.imageUrl} alt="" />
+                      ) : (
+                        <span>{pkgBusy === i ? "…" : `+ ${t.pkgPhoto}`}</span>
+                      )}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={pkgBusy !== null} onChange={(e) => { pkgPhoto(i, e.target.files); e.target.value = ""; }} />
+                    </label>
                     <input value={p.name} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value.slice(0, 100) } : x)))} placeholder={t.pkgNamePh} aria-label={t.pkgName} className="cp-input font-semibold" />
-                    <input value={p.price} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, price: e.target.value.slice(0, 80) } : x)))} placeholder={t.pkgPricePh} aria-label={t.pkgPrice} className="cp-input font-semibold" />
+                    <input value={p.price} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, price: e.target.value.slice(0, 80) } : x)))} placeholder={t.pkgPricePh} aria-label={t.pkgPrice} className="cp-input font-semibold col-start-2 sm:col-start-auto" />
                   </div>
                   <input value={p.description} onChange={(e) => setPkgs((l) => l.map((x, j) => (j === i ? { ...x, description: e.target.value.slice(0, 600) } : x)))} placeholder={t.pkgDescPh} aria-label={t.pkgDesc} className="cp-input" />
                   {pkgs.length > 1 && (
@@ -321,7 +352,7 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
                 </div>
               ))}
               {pkgs.length < 12 && (
-                <button type="button" onClick={() => setPkgs((l) => [...l, { name: "", price: "", description: "" }])} className="cp-link self-start">
+                <button type="button" onClick={() => setPkgs((l) => [...l, { name: "", price: "", description: "", imageUrl: "" }])} className="cp-link self-start">
                   {t.addPkg}
                 </button>
               )}

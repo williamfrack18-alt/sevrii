@@ -180,6 +180,8 @@ async function migrate(): Promise<void> {
       await sql`ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS spec JSONB`;
       await sql`ALTER TABLE services ADD COLUMN IF NOT EXISTS featured BOOLEAN NOT NULL DEFAULT false`;
       await sql`ALTER TABLE services ADD COLUMN IF NOT EXISTS tag TEXT`;
+      // A photo for each package/price (the price carousel on the page).
+      await sql`ALTER TABLE services ADD COLUMN IF NOT EXISTS "imageUrl" TEXT`;
       await sql`CREATE INDEX IF NOT EXISTS services_business_idx ON services ("businessId")`;
       await sql`CREATE INDEX IF NOT EXISTS campaigns_business_idx ON campaigns ("businessId")`;
       await sql`CREATE INDEX IF NOT EXISTS chat_messages_business_idx ON chat_messages ("businessId", channel)`;
@@ -1513,6 +1515,7 @@ export type ServiceRow = {
   sortOrder: number;
   featured?: boolean;
   tag?: string | null;
+  imageUrl?: string | null;
 };
 
 export async function addService(
@@ -1520,12 +1523,13 @@ export async function addService(
   name: string,
   price?: string,
   description?: string,
-  sortOrder = 0
+  sortOrder = 0,
+  imageUrl?: string
 ): Promise<void> {
   await ensureSchema();
   await sql`
-    INSERT INTO services (id, "businessId", name, price, description, "sortOrder")
-    VALUES (${newId()}, ${businessId}, ${name}, ${price ?? null}, ${description ?? null}, ${sortOrder})
+    INSERT INTO services (id, "businessId", name, price, description, "sortOrder", "imageUrl")
+    VALUES (${newId()}, ${businessId}, ${name}, ${price ?? null}, ${description ?? null}, ${sortOrder}, ${imageUrl ?? null})
   `;
 }
 
@@ -1552,6 +1556,7 @@ export async function updateService(
     sortOrder: number;
     featured: boolean;
     tag: string | null;
+    imageUrl: string | null;
   }>
 ): Promise<void> {
   await ensureSchema();
