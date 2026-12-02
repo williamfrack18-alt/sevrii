@@ -309,13 +309,11 @@ export default function DashboardTabs({
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
-    // In the order of the road: the page (Store), then charging (Payments),
-    // others selling it (Affiliates), credit (Capital), and Marketing last
-    // (it comes with Pro).
+    // By importance: Claude, Home, Store, Payments, Marketing, Affiliates, Capital.
     { id: "payments", label: "Payments" },
+    { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates", label: lang === "es" ? "Afiliados" : "Affiliates" },
     { id: "capital", label: "Capital", soon: true },
-    { id: "marketing", label: t.dashboard.marketing },
   ];
 
   function NavIcon({ id }: { id: DashboardView }) {
@@ -404,9 +402,9 @@ export default function DashboardTabs({
     { id: "stats", label: lang === "es" ? "Estadísticas" : "Analytics" },
     { id: "customers", label: lang === "es" ? "Clientes" : "Customers" },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
+    { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
     { id: "capital", label: "Capital", meta: <span className="dash-soon">{t.dashboard.soon}</span> },
-    { id: "marketing", label: t.dashboard.marketing },
     {
       id: "plans",
       label: bt.nav,
