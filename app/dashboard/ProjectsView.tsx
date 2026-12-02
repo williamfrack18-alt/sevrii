@@ -168,6 +168,27 @@ export default function ProjectsView({
         {/* The page's numbers, the greeting and the visitors' map */}
         <HomeHero businessId={business.id} name={name} lang={lang} />
 
+        {/* New: run Sevrii from Claude (MCP connector) */}
+        <button
+          type="button"
+          onClick={() => onNavigate("claude")}
+          className="glow-card text-left p-5 md:p-7 flex flex-col md:flex-row md:items-center gap-4 md:gap-8 transition hover:-translate-y-0.5"
+        >
+          <span className="shrink-0 h-12 w-12 md:h-14 md:w-14 rounded-2xl flex items-center justify-center text-white text-[24px]" style={{ background: "#D97757" }} aria-hidden="true">
+            ✳
+          </span>
+          <span className="min-w-0 grow flex flex-col gap-1.5">
+            <span className="glow-n !text-[13.5px]">
+              Claude <span className="glow-tag">{lang === "es" ? "Nuevo" : "New"}</span>
+            </span>
+            <span className="text-[22px] md:text-[28px] leading-[1.1] font-[350] tracking-[-0.02em] text-white">{lang === "es" ? "Maneja tu negocio desde Claude" : "Run your business from Claude"}</span>
+            <span className="text-[14.5px] leading-relaxed" style={{ color: "rgba(255,255,255,.7)" }}>
+              {lang === "es" ? "Pídele que responda tus chats, que te dé tus ventas, que cambie un precio o que cree un link de pago." : "Ask it to answer your chats, check your sales, change a price or create a payment link."}
+            </span>
+          </span>
+          <span className="glow-btn shrink-0 self-start md:self-center">{lang === "es" ? "Conectar Claude" : "Connect Claude"} →</span>
+        </button>
+
         <div className="home-green flex flex-col gap-5 md:gap-6">
 
         {/* Then every project */}

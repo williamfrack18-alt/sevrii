@@ -246,6 +246,8 @@ body {
 }
 .dash-soon { color: #52525B; background: rgba(10, 10, 10, 0.05); }
 .dash-active { color: #15803D; background: #DCFCE7; }
+.dash-new { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; color: #fff; background: #15803D; }
+.dash-nav.on .dash-new { background: #3ddc84; color: #04150c; }
 .dash-pills { scrollbar-width: none; }
 .dash-pills::-webkit-scrollbar { display: none; }
 .dash-pill {

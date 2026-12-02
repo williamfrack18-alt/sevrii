@@ -13,3 +13,10 @@ export async function disconnectAiAction(clientId: string): Promise<AiConnection
   if (id) await revokeConnection(user.id, id);
   return listConnections(user.id);
 }
+
+// The AI apps this owner has connected (for the Claude page in the panel).
+export async function listAiConnectionsAction(): Promise<AiConnection[]> {
+  const user = await getCurrentUser();
+  if (!user) return [];
+  return listConnections(user.id).catch(() => []);
+}

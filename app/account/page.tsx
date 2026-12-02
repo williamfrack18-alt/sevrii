@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import BrandMark from "@/components/BrandMark";
 import LangToggle from "@/components/LangToggle";
 import { getCurrentUser } from "@/lib/session";
@@ -22,6 +23,11 @@ export default async function AccountPage() {
   const a = ACCOUNT_TEXT[lang];
   const planName = PLANS_TEXT[lang].plans[effectivePlan(user)].name;
   const connections = await listConnections(user.id).catch(() => []);
+  // The connector link uses the address the owner is on (sevrii.com redirects
+  // to www), so it matches what Sevrii announces to Claude exactly.
+  const h = await headers();
+  const host = h.get("x-forwarded-host") || h.get("host") || "";
+  const mcpUrl = /^(www\.)?sevrii\.com$/.test(host) ? `https://${host}/mcp` : `${siteUrl()}/mcp`;
 
   return (
     <div className="theme-dark min-h-dvh">
@@ -52,7 +58,7 @@ export default async function AccountPage() {
             </div>
           </div>
 
-          <ClaudeConnect url={`${siteUrl()}/mcp`} initial={connections} />
+          <ClaudeConnect url={mcpUrl} initial={connections} />
 
           <AccountActions hasPassword={Boolean(user.passwordHash)} />
         </div>

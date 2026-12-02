@@ -15,6 +15,7 @@ import { PLANS_TEXT } from "@/lib/plansI18n";
 import { PLANS, type ClientPlan } from "@/lib/plans";
 import ComingSoonView from "./ComingSoonView";
 import PaymentsView, { warmPayments } from "./PaymentsView";
+import ClaudeView from "./ClaudeView";
 import AffiliatesView, { warmAffiliates } from "./AffiliatesView";
 import LangToggle from "@/components/LangToggle";
 import { useT, useLang } from "@/components/LangProvider";
@@ -118,6 +119,11 @@ const ICONS: Record<DashboardView, React.JSX.Element> = {
       <circle cx="17" cy="15" r="3" />
       <path d="M10.4 9.8l4.2 3.4" />
       <path d="M3.5 20a4.5 4.5 0 0 1 8 -2.8" />
+    </>
+  ),
+  claude: (
+    <>
+      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />
     </>
   ),
   capital: (
@@ -285,7 +291,7 @@ export default function DashboardTabs({
   const isAgent = currentBusiness.plan.mode === "agent" || Boolean(currentBusiness.serviceAgent.name);
   const agentLabel = lang === "es" ? "Agente" : "Agent";
   const homeLabel = lang === "es" ? "Inicio" : "Home";
-  const items: { id: DashboardView; label: string; soon?: boolean }[] = [
+  const items: { id: DashboardView; label: string; soon?: boolean; isNew?: boolean }[] = [
     { id: "projects", label: homeLabel },
     // The Brain is off for now (lib/brainOff.ts): not in the menu.
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
@@ -294,6 +300,7 @@ export default function DashboardTabs({
     // In the order of the road: the page (Store), then charging (Payments),
     // others selling it (Affiliates), credit (Capital), and Marketing last
     // (it comes with Pro).
+    { id: "claude", label: "Claude", isNew: true },
     { id: "payments", label: "Payments" },
     { id: "affiliates", label: lang === "es" ? "Afiliados" : "Affiliates" },
     { id: "capital", label: "Capital", soon: true },
@@ -384,6 +391,7 @@ export default function DashboardTabs({
     </svg>
   );
   const sheetRows: { id: DashboardView; label: string; meta?: React.ReactNode }[] = [
+    { id: "claude", label: "Claude", meta: <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span> },
     { id: "stats", label: lang === "es" ? "Estadísticas" : "Analytics" },
     { id: "customers", label: lang === "es" ? "Clientes" : "Customers" },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
@@ -488,11 +496,6 @@ export default function DashboardTabs({
               <a href="/account" className="dash-sheet-row">
                 <TabIcon d={ACCOUNT_ICON} size={22} />
                 <span className="grow text-left">{lang === "es" ? "Mi cuenta" : "My account"}</span>
-                {CHEVRON}
-              </a>
-              <a href="/account#claude" className="dash-sheet-row">
-                <TabIcon d={ACCOUNT_ICON} size={22} />
-                <span className="grow text-left">{lang === "es" ? "Conectar con Claude" : "Connect to Claude"}</span>
                 {CHEVRON}
               </a>
               <form action={logoutAction}>
@@ -622,6 +625,8 @@ export default function DashboardTabs({
                     </svg>
                   )}
                   {railOpen && it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
+                  {railOpen && it.isNew && <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span>}
+                  {!railOpen && it.isNew && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84" }} />}
                   {!railOpen && it.soon && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pfaint" />}
                 </button>
                 {it.id === "marketing" && (view === "marketing" || view === "mkvideos" || view === "mkagent" || !railOpen) &&
@@ -732,9 +737,6 @@ export default function DashboardTabs({
               <div className="flex items-center gap-4 px-1">
                 <a href="/account" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
                   {lang === "es" ? "Mi cuenta" : "My account"}
-                </a>
-                <a href="/account#claude" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
-                  {lang === "es" ? "Conectar con Claude" : "Connect to Claude"}
                 </a>
                 <form action={logoutAction}>
                   <button type="submit" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
@@ -853,6 +855,7 @@ export default function DashboardTabs({
           />
         )}
         {view === "payments" && <PaymentsView business={currentBusiness} services={currentServices} onPlans={() => setView("plans")} />}
+        {view === "claude" && <ClaudeView />}
         {view === "affiliates" && <AffiliatesView business={currentBusiness} onNavigate={setView} />}
         {view === "capital" && <ComingSoonView pillar="capital" onBack={() => setView("projects")} onPlans={() => setView("plans")} payReady={currentBusiness.payReady} onPayments={() => setView("payments")} />}
       </main>

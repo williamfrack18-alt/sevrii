@@ -1,0 +1,237 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useLang } from "@/components/LangProvider";
+import { disconnectAiAction, listAiConnectionsAction, type AiConnection } from "@/app/oauth/connectActions";
+
+// "Claude" in the panel: connect Sevrii to Claude (MCP connector) and run the
+// business from there. Big green card with the link + steps, a sample chat,
+// what to ask, and the apps already connected.
+const CARD = { background: "#FFFFFF", boxShadow: "0 1px 2px rgba(10,10,10,.04), 0 10px 30px -14px rgba(10,10,10,.14), 0 0 0 1px rgba(10,10,10,.05)" } as const;
+
+const T = {
+  es: {
+    eyebrow: "Claude",
+    tag: "Nuevo",
+    title: "Maneja tu negocio desde Claude",
+    lead: "Conecta Sevrii con Claude y pídele lo que necesites con tus palabras: que responda a tus clientes, que te diga cómo van tus ventas, que cambie un precio o que cree un link de pago.",
+    link: "Tu link del conector",
+    copy: "Copiar link",
+    copied: "¡Copiado!",
+    open: "Abrir Claude",
+    steps: [
+      ["Copia tu link", "Toca “Copiar link”."],
+      ["Añádelo en Claude", "En Claude ve a Configuración → Conectores → “Añadir conector personalizado”. Ponle Sevrii y pega el link."],
+      ["Conecta y permite", "Toca “Conectar”, entra con tu cuenta de Sevrii y toca “Permitir”. Listo."],
+    ],
+    you: "Tú",
+    q1: "¿Tengo mensajes nuevos en Sevrii?",
+    a1: "Sí, Ana te escribió hace 10 min: “¿Tienen cita mañana?”. ¿Le respondo?",
+    q2: "Dile que mañana a las 10 tengo libre",
+    a2: "Listo, se lo envié a Ana ✓",
+    tool: "Usando Sevrii",
+    askTitle: "Qué le puedes pedir",
+    asks: [
+      ["💬", "Chats", "“¿Quién me escribió hoy?” · “Respóndele a Carlos que sí hay cupo”"],
+      ["📈", "Estadísticas", "“¿Cuántas visitas y ventas tuve este mes?”"],
+      ["🏷️", "Precios", "“Sube el corte y barba a $38” · “Añade el paquete Papá e hijo a $45”"],
+      ["💳", "Links de pago", "“Hazme un link de pago de $120 por el diseño del logo”"],
+    ],
+    connected: "Apps conectadas",
+    none: "Todavía no has conectado Claude. Sigue los 3 pasos de arriba.",
+    since: "Conectada desde",
+    disconnect: "Desconectar",
+    unknown: "App de IA",
+    safe: "Claude solo actúa cuando tú se lo pides y no ve tus contraseñas ni tus datos de pago. Puedes desconectarlo cuando quieras.",
+  },
+  en: {
+    eyebrow: "Claude",
+    tag: "New",
+    title: "Run your business from Claude",
+    lead: "Connect Sevrii to Claude and ask for what you need in your own words: answer your customers, check your sales, change a price or create a payment link.",
+    link: "Your connector link",
+    copy: "Copy link",
+    copied: "Copied!",
+    open: "Open Claude",
+    steps: [
+      ["Copy your link", "Tap “Copy link”."],
+      ["Add it in Claude", "In Claude go to Settings → Connectors → “Add custom connector”. Name it Sevrii and paste the link."],
+      ["Connect and allow", "Tap “Connect”, sign in with your Sevrii account and tap “Allow”. Done."],
+    ],
+    you: "You",
+    q1: "Do I have new messages on Sevrii?",
+    a1: "Yes, Ana wrote 10 min ago: “Do you have an opening tomorrow?”. Should I reply?",
+    q2: "Tell her I'm free tomorrow at 10",
+    a2: "Done, sent to Ana ✓",
+    tool: "Using Sevrii",
+    askTitle: "What you can ask",
+    asks: [
+      ["💬", "Chats", "“Who wrote to me today?” · “Tell Carlos there's room”"],
+      ["📈", "Stats", "“How many visits and sales did I get this month?”"],
+      ["🏷️", "Prices", "“Raise beard and cut to $38” · “Add a Father & son package at $45”"],
+      ["💳", "Payment links", "“Make me a $120 payment link for the logo design”"],
+    ],
+    connected: "Connected apps",
+    none: "You haven't connected Claude yet. Follow the 3 steps above.",
+    since: "Connected since",
+    disconnect: "Disconnect",
+    unknown: "AI app",
+    safe: "Claude only acts when you ask it to and never sees your passwords or payment details. You can disconnect it any time.",
+  },
+};
+
+export default function ClaudeView() {
+  const lang = useLang() === "en" ? "en" : "es";
+  const t = T[lang];
+  const [url, setUrl] = useState("https://www.sevrii.com/mcp");
+  const [copied, setCopied] = useState(false);
+  const [list, setList] = useState<AiConnection[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUrl(`${window.location.origin}/mcp`);
+    listAiConnectionsAction().then(setList).catch(() => setList([]));
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // the link is visible and selectable anyway
+    }
+  }
+
+  async function disconnect(id: string) {
+    setBusy(id);
+    try {
+      setList(await disconnectAiAction(id));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "es" ? "es" : "en-US", { day: "numeric", month: "short", year: "numeric" });
+
+  return (
+    <div className="min-h-screen px-4 md:px-10 pb-6 md:pb-10 pearl-page pt-5 md:pt-10">
+      <div className="max-w-[1180px] mx-auto flex flex-col gap-6">
+        <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-10 lg:gap-14 items-center">
+          <div className="min-w-0">
+            <div className="glow-n mb-5">
+              {t.eyebrow}
+              <span className="glow-tag">{t.tag}</span>
+            </div>
+            <h1 className="glow-h mb-4">{t.title}</h1>
+            <p className="glow-lead">{t.lead}</p>
+
+            <div className="glow-box p-3 mt-8 flex items-center gap-3">
+              <div className="min-w-0 grow pl-2">
+                <div className="text-[11.5px] uppercase tracking-[0.06em]" style={{ color: "rgba(255,255,255,.55)" }}>
+                  {t.link}
+                </div>
+                <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t.link} className="w-full bg-transparent outline-none font-mono text-[15px] text-white truncate mt-0.5" />
+              </div>
+              <button type="button" onClick={copy} className="glow-btn shrink-0 !h-11 !px-5 !text-[14.5px]">
+                {copied ? t.copied : t.copy}
+              </button>
+            </div>
+
+            <ol className="glow-points mt-6">
+              {t.steps.map(([b, s], i) => (
+                <li key={b} className="flex gap-4">
+                  <span className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-[13px] font-semibold mt-0.5" style={{ background: "rgba(61,220,132,.16)", color: "#3ddc84" }}>
+                    {i + 1}
+                  </span>
+                  <div>
+                    <b>{b}</b>
+                    <span>{s}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-3 mt-7">
+              <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener noreferrer" className="glow-ghost">
+                {t.open} ↗
+              </a>
+            </div>
+          </div>
+
+          {/* A sample conversation in Claude using Sevrii */}
+          <div className="soon-stage min-h-[440px] lg:min-h-[560px] p-5 md:p-8" aria-hidden="true">
+            <div className="w-full max-w-[400px] rounded-[22px] bg-white text-[#0A0A0A] p-4 md:p-5 flex flex-col gap-3" style={{ boxShadow: "0 30px 60px -20px rgba(0,0,0,.5)" }}>
+              <div className="flex items-center gap-2 pb-3 border-b border-black/[0.07]">
+                <span className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[14px]" style={{ background: "#D97757" }}>
+                  ✳
+                </span>
+                <b className="text-[14px]">Claude</b>
+                <span className="ml-auto text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: "#ECFDF3", color: "#15803D" }}>
+                  ● Sevrii
+                </span>
+              </div>
+              <div className="self-end max-w-[85%] rounded-[16px] rounded-br-[4px] px-3.5 py-2.5 text-[13.5px]" style={{ background: "#F1F0EC" }}>
+                {t.q1}
+              </div>
+              <div className="text-[11.5px] text-[#71717A] flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#16A34A" }} />
+                {t.tool}
+              </div>
+              <div className="max-w-[90%] text-[13.5px] leading-relaxed">{t.a1}</div>
+              <div className="self-end max-w-[85%] rounded-[16px] rounded-br-[4px] px-3.5 py-2.5 text-[13.5px]" style={{ background: "#F1F0EC" }}>
+                {t.q2}
+              </div>
+              <div className="max-w-[90%] text-[13.5px] leading-relaxed font-medium" style={{ color: "#15803D" }}>
+                {t.a2}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <h2 className="text-[20px] font-semibold text-[#0A0A0A] tracking-tight">{t.askTitle}</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {t.asks.map(([icon, title, ex]) => (
+              <div key={title} className="rounded-[24px] p-5 flex flex-col gap-2" style={CARD}>
+                <span className="text-[22px]">{icon}</span>
+                <b className="text-[15.5px] text-[#0A0A0A]">{title}</b>
+                <span className="text-[13.5px] leading-relaxed text-[#52525B]">{ex}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-[24px] p-5 md:p-6" style={CARD}>
+          <h2 className="text-[17px] font-semibold text-[#0A0A0A] mb-3">{t.connected}</h2>
+          {list === null ? (
+            <div className="h-5 w-40 rounded bg-black/[0.05] animate-pulse" />
+          ) : list.length === 0 ? (
+            <p className="text-[14px] text-[#52525B]">{t.none}</p>
+          ) : (
+            <ul className="flex flex-col">
+              {list.map((c) => (
+                <li key={c.clientId} className="flex items-center justify-between gap-3 py-3 border-t border-black/[0.06] first:border-t-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center text-white" style={{ background: "#D97757" }}>
+                      ✳
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-medium text-[#0A0A0A] truncate">{c.name || t.unknown}</div>
+                      <div className="text-[12.5px] text-[#71717A]">
+                        {t.since} {date(c.since)}
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" disabled={busy === c.clientId} onClick={() => disconnect(c.clientId)} className="h-9 px-4 rounded-full text-[13px] font-medium shrink-0 disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px rgba(10,10,10,.14)", color: "#0A0A0A" }}>
+                    {t.disconnect}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[12.5px] text-[#71717A] mt-4 leading-relaxed">{t.safe}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
