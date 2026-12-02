@@ -44,13 +44,13 @@ async function handle(msg: Rpc, userId: string): Promise<object | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "Sevrii", title: "Sevrii", version: "1.0.0" },
         instructions:
-          "Sevrii runs the owner's business page: customer chats, packages and prices, statistics, payment links and marketing. For marketing, call get_business_profile first, then act as the owner's marketing advisor: plan, write posts and ads, and when they want ads, advise a budget, write the ad, check it with check_ad_text, show it to the owner and only then create_ad_campaign (Sevrii runs it from its own Facebook/Instagram account after payment and review). Use list_projects first if the owner has several businesses. Never send a message to a customer, change a price or order an ad unless the owner asked for it.",
+          "Sevrii runs the owner's business page: customer chats, packages and prices, statistics, payment links and marketing. For marketing, call get_business_profile first and act as the owner's marketing advisor: agree the strategy and save it with save_marketing_strategy (with a recommended budget), then propose short videos the owner can record and save them with save_video_ideas. The owner records and uploads them in Sevrii → Marketing → Videos and sets the budget there, or asks you: then check the text with check_ad_text, show it and only with their OK call create_ad_campaign with the uploaded video_id (Sevrii runs it from its own Facebook/Instagram account after payment and review). Use list_projects first if the owner has several businesses. Never send a message to a customer, change a price or order an ad unless the owner asked for it.",
       });
     }
     case "ping":
       return isNotification ? null : ok(msg.id, {});
     case "tools/list":
-      return ok(msg.id, { tools: toolList() });
+      return ok(msg.id, { tools: await toolList(userId) });
     case "tools/call": {
       const name = typeof p.name === "string" ? p.name : "";
       const args = (p.arguments && typeof p.arguments === "object" ? p.arguments : {}) as Record<string, unknown>;

@@ -38,7 +38,7 @@ export function adsReady(): boolean {
   return Boolean(process.env.SEVRII_META_AD_ACCOUNT_ID && process.env.SEVRII_META_PAGE_ID && process.env.SEVRII_META_TOKEN && process.env.META_APP_SECRET && process.env.STRIPE_SECRET_KEY);
 }
 
-export type AdOrderStatus = "awaiting_payment" | "in_review" | "active" | "paused" | "completed" | "rejected" | "refunded" | "failed";
+export type AdOrderStatus = "awaiting_payment" | "in_review" | "active" | "paused" | "completed" | "stopped" | "rejected" | "refunded" | "failed";
 export type AdOrder = {
   id: string;
   businessId: string;
@@ -51,13 +51,14 @@ export type AdOrder = {
   primaryText: string;
   description: string;
   imageUrl: string;
+  videoUrl: string;
   radiusMiles: number | null;
   flags: string[];
   special: string;
   checkoutUrl: string;
   sessionId: string;
   paymentIntent: string;
-  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string };
+  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string };
   stats: { spend?: number; impressions?: number; reach?: number; clicks?: number; at?: string; review?: string };
   note: string;
   createdAt: string;
@@ -99,6 +100,7 @@ function ensure(): Promise<void> {
         )`;
       await sql`CREATE INDEX IF NOT EXISTS ad_orders_biz_idx ON ad_orders ("businessId", "createdAt")`;
       await sql`CREATE INDEX IF NOT EXISTS ad_orders_status_idx ON ad_orders (status)`;
+      await sql`ALTER TABLE ad_orders ADD COLUMN IF NOT EXISTS "videoUrl" TEXT NOT NULL DEFAULT ''`;
     })().catch((err) => {
       ready = null;
       throw err;
@@ -121,6 +123,7 @@ function row(r: Record<string, unknown>): AdOrder {
     primaryText: String(r.primaryText ?? ""),
     description: String(r.description ?? ""),
     imageUrl: String(r.imageUrl ?? ""),
+    videoUrl: String(r.videoUrl ?? ""),
     radiusMiles: r.radiusMiles === null || r.radiusMiles === undefined ? null : Number(r.radiusMiles),
     flags: Array.isArray(r.flags) ? (r.flags as string[]) : [],
     special: String(r.special ?? "none"),
@@ -188,7 +191,9 @@ export async function createAdOrder(input: {
   primaryText: string;
   description: string;
   imageUrl: string;
+  videoUrl?: string;
   radiusMiles: number | null;
+  successPath?: string;
 }): Promise<AdOrder> {
   await ensure();
   const id = `ad_${randomBytes(9).toString("base64url")}`;
@@ -212,15 +217,15 @@ export async function createAdOrder(input: {
       "metadata[businessId]": input.business.id,
       "payment_intent_data[metadata][kind]": "ad_order",
       "payment_intent_data[metadata][orderId]": id,
-      success_url: `${root}/dashboard?view=claude&anuncio=pagado`,
-      cancel_url: `${root}/dashboard?view=claude`,
+      success_url: `${root}${input.successPath || "/dashboard?view=claude"}&anuncio=pagado`,
+      cancel_url: `${root}${input.successPath || "/dashboard?view=claude"}`,
       expires_at: String(Math.floor(Date.now() / 1000) + 23 * 3600),
     },
     { idempotencyKey: `ad-order-${id}` }
   );
   const rows = (await sql`
-    INSERT INTO ad_orders (id, "businessId", "userId", status, "budgetCents", "feeCents", days, headline, "primaryText", description, "imageUrl", "radiusMiles", flags, special, "checkoutUrl", "sessionId")
-    VALUES (${id}, ${input.business.id}, ${input.user.id}, 'awaiting_payment', ${input.budgetCents}, ${feeCents}, ${input.days}, ${input.headline}, ${input.primaryText}, ${input.description}, ${input.imageUrl}, ${input.radiusMiles}, ${JSON.stringify(flags)}::jsonb, ${special}, ${session.url}, ${session.id})
+    INSERT INTO ad_orders (id, "businessId", "userId", status, "budgetCents", "feeCents", days, headline, "primaryText", description, "imageUrl", "videoUrl", "radiusMiles", flags, special, "checkoutUrl", "sessionId")
+    VALUES (${id}, ${input.business.id}, ${input.user.id}, 'awaiting_payment', ${input.budgetCents}, ${feeCents}, ${input.days}, ${input.headline}, ${input.primaryText}, ${input.description}, ${input.imageUrl}, ${input.videoUrl || ""}, ${input.radiusMiles}, ${JSON.stringify(flags)}::jsonb, ${special}, ${session.url}, ${session.id})
     RETURNING *`) as Record<string, unknown>[];
   return row(rows[0]);
 }
@@ -263,6 +268,8 @@ export async function markAdOrderPaid(session: Record<string, unknown>): Promise
     UPDATE ad_orders SET status = 'in_review', "paidAt" = now(), "paymentIntent" = ${pi}
     WHERE id = ${id} AND status = 'awaiting_payment' RETURNING id`) as { id: string }[];
   if (!done.length) return;
+  // Meta takes a while to process a video: hand it over now, so it's ready by review time.
+  if (order.videoUrl && adsReady()) await ensureMetaVideo(order).catch(() => {});
   const { notifyAdmins } = await import("./notify");
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
   await notifyAdmins(
@@ -295,6 +302,35 @@ async function uploadImage(token: string, imageUrl: string): Promise<string | nu
   }
 }
 
+// The order's video on Sevrii's ad account (Meta downloads it from our Blob URL).
+async function ensureMetaVideo(order: AdOrder): Promise<string> {
+  if (order.meta.videoId) return order.meta.videoId;
+  if (!isOurBlob(order.videoUrl)) throw new MetaError("The video isn't one of ours.");
+  const v = await graph<{ id: string }>("POST", `${act()}/advideos`, { file_url: order.videoUrl, name: `Sevrii · ${order.id}` }, sevriiToken());
+  order.meta = { ...order.meta, videoId: v.id };
+  await sql`UPDATE ad_orders SET meta = meta || ${JSON.stringify({ videoId: v.id })}::jsonb WHERE id = ${order.id}`;
+  return v.id;
+}
+
+// Waits a little for Meta to finish processing the video; "processing" if it isn't ready yet.
+async function videoReady(videoId: string, token: string, waitMs: number): Promise<"ready" | "processing" | "error"> {
+  const until = Date.now() + waitMs;
+  for (;;) {
+    const r = await graph<{ status?: { video_status?: string } }>("GET", videoId, { fields: "status" }, token).catch(() => ({ status: undefined }));
+    const st = r.status?.video_status;
+    if (st === "ready") return "ready";
+    if (st === "error") return "error";
+    if (Date.now() > until) return "processing";
+    await new Promise((res) => setTimeout(res, 3000));
+  }
+}
+
+async function videoThumb(videoId: string, token: string): Promise<string> {
+  const r = await graph<{ data?: { uri?: string; is_preferred?: boolean }[] }>("GET", `${videoId}/thumbnails`, {}, token).catch(() => ({ data: [] as { uri?: string; is_preferred?: boolean }[] }));
+  const list = r.data ?? [];
+  return (list.find((t) => t.is_preferred) ?? list[0])?.uri || "";
+}
+
 // Approved by a Sevrii admin: create the campaign, ad set, creative and ad on
 // Sevrii's account and turn them on. Undoes everything if a step fails.
 export async function launchAdOrder(order: AdOrder, business: BusinessRow): Promise<AdOrder> {
@@ -304,6 +340,14 @@ export async function launchAdOrder(order: AdOrder, business: BusinessRow): Prom
   const acct = await graph<{ currency?: string; account_status?: number }>("GET", act(), { fields: "currency,account_status" }, token);
   if (Number(acct.account_status) !== 1) throw new MetaError("Sevrii's ad account isn't active.");
   if (acct.currency && acct.currency !== "USD") throw new MetaError("Sevrii's ad account must be in USD.");
+  // A video ad needs the video processed on Meta first (nothing else is created until it is).
+  let videoId = "";
+  if (order.videoUrl) {
+    videoId = await ensureMetaVideo(order);
+    const st = await videoReady(videoId, token, 18_000);
+    if (st === "error") throw new MetaError("Meta couldn't process the video (format or length). Ask the owner for another one.");
+    if (st === "processing") throw new MetaError("Meta is still processing the video. Try again in a few minutes.");
+  }
 
   const days = clamp(order.days, 1, MAX_DAYS);
   const special = SPECIAL_META[order.special] ? [SPECIAL_META[order.special]] : [];
@@ -346,23 +390,37 @@ export async function launchAdOrder(order: AdOrder, business: BusinessRow): Prom
       end_time: now + days * 86400,
       status: "PAUSED",
     }, token);
-    const hash = order.imageUrl ? await uploadImage(token, order.imageUrl) : null;
-    const linkData: Record<string, unknown> = {
-      link,
-      message: order.primaryText.slice(0, 600),
-      name: order.headline.slice(0, 80),
-      description: order.description ? order.description.slice(0, 120) : undefined,
-      call_to_action: { type: "LEARN_MORE", value: { link } },
-    };
-    if (hash) linkData.image_hash = hash;
-    const spec: Record<string, unknown> = { page_id: process.env.SEVRII_META_PAGE_ID, link_data: linkData };
+    const spec: Record<string, unknown> = { page_id: process.env.SEVRII_META_PAGE_ID };
+    if (videoId) {
+      // Video ad: Meta needs a cover image (its own frame, or a photo of the page).
+      const thumb = (await videoThumb(videoId, token)) || (isOurBlob(order.imageUrl) ? order.imageUrl : "");
+      spec.video_data = {
+        video_id: videoId,
+        image_url: thumb || undefined,
+        message: order.primaryText.slice(0, 600),
+        title: order.headline.slice(0, 80),
+        link_description: order.description ? order.description.slice(0, 120) : undefined,
+        call_to_action: { type: "LEARN_MORE", value: { link } },
+      };
+    } else {
+      const hash = order.imageUrl ? await uploadImage(token, order.imageUrl) : null;
+      const linkData: Record<string, unknown> = {
+        link,
+        message: order.primaryText.slice(0, 600),
+        name: order.headline.slice(0, 80),
+        description: order.description ? order.description.slice(0, 120) : undefined,
+        call_to_action: { type: "LEARN_MORE", value: { link } },
+      };
+      if (hash) linkData.image_hash = hash;
+      spec.link_data = linkData;
+    }
     if (process.env.SEVRII_META_IG_ID) spec.instagram_user_id = process.env.SEVRII_META_IG_ID;
     const cr = await graph<{ id: string }>("POST", `${act()}/adcreatives`, { name: `${name} · Creative`, object_story_spec: spec }, token);
     creativeId = cr.id;
     const a = await graph<{ id: string }>("POST", `${act()}/ads`, { name: `${name} · Ad`, adset_id: s.id, creative: { creative_id: creativeId }, status: "PAUSED" }, token);
     // Paid and approved: turn it on, inside out.
     for (const id of [a.id, s.id, c.id]) await graph("POST", id, { status: "ACTIVE" }, token);
-    const meta = { campaignId: c.id, adSetId: s.id, adId: a.id, creativeId };
+    const meta = { campaignId: c.id, adSetId: s.id, adId: a.id, creativeId, ...(videoId ? { videoId } : {}) };
     const rows = (await sql`
       UPDATE ad_orders SET status = 'active', meta = ${JSON.stringify(meta)}::jsonb, "launchedAt" = now(), "endsAt" = now() + make_interval(days => ${days}), note = ''
       WHERE id = ${order.id} AND status = 'in_review' RETURNING *`) as Record<string, unknown>[];
@@ -418,4 +476,23 @@ export async function refreshAdStats(order: AdOrder, force = false): Promise<AdO
 export async function setAdOrderNote(id: string, note: string): Promise<void> {
   await ensure();
   await sql`UPDATE ad_orders SET note = ${note.slice(0, 500)} WHERE id = ${id}`;
+}
+
+// Stop a running ad early: it's paused on Meta and the owner gets back the part
+// of the ad budget that wasn't spent (Sevrii's fee isn't refunded, Terms §7).
+export async function stopAdOrder(order: AdOrder, reason: string): Promise<{ order: AdOrder; refundedCents: number }> {
+  if (!["active", "paused"].includes(order.status) || !order.meta.campaignId) throw new Error("Only a running ad can be stopped.");
+  const token = sevriiToken();
+  await graph("POST", order.meta.campaignId, { status: "PAUSED" }, token);
+  const r = await graph<{ data?: Record<string, unknown>[] }>("GET", `${order.meta.campaignId}/insights`, { fields: "spend", date_preset: "maximum" }, token).catch(() => ({ data: [] as Record<string, unknown>[] }));
+  const spentCents = Math.round((Number(r.data?.[0]?.spend) || 0) * 100);
+  const refundCents = Math.max(0, order.budgetCents - spentCents);
+  if (refundCents > 0 && order.paymentIntent) {
+    await stripe("POST", "refunds", { payment_intent: order.paymentIntent, amount: String(refundCents), "metadata[orderId]": order.id, "metadata[kind]": "ad_unspent" }, { idempotencyKey: `ad-stop-${order.id}` });
+  }
+  const note = `${reason.slice(0, 300)} · Devuelto $${(refundCents / 100).toFixed(2)} sin gastar.`;
+  const rows = (await sql`
+    UPDATE ad_orders SET status = 'stopped', note = ${note}, stats = stats || ${JSON.stringify({ spend: spentCents / 100, at: new Date().toISOString() })}::jsonb
+    WHERE id = ${order.id} AND status IN ('active', 'paused') RETURNING *`) as Record<string, unknown>[];
+  return { order: rows[0] ? row(rows[0]) : order, refundedCents: refundCents };
 }

@@ -21,7 +21,7 @@ import {
   type BusinessRow,
   type UserRow,
 } from "@/lib/db";
-import { ensureCustomer, limitsFor, siteUrl } from "@/lib/billing";
+import { ensureCustomer, isStaffAdmin, limitsFor, siteUrl } from "@/lib/billing";
 import {
   MAX_BUDGET_CENTS,
   MAX_DAYS,
@@ -33,10 +33,17 @@ import {
   createAdOrder,
   feeFor,
   feePct,
+  getAdOrder,
+  launchAdOrder,
   listAdOrders,
+  listAdOrdersByStatus,
   refreshAdStats,
+  refundAdOrder,
   screenAd,
+  setAdOrderNote,
+  stopAdOrder,
 } from "@/lib/sevriiAds";
+import { MAX_OPEN_IDEAS, addVideoIdea, countOpenIdeas, getAdVideo, getMarketingPlan, listAdVideos, saveMarketingPlan } from "@/lib/adVideos";
 import { emailVisitorReply } from "@/lib/notify";
 import { allow } from "@/lib/guard";
 import { LIMITS } from "@/lib/site";
@@ -53,6 +60,8 @@ type Tool = {
   description: string;
   inputSchema: Record<string, unknown>;
   annotations?: Record<string, unknown>;
+  // Only for Sevrii's own admins (the founder's Claude reviewing and publishing ads).
+  admin?: boolean;
   run: (user: UserRow, args: Args) => Promise<string>;
 };
 
@@ -382,6 +391,122 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "save_marketing_strategy",
+    title: "Save the marketing strategy",
+    description:
+      "Save the business's marketing strategy in Sevrii (Marketing tab), so the owner sees it and Sevrii knows the recommended ad budget. Write it after get_business_profile and a short talk with the owner. Plain, specific, in the owner's language. It replaces the previous one.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        summary: { type: "string", maxLength: 900, description: "The plan in 3–5 sentences." },
+        ideal_customer: { type: "string", maxLength: 300 },
+        key_message: { type: "string", maxLength: 300, description: "What every video and ad should make people feel or understand." },
+        offer_idea: { type: "string", maxLength: 300, description: "A real offer to lead with (only if the owner agrees to it)." },
+        recommended_daily_usd: { type: "number", minimum: 2, maximum: 500 },
+        recommended_days: { type: "integer", minimum: 3, maximum: 60 },
+        budget_why: { type: "string", maxLength: 300, description: "Why that budget fits this business." },
+      },
+      required: ["summary", "ideal_customer", "key_message", "recommended_daily_usd", "recommended_days"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false, idempotentHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const daily = Math.min(500, Math.max(2, Math.round((Number(args.recommended_daily_usd) || 5) * 100) / 100));
+      const days = Math.min(60, Math.max(3, Math.round(Number(args.recommended_days) || 7)));
+      await saveMarketingPlan(b.id, {
+        summary: long(args.summary, 900),
+        idealCustomer: str(args.ideal_customer, 300),
+        keyMessage: str(args.key_message, 300),
+        offerIdea: str(args.offer_idea, 300),
+        dailyUsd: daily,
+        days,
+        budgetWhy: str(args.budget_why, 300),
+      });
+      return `Strategy saved for ${b.name}. Recommended: $${daily}/day for ${days} days (${usd(Math.round(daily * days * 100))} of ads). The owner sees it in Sevrii → Marketing. Next: save_video_ideas with the videos they should record.`;
+    },
+  },
+  {
+    name: "save_video_ideas",
+    title: "Save video ideas to record",
+    description:
+      "Save video ideas the owner will record with their phone (or create) and upload in Sevrii → Marketing → Videos; each one becomes a video ad. Think like a short-form ad creator: vertical 9:16, 10–30 seconds, a strong hook in the first 3 seconds, real people and real work, captions on screen, one clear call to action (\"Escríbeme por el chat\"). Good types: the result of the work, a quick demo or process, the owner talking to camera, a customer's honest reaction (only real customers, with their permission), behind the scenes, a common question answered, a real offer. Write simple shots anyone can film, and the ad text that will go with it. No before/after of bodies, no promises of results.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        ideas: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", maxLength: 40, description: "e.g. demo, resultado, dueño a cámara, detrás de cámaras, pregunta frecuente, oferta" },
+              title: { type: "string", maxLength: 80 },
+              hook: { type: "string", maxLength: 200, description: "What happens or is said in the first 3 seconds." },
+              script: { type: "string", maxLength: 1200, description: "What to say or show, in order." },
+              shots: { type: "array", maxItems: 8, items: { type: "string", maxLength: 200 }, description: "Simple shots to film, one per line." },
+              duration_seconds: { type: "integer", minimum: 5, maximum: 60 },
+              ad_headline: { type: "string", maxLength: 60 },
+              ad_text: { type: "string", maxLength: 500 },
+            },
+            required: ["title", "hook", "script", "ad_headline", "ad_text"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["ideas"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const ideas = Array.isArray(args.ideas) ? (args.ideas as Args[]).slice(0, 6) : [];
+      if (!ideas.length) throw new ToolError("Send at least one idea.");
+      const open = await countOpenIdeas(b.id);
+      if (open + ideas.length > MAX_OPEN_IDEAS) throw new ToolError(`There are already ${open} ideas waiting to be recorded (max ${MAX_OPEN_IDEAS}). Ask the owner to record or remove some first.`);
+      const saved = [];
+      for (const i of ideas) {
+        const title = str(i.title, 80);
+        if (!title) continue;
+        const v = await addVideoIdea(b.id, {
+          kind: str(i.kind, 40),
+          title,
+          hook: str(i.hook, 200),
+          script: long(i.script, 1200),
+          shots: (Array.isArray(i.shots) ? (i.shots as unknown[]) : []).map((x) => str(x, 200)).filter(Boolean).slice(0, 8),
+          durationSec: Math.min(60, Math.max(5, Math.round(Number(i.duration_seconds) || 15))),
+          headline: str(i.ad_headline, 60),
+          primaryText: long(i.ad_text, 500),
+        });
+        saved.push(`${v.title} (${v.id})`);
+      }
+      return `Saved ${saved.length} video idea(s) for ${b.name}: ${saved.join("; ")}. The owner sees them in Sevrii → Marketing → Videos, records each one and uploads it there. Then, with a budget, Sevrii runs them as ads.`;
+    },
+  },
+  {
+    name: "list_videos",
+    title: "Marketing videos",
+    description: "The business's video ideas and uploaded videos (Sevrii → Marketing → Videos), plus the saved strategy and recommended budget. Uploaded videos can be used in create_ad_campaign (video_id).",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const [videos, plan] = await Promise.all([listAdVideos(b.id), getMarketingPlan(b.id)]);
+      return JSON.stringify(
+        {
+          business: b.name,
+          strategy: plan ? { summary: plan.summary, key_message: plan.keyMessage, recommended: plan.dailyUsd && plan.days ? `$${plan.dailyUsd}/day for ${plan.days} days` : null } : null,
+          videos: videos.map((v) => ({ video_id: v.id, status: v.status === "uploaded" ? "uploaded (ready for an ad)" : "idea (not recorded yet)", title: v.title, kind: v.kind || undefined, ad_headline: v.headline || undefined, ad_text: v.primaryText || undefined })),
+        },
+        null,
+        2
+      );
+    },
+  },
+  {
     name: "create_ad_campaign",
     title: "Order an ad run by Sevrii",
     description:
@@ -395,10 +520,11 @@ const TOOLS: Tool[] = [
         headline: { type: "string", maxLength: 60, description: "Short title under the image." },
         primary_text: { type: "string", maxLength: 500, description: "The main text above the image, in the customers' language." },
         description: { type: "string", maxLength: 100 },
-        image_url: { type: "string", description: "One of the photos from get_business_profile." },
+        image_url: { type: "string", description: "One of the photos from get_business_profile (for a photo ad, or as the cover of a video ad)." },
+        video_id: { type: "string", description: "An UPLOADED video from list_videos, to run a video ad (usually works better than a photo)." },
         radius_miles: { type: "integer", minimum: 1, maximum: 50, description: "For in-person businesses: miles around the business (default: the page's area)." },
       },
-      required: ["budget_usd", "days", "headline", "primary_text", "image_url"],
+      required: ["budget_usd", "days", "headline", "primary_text"],
       additionalProperties: false,
     },
     annotations: { destructiveHint: false, openWorldHint: true },
@@ -417,17 +543,26 @@ const TOOLS: Tool[] = [
       if (headline.length < 3 || primaryText.length < 10) throw new ToolError("Write a headline and a main text for the ad.");
       const services = await listServices(b.id);
       const photos = businessPhotos(b, services.map((x) => x.imageUrl || "").filter(Boolean));
-      const imageUrl = str(args.image_url, 500);
-      if (!photos.includes(imageUrl)) throw new ToolError("Use one of the photos listed in get_business_profile.");
+      const videoId = str(args.video_id, 40);
+      let videoUrl = "";
+      if (videoId) {
+        const v = await getAdVideo(b.id, videoId);
+        if (!v || v.status !== "uploaded" || !v.videoUrl) throw new ToolError("That video isn't uploaded yet. The owner uploads it in Sevrii → Marketing → Videos.");
+        videoUrl = v.videoUrl;
+      }
+      let imageUrl = str(args.image_url, 500);
+      if (imageUrl && !photos.includes(imageUrl)) throw new ToolError("Use one of the photos listed in get_business_profile.");
+      if (!imageUrl && !videoUrl) throw new ToolError("Choose a video (video_id) or a photo (image_url) for the ad.");
+      if (!imageUrl) imageUrl = photos[0] || "";
       const radius = args.radius_miles === undefined ? null : Math.min(50, Math.max(1, Math.round(Number(args.radius_miles)) || 10));
       if ((await countOrdersToday(b.id)) >= 5) throw new ToolError("Too many ad orders today for this business. Try tomorrow.");
       if (!(await allow(`mcp:ads:${user.id}`, 10, 60 * 60))) throw new ToolError("Too many ad orders right now. Try again later.");
       const customerId = await ensureCustomer(user);
-      const order = await createAdOrder({ business: b, user, customerId, budgetCents, days, headline, primaryText, description, imageUrl, radiusMiles: radius });
+      const order = await createAdOrder({ business: b, user, customerId, budgetCents, days, headline, primaryText, description, imageUrl, videoUrl, radiusMiles: radius });
       const fee = feeFor(budgetCents);
       const warn = order.flags.length ? `\nHeads-up: Sevrii's review may ask for changes (${order.flags.join(", ")}). If it can't run, the owner gets a full refund.` : "";
       return [
-        `Ad ready for ${b.name}: ${days} days, ${usd(budgetCents)} of ads + ${usd(fee)} Sevrii fee (${feePct()}%) = ${usd(budgetCents + fee)} total.`,
+        `${videoUrl ? "Video ad" : "Ad"} ready for ${b.name}: ${days} days, ${usd(budgetCents)} of ads + ${usd(fee)} Sevrii fee (${feePct()}%) = ${usd(budgetCents + fee)} total.`,
         `Payment link (valid 23 hours): ${order.checkoutUrl}`,
         "After payment, Sevrii reviews the ad and publishes it on Facebook and Instagram from Sevrii's account, sending people to the business's page. If it isn't approved, the owner gets all their money back.",
         `Order id: ${order.id}.${warn}`,
@@ -482,10 +617,138 @@ const TOOLS: Tool[] = [
       );
     },
   },
+
+  // ---------- Sevrii admins only: review and publish the ads clients paid for ----------
+  {
+    name: "admin_list_pending_ads",
+    title: "Admin · Ads waiting for review",
+    admin: true,
+    description:
+      "SEVRII ADMIN. Paid ad orders waiting for review, with the texts, the photo, the automatic warnings and the business's page. Review each one as Sevrii's ad reviewer: it runs from Sevrii's own Meta account, so one bad ad can get Sevrii's whole account blocked. Approve only if the ad is honest, matches what the page sells, and follows Meta's advertising standards (no guaranteed results, no health/weight/money promises, no 'Are you…?' about personal attributes, no adult, weapons, drugs, gambling, crypto, misleading offers, or political/social issues). If unsure, reject with a clear reason the owner can fix.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async () => {
+      const list = await listAdOrdersByStatus(["in_review"], 30);
+      if (!list.length) return "No ads waiting for review.";
+      const out = await Promise.all(
+        list.map(async (o) => {
+          const b = await getBusinessById(o.businessId);
+          const services = b ? await listServices(b.id) : [];
+          return {
+            order_id: o.id,
+            business: b?.name,
+            category: b?.category,
+            page: b ? `${siteUrl()}/site/${b.slug}` : null,
+            packages: services.map((x) => `${x.name} ${x.price ?? ""}`.trim()),
+            headline: o.headline,
+            primary_text: o.primaryText,
+            description: o.description,
+            image_url: o.imageUrl,
+            video_url: o.videoUrl || undefined,
+            budget: usd(o.budgetCents),
+            fee: usd(o.feeCents),
+            days: o.days,
+            radius_miles: o.radiusMiles,
+            meta_special_category: o.special,
+            automatic_warnings: o.flags,
+            paid_at: o.paidAt,
+            last_error: o.note || undefined,
+          };
+        })
+      );
+      return JSON.stringify(out, null, 2);
+    },
+  },
+  {
+    name: "admin_publish_ad",
+    title: "Admin · Approve and publish an ad",
+    admin: true,
+    description: "SEVRII ADMIN. Approve a paid ad and publish it now on Sevrii's Meta ad account (Facebook + Instagram), with its budget, days and area, sending people to the business's page. Only after reviewing it with admin_list_pending_ads.",
+    inputSchema: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"], additionalProperties: false },
+    annotations: { destructiveHint: false, openWorldHint: true },
+    run: async (_user, args) => {
+      const order = await getAdOrder(str(args.order_id, 40));
+      if (!order) throw new ToolError("Order not found.");
+      if (order.status !== "in_review") throw new ToolError(`This order is "${order.status}", not waiting for review.`);
+      const b = await getBusinessById(order.businessId);
+      if (!b) throw new ToolError("The business no longer exists. Reject it to refund the owner.");
+      try {
+        const done = await launchAdOrder(order, b);
+        return `Published ${done.id} for ${b.name}: ${usd(done.budgetCents)} over ${done.days} days, ends ${done.endsAt}. Meta reviews it before it starts showing (minutes to a few hours).`;
+      } catch (err) {
+        const msg = ((err as Error)?.message || "error").replace(/\.+$/, "");
+        await setAdOrderNote(order.id, `Meta: ${msg}`);
+        throw new ToolError(`Meta didn't accept it: ${msg}. Nothing was left half-made. Fix the cause (e.g. Sevrii's ad account balance) and try again, or reject it to refund the owner.`);
+      }
+    },
+  },
+  {
+    name: "admin_reject_ad",
+    title: "Admin · Reject an ad and refund",
+    admin: true,
+    description: "SEVRII ADMIN. Don't publish a paid ad: the owner gets 100% of their money back. Give a short, kind reason the owner can act on (it's shown to them).",
+    inputSchema: { type: "object", properties: { order_id: { type: "string" }, reason: { type: "string", maxLength: 400 } }, required: ["order_id", "reason"], additionalProperties: false },
+    annotations: { destructiveHint: true, openWorldHint: true },
+    run: async (_user, args) => {
+      const order = await getAdOrder(str(args.order_id, 40));
+      if (!order) throw new ToolError("Order not found.");
+      if (!["in_review", "failed"].includes(order.status)) throw new ToolError(`This order is "${order.status}"; only ads waiting for review can be rejected.`);
+      const reason = str(args.reason, 400) || "No cumple las reglas de publicidad.";
+      const done = await refundAdOrder(order, reason);
+      return `Rejected ${done.id} and refunded ${usd(order.budgetCents + order.feeCents)}. Reason saved for the owner: ${reason}`;
+    },
+  },
+  {
+    name: "admin_ads_report",
+    title: "Admin · Running ads",
+    admin: true,
+    description: "SEVRII ADMIN. Every ad Sevrii is running, with fresh numbers from Meta and Meta's review status. Watch for DISAPPROVED or WITH_ISSUES and for ads that spend without clicks.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async () => {
+      const list = await Promise.all((await listAdOrdersByStatus(["active", "paused"], 50)).map((o) => refreshAdStats(o, true)));
+      if (!list.length) return "No ads running.";
+      const out = await Promise.all(
+        list.map(async (o) => {
+          const b = await getBusinessById(o.businessId);
+          return {
+            order_id: o.id,
+            business: b?.name,
+            status: o.status,
+            meta_status: o.stats.review ?? null,
+            budget: usd(o.budgetCents),
+            spent: usd(Math.round((o.stats.spend ?? 0) * 100)),
+            reached: o.stats.reach ?? 0,
+            impressions: o.stats.impressions ?? 0,
+            clicks: o.stats.clicks ?? 0,
+            ends: o.endsAt,
+          };
+        })
+      );
+      return JSON.stringify(out, null, 2);
+    },
+  },
+  {
+    name: "admin_stop_ad",
+    title: "Admin · Stop a running ad",
+    admin: true,
+    description: "SEVRII ADMIN. Stop a running ad early (e.g. Meta flagged it, or the owner asked). It's paused on Meta and the owner gets back the ad budget that wasn't spent; Sevrii's fee isn't refunded.",
+    inputSchema: { type: "object", properties: { order_id: { type: "string" }, reason: { type: "string", maxLength: 300 } }, required: ["order_id", "reason"], additionalProperties: false },
+    annotations: { destructiveHint: true, openWorldHint: true },
+    run: async (_user, args) => {
+      const order = await getAdOrder(str(args.order_id, 40));
+      if (!order) throw new ToolError("Order not found.");
+      const { order: done, refundedCents } = await stopAdOrder(order, str(args.reason, 300) || "Detenido por Sevrii.");
+      return `Stopped ${done.id}. Refunded ${usd(refundedCents)} of unspent ad budget to the owner.`;
+    },
+  },
 ];
 
-export function toolList() {
-  return TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, ...(annotations ? { annotations } : {}) }));
+// Admin tools are listed (and work) only for Sevrii's own admins.
+export async function toolList(userId: string) {
+  const user = await getUserById(userId);
+  const staff = Boolean(user && isStaffAdmin(user));
+  return TOOLS.filter((t) => !t.admin || staff).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, ...(annotations ? { annotations } : {}) }));
 }
 
 export async function callTool(userId: string, name: string, args: Args): Promise<{ text: string; isError: boolean }> {
@@ -493,6 +756,7 @@ export async function callTool(userId: string, name: string, args: Args): Promis
   if (!tool) return { text: `Unknown tool: ${name}`, isError: true };
   const user = await getUserById(userId);
   if (!user) return { text: "This Sevrii account no longer exists.", isError: true };
+  if (tool.admin && !isStaffAdmin(user)) return { text: `Unknown tool: ${name}`, isError: true };
   try {
     return { text: await tool.run(user, args && typeof args === "object" ? args : {}), isError: false };
   } catch (err) {

@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { keepProjectAction, logoutAction, switchProjectAction } from "@/app/actions";
 import StoreView, { StrategyGate, storeLocked } from "./StoreView";
 import AgentView from "./AgentView";
-import MarketingView from "./MarketingView";
 import ProjectsView from "./ProjectsView";
 import PlanView from "./PlanView";
 import PlansView from "./PlansView";
@@ -16,6 +15,7 @@ import { PLANS, type ClientPlan } from "@/lib/plans";
 import ComingSoonView from "./ComingSoonView";
 import PaymentsView, { warmPayments } from "./PaymentsView";
 import ClaudeView from "./ClaudeView";
+import ClaudeMarketing from "./ClaudeMarketing";
 import { listAiConnectionsAction } from "@/app/oauth/connectActions";
 import AffiliatesView, { warmAffiliates } from "./AffiliatesView";
 import LangToggle from "@/components/LangToggle";
@@ -642,7 +642,6 @@ export default function DashboardTabs({
                 {it.id === "marketing" && (view === "marketing" || view === "mkvideos" || view === "mkagent" || !railOpen) &&
                   ([
                     ["mkvideos", lang === "es" ? "Videos" : "Videos"],
-                    ["mkagent", lang === "es" ? "Agente" : "Agent"],
                   ] as const).map(([id, label]) => (
                     <button
                       key={id}
@@ -846,22 +845,14 @@ export default function DashboardTabs({
           <StrategyGate area="marketing" business={currentBusiness} lang={lang} onBrain={() => setView("plan")} />
         )}
         {(view === "marketing" || view === "mkvideos" || view === "mkagent") && !storeLocked(currentBusiness) && (
-          <MarketingView
-            key={view}
-            section={view === "mkvideos" ? "videos" : view === "mkagent" ? "agent" : "brain"}
-            onSection={(sct) => setView(sct === "videos" ? "mkvideos" : sct === "agent" ? "mkagent" : "marketing")}
+          // Marketing with Claude: strategy and video ideas from Claude, videos uploaded here, ads run by Sevrii.
+          <ClaudeMarketing
+            key={currentBusiness.id}
             business={currentBusiness}
-            services={currentServices}
-            campaigns={currentCampaigns}
-            initialMessages={brainMessages}
-            greeting={marketingGreeting}
-            locked={!limits.marketing}
-            onPlans={() => setView("plans")}
-            onMessages={setBrainMessages}
-            onUpdated={(b, c) => {
-              setCurrentBusiness(b);
-              setCurrentCampaigns(c);
-            }}
+            lang={lang}
+            section={view === "mkvideos" ? "videos" : "hub"}
+            onSection={(sct) => setView(sct === "videos" ? "mkvideos" : "marketing")}
+            onClaude={() => setView("claude")}
           />
         )}
         {view === "payments" && <PaymentsView business={currentBusiness} services={currentServices} onPlans={() => setView("plans")} />}
