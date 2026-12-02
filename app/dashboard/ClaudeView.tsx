@@ -36,6 +36,7 @@ const T = {
       ["📈", "Estadísticas", "“¿Cuántas visitas y ventas tuve este mes?”"],
       ["🏷️", "Precios", "“Sube el corte y barba a $38” · “Añade el paquete Papá e hijo a $45”"],
       ["💳", "Links de pago", "“Hazme un link de pago de $120 por el diseño del logo”"],
+      ["📣", "Publicidad", "“Consígueme más clientes con $100 en anuncios” · Sevrii los publica en Facebook e Instagram"],
     ],
     connected: "Apps conectadas",
     none: "Todavía no has conectado Claude. Sigue los 3 pasos de arriba.",
@@ -70,6 +71,7 @@ const T = {
       ["📈", "Stats", "“How many visits and sales did I get this month?”"],
       ["🏷️", "Prices", "“Raise beard and cut to $38” · “Add a Father & son package at $45”"],
       ["💳", "Payment links", "“Make me a $120 payment link for the logo design”"],
+      ["📣", "Ads", "“Get me more customers with $100 in ads” · Sevrii runs them on Facebook and Instagram"],
     ],
     connected: "Connected apps",
     none: "You haven't connected Claude yet. Follow the 3 steps above.",
@@ -190,7 +192,7 @@ export default function ClaudeView() {
 
         <div className="flex flex-col gap-3">
           <h2 className="text-[20px] font-semibold text-[#0A0A0A] tracking-tight">{t.askTitle}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {t.asks.map(([icon, title, ex]) => (
               <div key={title} className="rounded-[24px] p-5 flex flex-col gap-2" style={CARD}>
                 <span className="text-[22px]">{icon}</span>

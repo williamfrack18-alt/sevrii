@@ -10,6 +10,7 @@ import {
   getConversationForBusiness,
   getUserById,
   homeStats,
+  listBusinessReviews,
   listConvMessages,
   listConversations,
   listProjects,
@@ -20,7 +21,22 @@ import {
   type BusinessRow,
   type UserRow,
 } from "@/lib/db";
-import { limitsFor, siteUrl } from "@/lib/billing";
+import { ensureCustomer, limitsFor, siteUrl } from "@/lib/billing";
+import {
+  MAX_BUDGET_CENTS,
+  MAX_DAYS,
+  MIN_BUDGET_CENTS,
+  MIN_DAILY_CENTS,
+  adsReady,
+  businessPhotos,
+  countOrdersToday,
+  createAdOrder,
+  feeFor,
+  feePct,
+  listAdOrders,
+  refreshAdStats,
+  screenAd,
+} from "@/lib/sevriiAds";
 import { emailVisitorReply } from "@/lib/notify";
 import { allow } from "@/lib/guard";
 import { LIMITS } from "@/lib/site";
@@ -324,6 +340,146 @@ const TOOLS: Tool[] = [
       if ((await countPaymentLinks(b.id)) >= 100) throw new ToolError("This business already has 100 payment links (the maximum).");
       const link = await createPaymentLink(b.id, title, cents, str(args.description, 240) || null);
       return `Payment link for "${title}" (${usd(cents)}): ${payLinkUrl(link.id)}`;
+    },
+  },
+
+  {
+    name: "get_business_profile",
+    title: "Business profile (for marketing)",
+    description:
+      "Everything about a business needed to plan its marketing: what it sells, packages and prices, where it works, its current offer, reviews, the photos on its page (usable in ads) and its last 30 days of numbers. Call this before proposing ads or posts.",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const [services, stats, reviews] = await Promise.all([listServices(b.id), homeStats(b.id, 30), listBusinessReviews(b.id, 5).catch(() => ({ list: [], avg: null, count: 0 }))]);
+      const site = b.site;
+      const where =
+        site.reachMode === "local"
+          ? `In person around ${[site.baseCity, site.baseState].filter(Boolean).join(", ") || b.city || "?"} (${site.reachRadius || 10} miles)`
+          : site.reachMode === "remote"
+            ? site.reachScope === "state" ? `Online, only in ${site.baseState}` : site.reachScope === "world" ? "Online, US and other countries" : "Online, anywhere in the US"
+            : b.city || "Not set";
+      return JSON.stringify(
+        {
+          business: b.name,
+          category: b.category,
+          page: `${siteUrl()}/site/${b.slug}`,
+          published: Boolean(b.published),
+          headline: site.headline || null,
+          description: b.description || null,
+          pitch: b.pitch || null,
+          where,
+          offer: site.offer ? { label: site.offer.label, old_price: site.offer.oldPrice, new_price: site.offer.newPrice, ends: site.offer.endsAt } : null,
+          packages: services.map((x) => ({ name: x.name, price: x.price, description: x.description })),
+          reviews: { count: reviews.count, average: reviews.avg, latest: reviews.list.slice(0, 3).map((r) => r.text).filter(Boolean) },
+          photos: businessPhotos(b, services.map((x) => x.imageUrl || "").filter(Boolean)),
+          last_30_days: { visits: stats.sessions, unique_visitors: stats.uniques, orders: stats.orders, sales: usd(stats.salesCents) },
+        },
+        null,
+        2
+      );
+    },
+  },
+  {
+    name: "create_ad_campaign",
+    title: "Order an ad run by Sevrii",
+    description:
+      "Order a Facebook + Instagram ad that Sevrii runs from its own ad account, sending people to the business's Sevrii page. Returns a payment link: the owner pays the ad budget plus Sevrii's fee, then Sevrii reviews and publishes it (usually within 24 hours). Before calling: use get_business_profile, ADVISE the owner on budget and length for their business (a common start is $5–10 a day for 7–14 days), write the texts yourself (no guaranteed results, no health or money promises, no \"Are you…?\" questions about the reader), pick one photo from the profile, and get the owner's OK on the texts and the total. Never call this without the owner agreeing to the amount.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        budget_usd: { type: "number", minimum: 20, maximum: 5000, description: "Total money spent on ads (Sevrii's fee is added on top)." },
+        days: { type: "integer", minimum: 3, maximum: 60 },
+        headline: { type: "string", maxLength: 60, description: "Short title under the image." },
+        primary_text: { type: "string", maxLength: 500, description: "The main text above the image, in the customers' language." },
+        description: { type: "string", maxLength: 100 },
+        image_url: { type: "string", description: "One of the photos from get_business_profile." },
+        radius_miles: { type: "integer", minimum: 1, maximum: 50, description: "For in-person businesses: miles around the business (default: the page's area)." },
+      },
+      required: ["budget_usd", "days", "headline", "primary_text", "image_url"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false, openWorldHint: true },
+    run: async (user, args) => {
+      if (!adsReady()) throw new ToolError("Sevrii's advertising isn't turned on yet. Try again soon.");
+      const b = await pickBusiness(user, args);
+      if (!b.published) throw new ToolError("The page must be published before advertising it. Publish it in Sevrii first.");
+      const budgetCents = toCents(args.budget_usd);
+      const days = Math.round(Number(args.days));
+      if (budgetCents === null || budgetCents < MIN_BUDGET_CENTS || budgetCents > MAX_BUDGET_CENTS) throw new ToolError("The ad budget must be between $20 and $5,000.");
+      if (!Number.isFinite(days) || days < 3 || days > MAX_DAYS) throw new ToolError("The ad must run between 3 and 60 days.");
+      if (budgetCents / days < MIN_DAILY_CENTS) throw new ToolError(`That's under $${(MIN_DAILY_CENTS / 100).toFixed(0)} a day; Meta won't show it enough. Use fewer days or a bigger budget.`);
+      const headline = str(args.headline, 60);
+      const primaryText = long(args.primary_text, 500);
+      const description = str(args.description, 100);
+      if (headline.length < 3 || primaryText.length < 10) throw new ToolError("Write a headline and a main text for the ad.");
+      const services = await listServices(b.id);
+      const photos = businessPhotos(b, services.map((x) => x.imageUrl || "").filter(Boolean));
+      const imageUrl = str(args.image_url, 500);
+      if (!photos.includes(imageUrl)) throw new ToolError("Use one of the photos listed in get_business_profile.");
+      const radius = args.radius_miles === undefined ? null : Math.min(50, Math.max(1, Math.round(Number(args.radius_miles)) || 10));
+      if ((await countOrdersToday(b.id)) >= 5) throw new ToolError("Too many ad orders today for this business. Try tomorrow.");
+      if (!(await allow(`mcp:ads:${user.id}`, 10, 60 * 60))) throw new ToolError("Too many ad orders right now. Try again later.");
+      const customerId = await ensureCustomer(user);
+      const order = await createAdOrder({ business: b, user, customerId, budgetCents, days, headline, primaryText, description, imageUrl, radiusMiles: radius });
+      const fee = feeFor(budgetCents);
+      const warn = order.flags.length ? `\nHeads-up: Sevrii's review may ask for changes (${order.flags.join(", ")}). If it can't run, the owner gets a full refund.` : "";
+      return [
+        `Ad ready for ${b.name}: ${days} days, ${usd(budgetCents)} of ads + ${usd(fee)} Sevrii fee (${feePct()}%) = ${usd(budgetCents + fee)} total.`,
+        `Payment link (valid 23 hours): ${order.checkoutUrl}`,
+        "After payment, Sevrii reviews the ad and publishes it on Facebook and Instagram from Sevrii's account, sending people to the business's page. If it isn't approved, the owner gets all their money back.",
+        `Order id: ${order.id}.${warn}`,
+      ].join("\n");
+    },
+  },
+  {
+    name: "check_ad_text",
+    title: "Check ad text",
+    description: "Check an ad's texts against the rules Sevrii and Meta apply before publishing (promises, health, money, personal questions…). Use it while writing ads, before create_ad_campaign.",
+    inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 1200 } }, required: ["text"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (_user, args) => {
+      const { flags } = screenAd(long(args.text, 1200));
+      return flags.length ? `Likely to be rejected or delayed: ${flags.join("; ")}. Rewrite those parts.` : "No problems found. Sevrii still reviews every ad before it runs.";
+    },
+  },
+  {
+    name: "list_ad_campaigns",
+    title: "Ads run by Sevrii",
+    description: "The ads Sevrii runs (or reviews) for a business: status, budget, days left, and results from Meta (people reached, impressions, clicks, money spent).",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const orders = await Promise.all((await listAdOrders(b.id, 10)).map((o) => (o.status === "active" ? refreshAdStats(o) : Promise.resolve(o))));
+      if (!orders.length) return `${b.name} has no ads with Sevrii yet.`;
+      const label: Record<string, string> = {
+        awaiting_payment: "waiting for payment",
+        in_review: "paid, Sevrii is reviewing it",
+        active: "running",
+        paused: "paused",
+        completed: "finished",
+        rejected: "not approved",
+        refunded: "not approved, refunded",
+        failed: "couldn't publish",
+      };
+      return JSON.stringify(
+        orders.map((o) => ({
+          id: o.id,
+          status: label[o.status] ?? o.status,
+          headline: o.headline,
+          budget: usd(o.budgetCents),
+          days: o.days,
+          ends: o.endsAt,
+          payment_link: o.status === "awaiting_payment" ? o.checkoutUrl : undefined,
+          note: o.note || undefined,
+          results: o.meta.campaignId ? { reached: o.stats.reach ?? 0, impressions: o.stats.impressions ?? 0, clicks_to_page: o.stats.clicks ?? 0, spent: usd(Math.round((o.stats.spend ?? 0) * 100)), updated: o.stats.at } : undefined,
+        })),
+        null,
+        2
+      );
     },
   },
 ];

@@ -138,7 +138,7 @@ async function stripe<T = Record<string, unknown>>(method: "GET" | "POST" | "DEL
   return data;
 }
 
-async function ensureCustomer(user: UserRow): Promise<string> {
+export async function ensureCustomer(user: UserRow): Promise<string> {
   if (user.stripeCustomerId) {
     // The saved customer must exist in the Stripe account the keys point to
     // (it won't after switching Stripe accounts). If it's gone, make a new one.
@@ -388,7 +388,13 @@ export async function syncCheckoutSession(user: UserRow, sessionId: string): Pro
 
 export async function handleStripeEvent(event: { type: string; data: { object: Record<string, unknown> } }): Promise<void> {
   const obj = event.data.object;
-  if (event.type === "checkout.session.completed") {
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+    // A paid ad order ("Publicidad con Sevrii") goes to the admins' review.
+    if ((obj.metadata as Record<string, string> | undefined)?.kind === "ad_order") {
+      const { markAdOrderPaid } = await import("./sevriiAds");
+      await markAdOrderPaid(obj);
+      return;
+    }
     const subId = obj.subscription as string | undefined;
     if (subId) await applySubscription(subId);
   } else if (event.type.startsWith("customer.subscription.")) {

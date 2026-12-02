@@ -17,7 +17,7 @@ const T = {
   es: {
     title: (app: string) => `${app} quiere conectarse a tu cuenta de Sevrii`,
     sub: "Así podrás manejar tu negocio desde ese chat de IA. Podrá:",
-    can: ["Ver tus conversaciones con clientes y responderlas por ti", "Ver las visitas, contactos y ventas de tu página", "Ver y cambiar tus paquetes y precios", "Crear links de pago"],
+    can: ["Ver tus conversaciones con clientes y responderlas por ti", "Ver las visitas, contactos y ventas de tu página", "Ver y cambiar tus paquetes y precios", "Crear links de pago", "Preparar anuncios que Sevrii publica por ti (solo con tu pago)"],
     note: "Solo cuando tú se lo pidas en ese chat. Puedes desconectarlo cuando quieras desde tu cuenta de Sevrii.",
     as: (e: string) => `Conectando como ${e}`,
     allow: "Permitir",
@@ -29,7 +29,7 @@ const T = {
   en: {
     title: (app: string) => `${app} wants to connect to your Sevrii account`,
     sub: "So you can run your business from that AI chat. It will be able to:",
-    can: ["See your customer conversations and reply for you", "See your page's visits, contacts and sales", "See and change your packages and prices", "Create payment links"],
+    can: ["See your customer conversations and reply for you", "See your page's visits, contacts and sales", "See and change your packages and prices", "Create payment links", "Prepare ads that Sevrii runs for you (only once you pay)"],
     note: "Only when you ask it to in that chat. You can disconnect it any time from your Sevrii account.",
     as: (e: string) => `Connecting as ${e}`,
     allow: "Allow",

@@ -44,7 +44,7 @@ async function handle(msg: Rpc, userId: string): Promise<object | null> {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "Sevrii", title: "Sevrii", version: "1.0.0" },
         instructions:
-          "Sevrii runs the owner's business page: customer chats, packages and prices, statistics and payment links. Use list_projects first if the owner has several businesses. Never send a message to a customer or change a price unless the owner asked for it.",
+          "Sevrii runs the owner's business page: customer chats, packages and prices, statistics, payment links and marketing. For marketing, call get_business_profile first, then act as the owner's marketing advisor: plan, write posts and ads, and when they want ads, advise a budget, write the ad, check it with check_ad_text, show it to the owner and only then create_ad_campaign (Sevrii runs it from its own Facebook/Instagram account after payment and review). Use list_projects first if the owner has several businesses. Never send a message to a customer, change a price or order an ad unless the owner asked for it.",
       });
     }
     case "ping":
