@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
+import ClaudeAssist from "./ClaudeAssist";
 import { createPageAction, setStoreVideoAction, uploadServiceImageAction, uploadStoreImageAction, type CreatePageResult } from "@/app/storeActions";
 import { prepareImage } from "@/lib/clientImage";
 import { isPlaceholderName } from "@/lib/site";
@@ -136,7 +137,7 @@ const T = {
   },
 };
 
-export default function CreatePage({ business, lang, onDone }: { business: ClientBusiness; lang: "es" | "en"; onDone: (res: Done) => void }) {
+export default function CreatePage({ business, services = [], lang, onDone, onClaude }: { business: ClientBusiness; services?: { name: string; price: string | null; description: string | null }[]; lang: "es" | "en"; onDone: (res: Done) => void; onClaude?: () => void }) {
   const t = T[lang];
   const [photos, setPhotos] = useState<string[]>([business.site.coverUrl, ...business.site.gallery].filter(Boolean));
   const [main, setMain] = useState<string>(business.site.gallery[0] || business.site.coverUrl || "");
@@ -144,7 +145,10 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
   const [name, setName] = useState(isPlaceholderName(business.name) ? "" : business.name);
   const [headline, setHeadline] = useState(business.site.headline || "");
   const [pitch, setPitch] = useState(business.pitch || "");
-  const [pkgs, setPkgs] = useState<Pkg[]>([{ name: "", price: "", description: "", imageUrl: "" }]);
+  // Packages Claude (or the chat) already added come in filled.
+  const [pkgs, setPkgs] = useState<Pkg[]>(
+    services.length ? services.slice(0, 12).map((x) => ({ name: x.name, price: x.price ?? "", description: x.description ?? "", imageUrl: "" })) : [{ name: "", price: "", description: "", imageUrl: "" }]
+  );
   const [pkgBusy, setPkgBusy] = useState<number | null>(null);
   const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : null);
   const [offer, setOffer] = useState({ label: business.site.offer?.label ?? "", oldPrice: business.site.offer?.oldPrice ?? "", newPrice: business.site.offer?.newPrice ?? "", endsAt: (business.site.offer?.endsAt ?? "").slice(0, 10) });
@@ -263,6 +267,8 @@ export default function CreatePage({ business, lang, onDone }: { business: Clien
           <h1 className="text-[30px] md:text-[42px] font-light tracking-[-0.02em] text-white leading-tight">{t.title}</h1>
           <p className="text-[15px] leading-relaxed max-w-[680px]" style={{ color: "rgba(255,255,255,.7)" }}>{t.sub}</p>
         </header>
+
+        <ClaudeAssist lang={lang} variant="create" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
 
         <div className="cp-card">
           {/* Photos and video */}

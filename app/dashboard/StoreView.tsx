@@ -4,6 +4,7 @@ import { BRAIN_OFF } from "@/lib/brainOff";
 import { useEffect, useRef, useState } from "react";
 import StoreChat from "./StoreChat";
 import CreatePage from "./CreatePage";
+import ClaudeAssist from "./ClaudeAssist";
 import PageStatsPanel from "./PageStatsPanel";
 import ReviewsPanel from "./ReviewsPanel";
 import type { ChatChip } from "./ChatPanel";
@@ -37,8 +38,10 @@ export default function StoreView({
   onBrain,
   onAgent,
   onMarketing,
+  onClaude,
 }: {
   onMarketing?: () => void;
+  onClaude?: () => void;
   onAgent?: () => void;
   onBrain?: () => void;
   onChats?: () => void;
@@ -201,6 +204,8 @@ export default function StoreView({
     return (
       <CreatePage
         business={business}
+        services={services}
+        onClaude={onClaude}
         lang={lang}
         onDone={(res) => {
           onUpdated(
@@ -245,6 +250,10 @@ export default function StoreView({
       <div className="flex-1 min-h-0 flex">
         {/* The chat: a narrow column */}
         <section className={`${pane === "chat" ? "flex" : "hidden"} md:flex flex-col min-h-0 w-full md:w-[340px] lg:w-[380px] shrink-0`} aria-label="Chat">
+          {/* The same page, done by Claude (with Sevrii connected) instead of by hand. */}
+          <div className="shrink-0 px-2 md:pl-3 md:pr-1 pt-2 md:pt-3">
+            <ClaudeAssist lang={lang} variant="store" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
+          </div>
           <StoreChat
             onPlans={onPlans}
             onGo={(to) => (to === "marketing" ? onMarketing?.() : to === "payments" ? onPayments?.() : onChats?.())}

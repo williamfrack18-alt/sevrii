@@ -811,6 +811,7 @@ export default function DashboardTabs({
             onBrain={() => setView("plan")}
             onAgent={() => setView("agent")}
             onMarketing={() => setView("marketing")}
+            onClaude={() => setView("claude")}
             business={currentBusiness}
             services={currentServices}
             initialMessages={storeMessages}

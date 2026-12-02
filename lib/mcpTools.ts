@@ -10,6 +10,9 @@ import {
   getConversationForBusiness,
   getUserById,
   homeStats,
+  deleteService,
+  mergeBusinessSite,
+  updateBusinessDetails,
   listBusinessReviews,
   listConvMessages,
   listConversations,
@@ -46,7 +49,10 @@ import {
 import { MAX_OPEN_IDEAS, addVideoIdea, countOpenIdeas, getAdVideo, getMarketingPlan, listAdVideos, saveMarketingPlan } from "@/lib/adVideos";
 import { emailVisitorReply } from "@/lib/notify";
 import { allow } from "@/lib/guard";
-import { LIMITS } from "@/lib/site";
+import { LIMITS, PAGE_SECTIONS, type PageSection, type Point, type FaqItem } from "@/lib/site";
+import { isPlaceholderName, renameProject } from "@/lib/projectName";
+import { publishBusiness } from "@/lib/marketplace";
+import { runForUser } from "@/lib/usage";
 import { MAX_AMOUNT_CENTS, MIN_AMOUNT_CENTS, payLinkUrl } from "@/lib/payments";
 
 // What an AI app (Claude…) can do on an owner's Sevrii account through the
@@ -352,6 +358,229 @@ const TOOLS: Tool[] = [
     },
   },
 
+  // ---------- Store: the owner's page, built by Claude ----------
+  {
+    name: "get_page",
+    title: "Read the page",
+    description:
+      "Everything on the business's Sevrii page: the fixed top (name, title, description, key points, offer, packages, photos) and the sections below (trust badges, how it works, FAQ, final call to action, their order and which are hidden), plus whether it's created and published. Call before editing the page.",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const site = b.site;
+      const services = await listServices(b.id);
+      return JSON.stringify(
+        {
+          business: b.name,
+          page: `${siteUrl()}/site/${b.slug}`,
+          created: Boolean(site.start) || Boolean(b.published),
+          published: Boolean(b.published),
+          top_fixed: {
+            title: site.headline || null,
+            description: b.pitch || null,
+            key_points: site.keyPoints,
+            offer: site.offer,
+            packages: services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description })),
+            photos: [site.coverUrl, ...site.gallery].filter(Boolean).length,
+            video: Boolean(site.videoUrl),
+          },
+          sections_below: {
+            trust_badges: site.features,
+            how_it_works: site.steps,
+            faq: site.faq,
+            call_to_action: { title: site.ctaTitle, text: site.ctaText, note: site.ctaNote },
+            order: site.order,
+            hidden: site.hidden.filter((h) => (PAGE_SECTIONS as readonly string[]).includes(h)),
+            available_sections: { trust: "trust badges", offerBand: "offer band", services: "packages grid", photos: "photo gallery", steps: "how it works", faq: "FAQ", cta: "final call to action" },
+          },
+        },
+        null,
+        2
+      );
+    },
+  },
+  {
+    name: "set_page_top",
+    title: "Write the page's fixed top",
+    description:
+      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are set with add_package / update_package / delete_package. Photos and the video are uploaded by the owner in Sevrii → Store (you can't upload them). If the page isn't created yet and it already has a photo and at least one package, this creates it. Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        business_name: { type: "string", maxLength: 80 },
+        title: { type: "string", maxLength: 200, description: "The big promise at the top, e.g. “Sal con el corte que pediste, sin esperas”." },
+        description: { type: "string", maxLength: 700 },
+        key_points: { type: "array", maxItems: 5, items: { type: "object", properties: { title: { type: "string", maxLength: 80 }, text: { type: "string", maxLength: 360 } }, required: ["title"], additionalProperties: false } },
+        offer: {
+          description: "A real offer the owner agreed to, or the string \"none\".",
+          anyOf: [
+            { type: "string", enum: ["none"] },
+            { type: "object", properties: { label: { type: "string", maxLength: 160 }, old_price: { type: "string", maxLength: 30 }, new_price: { type: "string", maxLength: 30 }, ends_at: { type: "string", description: "YYYY-MM-DD" } }, required: ["label"], additionalProperties: false },
+          ],
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false, idempotentHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
+      const patch: Record<string, unknown> = {};
+      const done: string[] = [];
+      if (typeof args.title === "string") {
+        patch.headline = str(args.title, LIMITS.headline);
+        done.push("title");
+      }
+      if (Array.isArray(args.key_points)) {
+        patch.keyPoints = (args.key_points as Args[]).slice(0, LIMITS.keyPoints).map((k) => ({ title: str(k.title, LIMITS.pointTitle), text: str(k.text, LIMITS.pointText) })).filter((k) => k.title) as Point[];
+        done.push("key points");
+      }
+      if (args.offer === "none") {
+        patch.offer = null;
+        patch.declined = [...new Set([...b.site.declined, "offer"])];
+        done.push("no offer");
+      } else if (args.offer && typeof args.offer === "object") {
+        const o = args.offer as Args;
+        const label = str(o.label, LIMITS.offerLabel);
+        if (!label) throw new ToolError("The offer needs a label.");
+        const ends = str(o.ends_at, 10);
+        patch.offer = { label, oldPrice: str(o.old_price, LIMITS.offerPrice), newPrice: str(o.new_price, LIMITS.offerPrice), endsAt: /^\d{4}-\d{2}-\d{2}$/.test(ends) ? ends : "" };
+        patch.declined = b.site.declined.filter((d) => d !== "offer");
+        done.push("offer");
+      }
+      if (typeof args.description === "string") {
+        await updateBusinessDetails(b.id, { pitch: str(args.description, LIMITS.pitch) });
+        done.push("description");
+      }
+      if (typeof args.business_name === "string") {
+        const name = str(args.business_name, LIMITS.name);
+        if (name && !isPlaceholderName(name)) {
+          await renameProject(b, name);
+          done.push("name");
+        }
+      }
+      // Create the page once the fixed top is complete.
+      const fresh0 = (await getBusinessById(b.id)) ?? b;
+      const services = await listServices(b.id);
+      const photos = [fresh0.site.coverUrl, ...fresh0.site.gallery].filter(Boolean);
+      const headline = (patch.headline as string | undefined) ?? fresh0.site.headline;
+      const created = Boolean(fresh0.site.start) || Boolean(fresh0.published);
+      let note = "";
+      if (!created) {
+        const missing: string[] = [];
+        if (!headline) missing.push("a title");
+        if (!fresh0.pitch) missing.push("a description");
+        if (!services.length) missing.push("at least one package (add_package)");
+        if (!photos.length) missing.push("a photo (the owner uploads it in Sevrii → Store)");
+        if (missing.length) note = ` The page isn't created yet: it still needs ${missing.join(", ")}.`;
+        else {
+          Object.assign(patch, { start: "ready", design: "classic", hidden: [] });
+          note = " The page is now created with Sevrii's template.";
+        }
+      }
+      if (Object.keys(patch).length) await mergeBusinessSite(b.id, fresh0.site, patch as never);
+      refresh(fresh0);
+      if (!done.length && !note) throw new ToolError("Nothing to change.");
+      return `Saved: ${done.join(", ") || "nothing new"}.${note} The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "set_page_sections",
+    title: "Design the sections below",
+    description:
+      "Write and arrange the sections below the fixed top, in Sevrii's design: trust badges (up to 5 short ones), how it works (up to 4 steps), FAQ (up to 8, the real questions customers ask), the final call to action, their order, and which to hide. Only the parts you send change. Order uses these keys: trust, offerBand, services, photos, steps, faq, cta.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        trust_badges: { type: "array", maxItems: 5, items: { type: "string", maxLength: 40 } },
+        how_it_works: { type: "array", maxItems: 4, items: { type: "object", properties: { title: { type: "string", maxLength: 80 }, text: { type: "string", maxLength: 360 } }, required: ["title"], additionalProperties: false } },
+        faq: { type: "array", maxItems: 8, items: { type: "object", properties: { q: { type: "string", maxLength: 240 }, a: { type: "string", maxLength: 900 } }, required: ["q", "a"], additionalProperties: false } },
+        call_to_action: { type: "object", properties: { title: { type: "string", maxLength: 140 }, text: { type: "string", maxLength: 180 }, note: { type: "string", maxLength: 90 } }, additionalProperties: false },
+        order: { type: "array", items: { type: "string", enum: [...PAGE_SECTIONS] } },
+        hidden: { type: "array", items: { type: "string", enum: [...PAGE_SECTIONS] } },
+      },
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false, idempotentHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
+      const patch: Record<string, unknown> = {};
+      const done: string[] = [];
+      if (Array.isArray(args.trust_badges)) {
+        patch.features = (args.trust_badges as unknown[]).map((x) => str(x, LIMITS.feature)).filter(Boolean).slice(0, LIMITS.features);
+        done.push("trust badges");
+      }
+      if (Array.isArray(args.how_it_works)) {
+        patch.steps = (args.how_it_works as Args[]).map((x) => ({ title: str(x.title, LIMITS.pointTitle), text: str(x.text, LIMITS.pointText) })).filter((x) => x.title).slice(0, LIMITS.steps) as Point[];
+        done.push("how it works");
+      }
+      if (Array.isArray(args.faq)) {
+        patch.faq = (args.faq as Args[]).map((x) => ({ q: str(x.q, LIMITS.faqQ), a: long(x.a, LIMITS.faqA) })).filter((x) => x.q && x.a).slice(0, LIMITS.faq) as FaqItem[];
+        done.push("FAQ");
+      }
+      if (args.call_to_action && typeof args.call_to_action === "object") {
+        const c = args.call_to_action as Args;
+        if (typeof c.title === "string") patch.ctaTitle = str(c.title, LIMITS.ctaTitle);
+        if (typeof c.text === "string") patch.ctaText = str(c.text, LIMITS.ctaText);
+        if (typeof c.note === "string") patch.ctaNote = str(c.note, LIMITS.ctaNote);
+        done.push("call to action");
+      }
+      const isSection = (x: unknown): x is PageSection => (PAGE_SECTIONS as readonly string[]).includes(String(x));
+      if (Array.isArray(args.order)) {
+        patch.order = [...new Set((args.order as unknown[]).filter(isSection))];
+        done.push("order");
+      }
+      if (Array.isArray(args.hidden)) {
+        // Only sections below can be hidden here; the fixed top always shows.
+        patch.hidden = [...new Set((args.hidden as unknown[]).filter(isSection))];
+        done.push("hidden sections");
+      }
+      if (!done.length) throw new ToolError("Nothing to change.");
+      await mergeBusinessSite(b.id, b.site, patch as never);
+      refresh(b);
+      return `Saved ${done.join(", ")} on ${b.name}'s page. The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "delete_package",
+    title: "Remove a package",
+    description: "Remove one package from the page. Only when the owner asked for it.",
+    inputSchema: { type: "object", properties: { ...projectProp, package_id: { type: "string" } }, required: ["package_id"], additionalProperties: false },
+    annotations: { destructiveHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const current = await listServices(b.id);
+      const s = current.find((x) => x.id === str(args.package_id, 64));
+      if (!s) throw new ToolError("Package not found on this business.");
+      if (current.length === 1 && b.published) throw new ToolError("A published page needs at least one package. Add another one first.");
+      await deleteService(s.id);
+      refresh(b);
+      return `Removed "${s.name}".`;
+    },
+  },
+  {
+    name: "publish_page",
+    title: "Publish the page",
+    description: "Publish the page on sevrii.com and the marketplace (needs an active Sevrii plan, a created page and at least one package). Only when the owner asks.",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { destructiveHint: false, openWorldHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (b.published) return `${b.name} is already published: ${siteUrl()}/site/${b.slug}`;
+      if (!limitsFor(user).canPublish) throw new ToolError("Publishing needs a Sevrii plan. The owner can choose one in Sevrii → Plans.");
+      if (!b.site.start) throw new ToolError("Create the page first (set_page_top, with a photo and a package).");
+      const services = await listServices(b.id);
+      if (!services.length) throw new ToolError("Add at least one package first.");
+      if (!b.site.chat && !b.site.phone && !b.whatsapp) throw new ToolError("The page needs a way to be contacted (the chat is usually on). Turn the chat on in Sevrii → Store.");
+      const fresh = await runForUser(b.userId, () => publishBusiness(b.id, true), "publish");
+      refresh(fresh);
+      return `Published: ${siteUrl()}/site/${fresh.slug}`;
+    },
+  },
   {
     name: "get_business_profile",
     title: "Business profile (for marketing)",
