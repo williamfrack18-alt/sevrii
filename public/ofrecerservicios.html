@@ -494,6 +494,75 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
     .reveal{opacity:1;transform:none;transition:none;}
   }
 </style>
+<style>
+  /* ---------- Sevrii + Claude (MCP connector) ---------- */
+  .cx{position:relative;overflow:hidden;padding:130px 0 120px;background:
+    radial-gradient(ellipse 60% 50% at 50% 38%, rgba(61,220,132,.22), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 15% 85%, rgba(21,128,61,.25), transparent 70%),
+    linear-gradient(180deg,#000 0%,#02110a 45%,#000 100%);}
+  .cx-stars,.cx-stars2{position:absolute;inset:0;pointer-events:none;background-repeat:repeat;}
+  .cx-stars{background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,rgba(255,255,255,.7),transparent),radial-gradient(1.5px 1.5px at 210px 160px,#bff5d6,transparent),radial-gradient(1px 1px at 300px 40px,rgba(255,255,255,.6),transparent),radial-gradient(1px 1px at 60px 200px,rgba(255,255,255,.5),transparent);background-size:340px 240px;opacity:.55;animation:cxTw 6s ease-in-out infinite alternate;}
+  .cx-stars2{background-image:radial-gradient(1px 1px at 90px 120px,#fff,transparent),radial-gradient(1.5px 1.5px at 250px 60px,#3ddc84,transparent),radial-gradient(1px 1px at 170px 220px,rgba(255,255,255,.6),transparent);background-size:420px 300px;opacity:.4;animation:cxTw 9s ease-in-out infinite alternate-reverse;}
+  @keyframes cxTw{from{opacity:.25}to{opacity:.7}}
+  .cx .s-wrap{position:relative;z-index:1;}
+  .cx-head{text-align:center;display:flex;flex-direction:column;align-items:center;}
+  .cx-pill{display:inline-flex;align-items:center;gap:10px;height:36px;padding:0 16px 0 6px;border-radius:9999px;font-size:13.5px;font-weight:500;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(8px);}
+  .cx-pill b{height:26px;padding:0 10px;border-radius:9999px;display:inline-flex;align-items:center;background:#3ddc84;color:#04150c;font-size:12px;font-weight:650;}
+  .cx-h{font-size:clamp(40px,6.4vw,84px);font-weight:300;letter-spacing:-0.035em;line-height:1.02;margin-top:26px;max-width:1000px;}
+  .cx-h em{font-style:normal;background:linear-gradient(90deg,#fff 0%,#9df5c4 45%,#3ddc84 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .cx-lead{font-size:19px;line-height:1.55;color:#c4c4c8;max-width:680px;margin-top:24px;}
+  .cx-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:34px;}
+  .cx-stage{position:relative;margin:70px auto 0;max-width:1200px;min-height:540px;display:flex;align-items:center;justify-content:center;}
+  .cx-glow{position:absolute;inset:8% 12%;border-radius:50%;background:radial-gradient(circle,rgba(61,220,132,.35),transparent 65%);filter:blur(30px);}
+  .cx-chat{position:relative;width:min(560px,100%);background:#fff;color:#0a0a0a;border-radius:26px;padding:22px;box-shadow:0 50px 120px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08);}
+  .cx-top{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #eee;}
+  .cx-av{width:32px;height:32px;border-radius:10px;background:#0a0a0a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;}
+  .cx-top strong{font-size:15px;}
+  .cx-on{margin-left:auto;font-size:12px;font-weight:600;color:#15803d;background:#ecfdf3;padding:4px 10px;border-radius:9999px;}
+  .cx-msgs{display:flex;flex-direction:column;gap:12px;padding-top:16px;}
+  .cx-me{align-self:flex-end;max-width:82%;background:#f1f0ec;border-radius:18px 18px 4px 18px;padding:11px 15px;font-size:14.5px;}
+  .cx-tool{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#71717a;}
+  .cx-tool i{width:7px;height:7px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.15);}
+  .cx-ai{max-width:92%;font-size:14.5px;line-height:1.55;}
+  .cx-ai b{font-weight:650;}
+  .cx-done{font-size:14.5px;font-weight:600;color:#15803d;}
+  .cx-msgs > *{opacity:0;transform:translateY(8px);transition:opacity .5s ease,transform .5s ease;}
+  .cx.is-on .cx-msgs > *{opacity:1;transform:none;}
+  .cx.is-on .cx-msgs > *:nth-child(2){transition-delay:.6s}.cx.is-on .cx-msgs > *:nth-child(3){transition-delay:1.2s}.cx.is-on .cx-msgs > *:nth-child(4){transition-delay:2s}.cx.is-on .cx-msgs > *:nth-child(5){transition-delay:2.6s}.cx.is-on .cx-msgs > *:nth-child(6){transition-delay:3.2s}
+  .cx-float{position:absolute;display:flex;align-items:center;gap:10px;background:rgba(10,20,15,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px);color:#fff;border-radius:16px;padding:12px 16px;font-size:13.5px;box-shadow:0 20px 50px -20px rgba(0,0,0,.7);animation:cxFl 7s ease-in-out infinite;}
+  .cx-float b{display:block;font-size:17px;font-weight:600;}
+  .cx-float small{display:block;font-size:11.5px;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.06em;}
+  .cx-float .ic{width:34px;height:34px;border-radius:10px;background:rgba(61,220,132,.16);color:#3ddc84;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none;}
+  .cx-f1{left:2%;top:14%;}.cx-f2{right:2%;top:24%;animation-delay:-2s;}.cx-f3{left:5%;bottom:12%;animation-delay:-4s;}.cx-f4{right:4%;bottom:8%;animation-delay:-1s;}
+  @media (max-width:1180px) and (min-width:761px){.cx-f1,.cx-f3{left:-1%;}.cx-f2,.cx-f4{right:-1%;}.cx-float{font-size:12.5px;padding:10px 13px;}}
+  @keyframes cxFl{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .cx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:90px;}
+  .cx-card{border-radius:22px;padding:24px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1);transition:transform .3s ease,border-color .3s ease;}
+  .cx-card:hover{transform:translateY(-4px);border-color:rgba(61,220,132,.45);}
+  .cx-card .ic{width:42px;height:42px;border-radius:12px;background:rgba(61,220,132,.14);color:#3ddc84;display:flex;align-items:center;justify-content:center;margin-bottom:18px;}
+  .cx-card .ic svg{width:21px;height:21px;}
+  .cx-card h3{font-size:18px;font-weight:500;margin-bottom:8px;}
+  .cx-card p{font-size:14px;line-height:1.5;color:#a1a1aa;}
+  .cx-card q{display:block;margin-top:14px;font-size:13.5px;color:#d9f9e7;quotes:"“" "”";}
+  .cx-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;}
+  .cx-step{display:flex;gap:16px;align-items:flex-start;padding:22px 24px;border-radius:22px;border:1px dashed rgba(255,255,255,.16);}
+  .cx-step span{flex:none;width:34px;height:34px;border-radius:50%;background:#3ddc84;color:#04150c;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .cx-step b{display:block;font-size:16px;font-weight:500;margin-bottom:4px;}
+  .cx-step p{font-size:14px;color:#a1a1aa;line-height:1.5;}
+  .cx-note{margin-top:34px;text-align:center;font-size:12.5px;color:#71717a;line-height:1.6;}
+  @media (max-width:980px){.cx-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.cx-steps{grid-template-columns:1fr;}}
+  @media (max-width:760px){
+    .cx{padding:90px 0 80px;}
+    .cx-stage{min-height:0;flex-direction:column;gap:12px;margin-top:44px;}
+    .cx-float{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:100%;animation:none;}
+    .cx-f1,.cx-f2{order:-1;}
+    .cx-grid{grid-template-columns:1fr;margin-top:60px;}
+  }
+  .hero-claude{display:inline-flex;align-items:center;gap:10px;margin-bottom:22px;height:34px;padding:0 14px 0 5px;border-radius:9999px;font-size:13px;font-weight:500;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);text-decoration:none;}
+  .hero-claude b{height:24px;padding:0 9px;border-radius:9999px;display:inline-flex;align-items:center;background:#3ddc84;color:#04150c;font-size:11.5px;font-weight:650;}
+  .hero-claude:hover{background:rgba(0,0,0,.5);}
+</style>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -645,6 +714,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   <div class="horizon"></div>
   <div class="hero-content">
     <div class="hero-inner">
+      <a href="#claude" class="hero-claude"><b>Nuevo</b>Funciona con Claude →</a>
       <h1>
         <span class="l1">Hacemos real</span>
         <span class="l2">tu negocio</span>
@@ -676,6 +746,39 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
 
 <!-- Overview: the pillars -->
 <!-- The pillars, one section each, with a sticky pillar nav -->
+
+<!-- Sevrii + Claude: the MCP connector -->
+<section class="cx" id="claude">
+  <div class="cx-stars"></div><div class="cx-stars2"></div>
+  <div class="s-wrap">
+    <div class="cx-head reveal">
+      <span class="cx-pill"><b>Nuevo</b>Sevrii ahora funciona con Claude</span>
+      <h2 class="cx-h">Tu negocio de servicios,<br><em>ahora dentro de Claude.</em></h2>
+      <p class="cx-lead">Conecta Sevrii con Claude en 2 minutos y maneja todo hablando: responde a tus clientes, revisa tus ventas, cambia tus precios y cobra con un link de pago. Sin abrir el panel.</p>
+      <div class="cx-actions"><a href="/signup" class="s-btn s-btn-white">Empieza con Sevrii</a><a href="#claude-pasos" class="s-btn s-btn-outline">Cómo se conecta</a></div>
+    </div>
+    <div class="cx-stage">
+      <div class="cx-glow"></div>
+      <div class="cx-float cx-f1" aria-hidden="true"><span class="ic">💬</span><span><small>Chat respondido</small><b>Ana · hace 1 min</b></span></div><div class="cx-float cx-f2" aria-hidden="true"><span class="ic">📈</span><span><small>Ventas del mes</small><b>$2,340</b></span></div>
+      <div class="cx-chat" role="img" aria-label="¿Tengo clientes esperando respuesta en Sevrii?">
+        <div class="cx-top"><span class="cx-av">C</span><strong>Claude</strong><span class="cx-on">● Sevrii</span></div>
+        <div class="cx-msgs">
+          <div class="cx-me">¿Tengo clientes esperando respuesta en Sevrii?</div>
+          <div class="cx-tool"><i></i>Usando Sevrii · chats</div>
+          <div class="cx-ai">Sí, tienes <b>3 chats nuevos</b>. Ana pregunta si tienes cita mañana y Carlos quiere el paquete <b>Corte y barba</b>. ¿Les respondo?</div>
+          <div class="cx-me">Dile a Ana que mañana a las 10 tengo libre y hazle a Carlos un link de pago de $40</div>
+          <div class="cx-tool"><i></i>Usando Sevrii · respuesta y link de pago</div>
+          <div class="cx-done">Listo ✓ Le respondí a Ana y le envié a Carlos su link de pago de $40.</div>
+        </div>
+      </div>
+      <div class="cx-float cx-f3" aria-hidden="true"><span class="ic">🏷️</span><span><small>Precio actualizado</small><b>$38</b></span></div><div class="cx-float cx-f4" aria-hidden="true"><span class="ic">💳</span><span><small>Link de pago</small><b>$40 · enviado</b></span></div>
+    </div>
+    <div class="cx-grid"><div class="cx-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><h3>Atiende a tus clientes</h3><p>Lee tus chats y responde como dueño. Si el cliente se fue, le llega por correo.</p><q>¿Quién me escribió hoy?</q></div><div class="cx-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Conoce tus números</h3><p>Visitas, contactos, pedidos, ventas y ciudades de 7, 30 o 90 días.</p><q>¿Cuánto vendí este mes?</q></div><div class="cx-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></div><h3>Cambia tus precios</h3><p>Ve, edita y añade paquetes. Los cambios salen en tu página al instante.</p><q>Sube el corte y barba a $38</q></div><div class="cx-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></div><h3>Cobra al momento</h3><p>Crea links de pago con Stripe para mandárselos a tu cliente.</p><q>Hazme un link de pago de $120</q></div></div>
+    <div class="cx-steps" id="claude-pasos"><div class="cx-step reveal"><span>1</span><div><b>Copia tu link</b><p>En tu panel de Sevrii, toca “Conectar Claude” y copia tu link.</p></div></div><div class="cx-step reveal"><span>2</span><div><b>Añádelo en Claude</b><p>En Claude: Configuración → Conectores → Añadir conector personalizado.</p></div></div><div class="cx-step reveal"><span>3</span><div><b>Permite y listo</b><p>Entra con tu cuenta de Sevrii, toca “Permitir” y empieza a pedirle cosas.</p></div></div></div>
+    <p class="cx-note">Claude es una marca de Anthropic. Sevrii se conecta a Claude como un conector personalizado (MCP) y no está afiliado ni respaldado por Anthropic. Claude solo actúa cuando tú se lo pides y puedes desconectarlo cuando quieras. Los conectores personalizados pueden requerir un plan de Claude que los incluya.</p>
+  </div>
+</section>
+
 <div class="s-pillars" id="servicios">
   <nav class="s-pnav" aria-label="Pilares de Sevrii">
     <div class="s-wrap">
@@ -1162,5 +1265,15 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   })();
 </script>
 
+
+<script>
+(function(){
+  var cx = document.getElementById('claude');
+  if (!cx) return;
+  if (!('IntersectionObserver' in window)) { cx.classList.add('is-on'); return; }
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting) { cx.classList.add('is-on'); io.disconnect(); } }); }, { threshold: 0.25 });
+  io.observe(cx);
+})();
+</script>
 </body>
 </html>

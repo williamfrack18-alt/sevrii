@@ -162,8 +162,8 @@ export default function ClaudeView() {
           <div className="soon-stage min-h-[440px] lg:min-h-[560px] p-5 md:p-8" aria-hidden="true">
             <div className="w-full max-w-[400px] rounded-[22px] bg-white text-[#0A0A0A] p-4 md:p-5 flex flex-col gap-3" style={{ boxShadow: "0 30px 60px -20px rgba(0,0,0,.5)" }}>
               <div className="flex items-center gap-2 pb-3 border-b border-black/[0.07]">
-                <span className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[14px]" style={{ background: "#D97757" }}>
-                  ✳
+                <span className="h-7 w-7 rounded-full flex items-center justify-center text-white text-[14px]" style={{ background: "#15803D" }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" /></svg>
                 </span>
                 <b className="text-[14px]">Claude</b>
                 <span className="ml-auto text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: "#ECFDF3", color: "#15803D" }}>
@@ -212,8 +212,8 @@ export default function ClaudeView() {
               {list.map((c) => (
                 <li key={c.clientId} className="flex items-center justify-between gap-3 py-3 border-t border-black/[0.06] first:border-t-0">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center text-white" style={{ background: "#D97757" }}>
-                      ✳
+                    <span className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center text-white" style={{ background: "#15803D" }}>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" /></svg>
                     </span>
                     <div className="min-w-0">
                       <div className="text-[15px] font-medium text-[#0A0A0A] truncate">{c.name || t.unknown}</div>

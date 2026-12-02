@@ -174,8 +174,8 @@ export default function ProjectsView({
           onClick={() => onNavigate("claude")}
           className="glow-card text-left p-5 md:p-7 flex flex-col md:flex-row md:items-center gap-4 md:gap-8 transition hover:-translate-y-0.5"
         >
-          <span className="shrink-0 h-12 w-12 md:h-14 md:w-14 rounded-2xl flex items-center justify-center text-white text-[24px]" style={{ background: "#D97757" }} aria-hidden="true">
-            ✳
+          <span className="shrink-0 h-12 w-12 md:h-14 md:w-14 rounded-2xl flex items-center justify-center text-white text-[24px]" style={{ background: "#15803D" }} aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" /></svg>
           </span>
           <span className="min-w-0 grow flex flex-col gap-1.5">
             <span className="glow-n !text-[13.5px]">
