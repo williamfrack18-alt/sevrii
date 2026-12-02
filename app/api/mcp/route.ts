@@ -1,0 +1,111 @@
+import { allow } from "@/lib/guard";
+import { originOf, userForAccessToken } from "@/lib/oauth";
+import { callTool, toolList } from "@/lib/mcpTools";
+
+// Sevrii's MCP server (Streamable HTTP, JSON responses): what Claude and other
+// AI apps call after the owner connects Sevrii. Every call needs a Bearer
+// access token from Sevrii's OAuth flow.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05", "2025-11-25"];
+const LATEST = "2025-06-18";
+
+type Rpc = { jsonrpc?: string; id?: string | number | null; method?: unknown; params?: Record<string, unknown> };
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Mcp-Session-Id, Mcp-Protocol-Version",
+  "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
+};
+
+function unauthorized(req: Request, error = "invalid_token") {
+  const meta = `${originOf(req)}/.well-known/oauth-protected-resource/mcp`;
+  return new Response(JSON.stringify({ error, error_description: "Connect your Sevrii account first." }), {
+    status: 401,
+    headers: { ...cors, "Content-Type": "application/json", "WWW-Authenticate": `Bearer resource_metadata="${meta}", error="${error}"` },
+  });
+}
+
+const ok = (id: Rpc["id"], result: unknown) => ({ jsonrpc: "2.0", id: id ?? null, result });
+const fail = (id: Rpc["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+
+async function handle(msg: Rpc, userId: string): Promise<object | null> {
+  if (!msg || typeof msg !== "object" || typeof msg.method !== "string") return fail(msg?.id, -32600, "Invalid request");
+  const isNotification = msg.id === undefined || msg.id === null;
+  const p = msg.params ?? {};
+  switch (msg.method) {
+    case "initialize": {
+      const asked = typeof p.protocolVersion === "string" ? p.protocolVersion : "";
+      return ok(msg.id, {
+        protocolVersion: VERSIONS.includes(asked) ? asked : LATEST,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "Sevrii", title: "Sevrii", version: "1.0.0" },
+        instructions:
+          "Sevrii runs the owner's business page: customer chats, packages and prices, statistics and payment links. Use list_projects first if the owner has several businesses. Never send a message to a customer or change a price unless the owner asked for it.",
+      });
+    }
+    case "ping":
+      return isNotification ? null : ok(msg.id, {});
+    case "tools/list":
+      return ok(msg.id, { tools: toolList() });
+    case "tools/call": {
+      const name = typeof p.name === "string" ? p.name : "";
+      const args = (p.arguments && typeof p.arguments === "object" ? p.arguments : {}) as Record<string, unknown>;
+      const r = await callTool(userId, name, args);
+      return ok(msg.id, { content: [{ type: "text", text: r.text }], isError: r.isError });
+    }
+    case "resources/list":
+      return ok(msg.id, { resources: [] });
+    case "prompts/list":
+      return ok(msg.id, { prompts: [] });
+    default:
+      if (msg.method.startsWith("notifications/") || isNotification) return null;
+      return fail(msg.id, -32601, `Method not found: ${msg.method}`);
+  }
+}
+
+export async function POST(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return unauthorized(req, "invalid_request");
+  const who = await userForAccessToken(token);
+  if (!who) return unauthorized(req);
+  if (!(await allow(`mcp:${who.userId}`, 600, 10 * 60))) {
+    return Response.json(fail(null, -32000, "Too many requests. Wait a few minutes."), { status: 429, headers: cors });
+  }
+
+  let body: unknown;
+  try {
+    const text = await req.text();
+    if (text.length > 256 * 1024) return Response.json(fail(null, -32600, "Request too large"), { status: 413, headers: cors });
+    body = JSON.parse(text);
+  } catch {
+    return Response.json(fail(null, -32700, "Parse error"), { status: 400, headers: cors });
+  }
+
+  if (Array.isArray(body)) {
+    if (body.length === 0 || body.length > 20) return Response.json(fail(null, -32600, "Invalid batch"), { status: 400, headers: cors });
+    const out = (await Promise.all(body.map((m) => handle(m as Rpc, who.userId)))).filter(Boolean);
+    return out.length ? Response.json(out, { headers: cors }) : new Response(null, { status: 202, headers: cors });
+  }
+  const res = await handle(body as Rpc, who.userId);
+  return res ? Response.json(res, { headers: cors }) : new Response(null, { status: 202, headers: cors });
+}
+
+// No server-to-client stream and no sessions: GET/DELETE aren't offered.
+export async function GET(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth) return unauthorized(req, "invalid_request");
+  return new Response("Method Not Allowed", { status: 405, headers: { ...cors, Allow: "POST" } });
+}
+
+export async function DELETE() {
+  return new Response("Method Not Allowed", { status: 405, headers: { ...cors, Allow: "POST" } });
+}
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: cors });
+}

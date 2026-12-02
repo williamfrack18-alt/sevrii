@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { afterAuthPath, BUY_COOKIE } from "@/lib/buyIntent";
+import { afterAuthPath, BUY_COOKIE, NEXT_COOKIE } from "@/lib/buyIntent";
 import { NextResponse, after } from "next/server";
 import { getLang } from "@/lib/lang";
 import { sendWelcomeEmail } from "@/lib/notify";
@@ -53,7 +53,9 @@ export async function GET(req: Request) {
       after(() => sendWelcomeEmail(email, lang));
     }
     // Chose to pay on sevrii.com/precios: straight to paying.
-    return NextResponse.redirect(new URL(afterAuthPath(jar.get(BUY_COOKIE)?.value, isNew ? "/start" : "/dashboard"), url.origin));
+    const res = NextResponse.redirect(new URL(afterAuthPath(jar.get(BUY_COOKIE)?.value, isNew ? "/start" : "/dashboard", jar.get(NEXT_COOKIE)?.value), url.origin));
+    if (jar.get(NEXT_COOKIE)) res.cookies.delete(NEXT_COOKIE);
+    return res;
   } catch (err) {
     console.error("[google] sign-in failed", (err as Error)?.message);
     return fail();

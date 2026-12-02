@@ -21,8 +21,17 @@ export function buyCookieValue(interval: BuyInterval, code = ""): string {
   return `starter:${interval}${c ? `:${c}` : ""}`;
 }
 
+// Signing in to connect an AI app (Claude…) to Sevrii: back to that consent
+// page after logging in. Only that page, never another address.
+export const NEXT_COOKIE = "sevrii_next";
+export function safeNext(v: string | null | undefined): string {
+  return typeof v === "string" && v.startsWith("/oauth/authorize?") && v.length < 2000 && !v.includes("\\") ? v : "";
+}
+
 // Where to go right after signing up or logging in: to pay, if they chose it.
-export function afterAuthPath(cookieValue: string | undefined, fallback: string): string {
+export function afterAuthPath(cookieValue: string | undefined, fallback: string, nextValue?: string): string {
+  const next = safeNext(nextValue);
+  if (next) return next;
   const interval = readBuy(cookieValue);
   const code = readBuyCode(cookieValue);
   return interval ? `/comprar?billing=${interval}${code ? `&code=${encodeURIComponent(code)}` : ""}` : fallback;

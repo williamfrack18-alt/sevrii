@@ -20,6 +20,12 @@ const nextConfig = {
   async rewrites() {
     return [
       { source: "/", destination: "/index.html" },
+      // MCP connector ("Añadir Sevrii a Claude") and its OAuth discovery documents.
+      { source: "/mcp", destination: "/api/mcp" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/resource" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata" },
       { source: "/en", destination: "/en/index.html" },
       // Static marketing pages in public/ (don't rely only on Vercel's cleanUrls).
       { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios)", destination: "/:page.html" },

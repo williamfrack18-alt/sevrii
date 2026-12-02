@@ -7,8 +7,10 @@ import { getUserById } from "@/lib/db";
 import { getLang } from "@/lib/lang";
 import { ACCOUNT_TEXT } from "@/lib/accountI18n";
 import { PLANS_TEXT } from "@/lib/plansI18n";
-import { effectivePlan } from "@/lib/billing";
+import { effectivePlan, siteUrl } from "@/lib/billing";
 import { AccountActions } from "./AccountActions";
+import { ClaudeConnect } from "./ClaudeConnect";
+import { listConnections } from "@/lib/oauth";
 
 export const metadata = { title: "Sevrii", robots: { index: false } };
 
@@ -19,6 +21,7 @@ export default async function AccountPage() {
   const lang = await getLang();
   const a = ACCOUNT_TEXT[lang];
   const planName = PLANS_TEXT[lang].plans[effectivePlan(user)].name;
+  const connections = await listConnections(user.id).catch(() => []);
 
   return (
     <div className="theme-dark min-h-dvh">
@@ -48,6 +51,8 @@ export default async function AccountPage() {
               </span>
             </div>
           </div>
+
+          <ClaudeConnect url={`${siteUrl()}/mcp`} initial={connections} />
 
           <AccountActions hasPassword={Boolean(user.passwordHash)} />
         </div>

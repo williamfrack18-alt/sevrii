@@ -490,6 +490,11 @@ export default function DashboardTabs({
                 <span className="grow text-left">{lang === "es" ? "Mi cuenta" : "My account"}</span>
                 {CHEVRON}
               </a>
+              <a href="/account#claude" className="dash-sheet-row">
+                <TabIcon d={ACCOUNT_ICON} size={22} />
+                <span className="grow text-left">{lang === "es" ? "Conectar con Claude" : "Connect to Claude"}</span>
+                {CHEVRON}
+              </a>
               <form action={logoutAction}>
                 <button type="submit" className="dash-sheet-row w-full !text-red-600">
                   <TabIcon d={LOGOUT_ICON} size={22} />
@@ -727,6 +732,9 @@ export default function DashboardTabs({
               <div className="flex items-center gap-4 px-1">
                 <a href="/account" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
                   {lang === "es" ? "Mi cuenta" : "My account"}
+                </a>
+                <a href="/account#claude" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
+                  {lang === "es" ? "Conectar con Claude" : "Connect to Claude"}
                 </a>
                 <form action={logoutAction}>
                   <button type="submit" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
