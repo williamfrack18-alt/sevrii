@@ -16,6 +16,7 @@ import { PLANS, type ClientPlan } from "@/lib/plans";
 import ComingSoonView from "./ComingSoonView";
 import PaymentsView, { warmPayments } from "./PaymentsView";
 import ClaudeView from "./ClaudeView";
+import { listAiConnectionsAction } from "@/app/oauth/connectActions";
 import AffiliatesView, { warmAffiliates } from "./AffiliatesView";
 import LangToggle from "@/components/LangToggle";
 import { useT, useLang } from "@/components/LangProvider";
@@ -194,6 +195,15 @@ export default function DashboardTabs({
       window.removeEventListener("keydown", esc);
     };
   }, [switcherOpen]);
+  // Claude comes first in the menu; until it's connected it shows as a
+  // green "Conectar Claude" button.
+  const [claudeOn, setClaudeOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    listAiConnectionsAction()
+      .then((l) => setClaudeOn(l.length > 0))
+      .catch(() => setClaudeOn(false));
+  }, [view === "claude"]);
+  const claudeLabel = claudeOn === false ? (lang === "es" ? "Conectar Claude" : "Connect Claude") : "Claude";
   const [unreadChats, setUnreadChats] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -292,6 +302,8 @@ export default function DashboardTabs({
   const agentLabel = lang === "es" ? "Agente" : "Agent";
   const homeLabel = lang === "es" ? "Inicio" : "Home";
   const items: { id: DashboardView; label: string; soon?: boolean; isNew?: boolean }[] = [
+    // First thing in the menu: connect Sevrii to Claude.
+    { id: "claude", label: claudeLabel, isNew: true },
     { id: "projects", label: homeLabel },
     // The Brain is off for now (lib/brainOff.ts): not in the menu.
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
@@ -300,7 +312,6 @@ export default function DashboardTabs({
     // In the order of the road: the page (Store), then charging (Payments),
     // others selling it (Affiliates), credit (Capital), and Marketing last
     // (it comes with Pro).
-    { id: "claude", label: "Claude", isNew: true },
     { id: "payments", label: "Payments" },
     { id: "affiliates", label: lang === "es" ? "Afiliados" : "Affiliates" },
     { id: "capital", label: "Capital", soon: true },
@@ -341,13 +352,12 @@ export default function DashboardTabs({
   // Mobile: the 5 places used every day in the bottom bar; the rest (Affiliates,
   // Capital, Marketing, plan, account) in the sheet the avatar opens at the top right.
   const tabs: { id: DashboardView; label: string }[] = [
+    { id: "claude", label: "Claude" },
     { id: "projects", label: homeLabel },
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     { id: "chats", label: "Chats" },
     { id: "payments", label: "Payments" },
-    // With the Brain off, Afiliados takes its place in the bottom bar.
-    ...(BRAIN_OFF ? [{ id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" }] : []),
   ];
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
@@ -391,11 +401,10 @@ export default function DashboardTabs({
     </svg>
   );
   const sheetRows: { id: DashboardView; label: string; meta?: React.ReactNode }[] = [
-    { id: "claude", label: "Claude", meta: <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span> },
     { id: "stats", label: lang === "es" ? "Estadísticas" : "Analytics" },
     { id: "customers", label: lang === "es" ? "Clientes" : "Customers" },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
-    ...(BRAIN_OFF ? [] : [{ id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" }]),
+    { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
     { id: "capital", label: "Capital", meta: <span className="dash-soon">{t.dashboard.soon}</span> },
     { id: "marketing", label: t.dashboard.marketing },
     {
@@ -459,6 +468,7 @@ export default function DashboardTabs({
               <span className="relative">
                 <TabIcon d={ICONS[tb.id]} />
                 {tb.id === "chats" && unreadChats > 0 && <span className="dash-tab-badge">{unreadChats > 99 ? "99+" : unreadChats}</span>}
+                {tb.id === "claude" && claudeOn === false && <span className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full" style={{ background: "#3ddc84", boxShadow: "0 0 0 2px #000" }} />}
               </span>
               <span className="dash-tab-label">{tb.label}</span>
             </button>
@@ -603,8 +613,8 @@ export default function DashboardTabs({
           <nav className="flex flex-col gap-1">
             {items.map((it, i) => (
               <div key={it.id}>
-                {railOpen && i === 1 && <div className="h-3" />}
-                {!railOpen && i === 1 && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
+                {railOpen && (i === 1 || i === 2) && <div className={i === 1 ? "h-2" : "h-3"} />}
+                {!railOpen && (i === 1 || i === 2) && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
                 <button
                   type="button"
                   onClick={() => (it.id === "store" && view === "store" && railOpen ? setStoreOpen((o) => !o) : setView(it.id))}
@@ -614,7 +624,7 @@ export default function DashboardTabs({
                   aria-label={it.label}
                   aria-current={view === it.id ? "page" : undefined}
                   aria-expanded={it.id === "store" ? storeOpen : undefined}
-                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${view === it.id ? "on" : ""}`}
+                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${view === it.id ? "on" : ""} ${it.id === "claude" && claudeOn === false ? "dash-nav-cta" : ""}`}
                 >
                   <NavIcon id={it.id} />
                   {!railOpen && <span className="rail-tip">{it.label}</span>}
@@ -625,7 +635,7 @@ export default function DashboardTabs({
                     </svg>
                   )}
                   {railOpen && it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
-                  {railOpen && it.isNew && <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span>}
+                  {railOpen && it.isNew && claudeOn !== false && <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span>}
                   {!railOpen && it.isNew && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84" }} />}
                   {!railOpen && it.soon && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pfaint" />}
                 </button>
