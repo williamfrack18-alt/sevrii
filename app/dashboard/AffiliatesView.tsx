@@ -180,22 +180,46 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
     };
   }, [business?.id]);
 
+  const nav = (v: DashboardView) => (onNavigate ? onNavigate(v) : window.location.assign(`/dashboard?view=${v}`));
+  const startedNow = () => {
+    try {
+      window.localStorage.setItem(introKey, "1");
+    } catch {}
+    setStarted(true);
+  };
+  const openHow = () => {
+    setHow(true);
+    document.querySelector(".dash-main")?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const howCard =
+    own && how ? (
+      <HowCard
+        lang={lang === "es" ? "es" : "en"}
+        o={o}
+        own={own}
+        onNavigate={nav}
+        onBack={() => setHow(false)}
+        onActivated={(settings) => {
+          if (state?.owner) setState({ ...state, owner: { ...state.owner, settings } });
+          startedNow();
+          setHow(false);
+          document.querySelector(".dash-main")?.scrollTo({ top: 0 });
+        }}
+      />
+    ) : null;
+
   if (showIntro && own) {
     return (
       <div className="min-h-screen px-4 md:px-10 pb-6 md:pb-10 pearl-page pt-5 md:pt-10">
         <div className="max-w-[1180px] mx-auto flex flex-col gap-6">
-          <AffIntro
+          {howCard ?? <AffIntro
+            onHow={openHow}
             o={o}
             lang={lang}
             percent={own.settings.percent || 20}
             service={own.businessName}
-            onStart={() => {
-              try {
-                window.localStorage.setItem(introKey, "1");
-              } catch {}
-              setStarted(true);
-            }}
-          />
+            onStart={startedNow}
+          />}
           <a href="/panel-afiliado" className="self-start text-[13.5px] text-psub hover:text-pfg underline underline-offset-4">
             {o.toPromoter} →
           </a>
@@ -212,8 +236,8 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h1 className={ownerSide ? "pearl-title" : "dash-title text-[24px] md:text-[28px] font-semibold text-pfg tracking-tight"}>{ownerSide ? o.ownerHeadline : o.promoterTitle}</h1>
             {ownerSide ? (
-              <button type="button" onClick={() => setHow((v) => !v)} aria-expanded={how} className="pearl-btn">
-                {t.how} {how ? "▴" : "▾"}
+              <button type="button" onClick={() => (how ? setHow(false) : openHow())} aria-expanded={how} className="pearl-btn">
+                {t.how} {how ? "▴" : "→"}
               </button>
             ) : (
               <a href={lang === "es" ? "/afiliados" : "/en/afiliados"} target="_blank" rel="noreferrer" className="text-[13px] text-psub hover:text-pfg underline underline-offset-4">
@@ -223,12 +247,12 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
           </div>
           <p className="text-[14.5px] text-psub max-w-[640px] leading-relaxed">{ownerSide ? o.ownerSub : o.promoterSub}</p>
         </div>
-        {ownerSide && how && <HowItWorks lang={lang === "es" ? "es" : "en"} onClose={() => setHow(false)} />}
+        {ownerSide && howCard}
         <div className={ownerSide ? "flex flex-col gap-6" : "dash-panel p-4 md:p-6 flex flex-col gap-6"}>
         {!state ? (
           <div className="flex justify-center"><SevriiLoader label={t.loading} /></div>
         ) : ownerSide ? (
-          <Mine state={state} setState={setState} t={t} o={o} onNavigate={(v) => (onNavigate ? onNavigate(v) : window.location.assign(`/dashboard?view=${v}`))} />
+          <Mine state={state} setState={setState} t={t} o={o} onNavigate={nav} onWantOn={openHow} />
         ) : (
           <Promote state={state} t={t} />
         )}
@@ -285,43 +309,159 @@ const HOW = {
   },
 };
 
-function HowItWorks({ lang, dark = false, onClose }: { lang: "es" | "en"; dark?: boolean; onClose?: () => void }) {
+// "Ver cómo funciona": the same green card, now explaining the program, with
+// its conditions and the button to turn it on right there.
+function HowCard({
+  lang,
+  o,
+  own,
+  onActivated,
+  onBack,
+  onNavigate,
+}: {
+  lang: "es" | "en";
+  o: OT;
+  own: NonNullable<AffiliatesState["owner"]>;
+  onActivated: (settings: AffiliateSettings) => void;
+  onBack: () => void;
+  onNavigate: (v: DashboardView) => void;
+}) {
   const h = HOW[lang];
-  const ink = dark ? "#fff" : "#0A0A0A";
-  const sub = dark ? "rgba(255,255,255,.68)" : "#52525B";
-  const box = dark ? { background: "rgba(255,255,255,.06)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)" } : CARD;
+  const es = lang === "es";
+  const [checks, setChecks] = useState([false, false, false]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const percent = own.settings.percent || 20;
+  const cut = Math.round(120 * percent) / 100;
+  const pageOk = own.published && own.canPublish;
+  const payOk = own.payReady;
+  const ready = pageOk && payOk;
+  const allChecked = checks.every(Boolean);
+  const on = Boolean(own.settings.enabled) && ready;
+
+  async function activate() {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await saveAffiliateSettingsAction({ ...own.settings, enabled: true });
+      if (r.ok) onActivated(r.settings);
+      else setErr(es ? "No se pudo activar. Inténtalo de nuevo." : "Couldn't turn it on. Try again.");
+    } catch {
+      setErr(es ? "No se pudo activar. Inténtalo de nuevo." : "Couldn't turn it on. Try again.");
+    }
+    setBusy(false);
+  }
+
   return (
-    <div className="rounded-[22px] p-5 md:p-6 flex flex-col gap-5 text-left" style={box}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[17px] font-semibold" style={{ color: ink }}>{h.title}</span>
-        {onClose && (
-          <button type="button" onClick={onClose} className="text-[12.5px] underline underline-offset-4" style={{ color: sub }}>
-            {h.close}
-          </button>
-        )}
-      </div>
-      <ol className={`grid grid-cols-1 ${dark ? "" : "md:grid-cols-3"} gap-4`}>
-        {h.steps.map(([b, t], i) => (
-          <li key={b} className="flex gap-3">
-            <span className="h-7 w-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold" style={{ background: dark ? "rgba(61,220,132,.16)" : TINT, color: dark ? "#3ddc84" : ACCENT }}>{i + 1}</span>
-            <span>
-              <b className="block text-[14.5px] font-medium" style={{ color: ink }}>{b}</b>
-              <span className="block text-[13px] leading-relaxed mt-0.5" style={{ color: sub }}>{t}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <div className="flex flex-col gap-3 pt-4" style={{ borderTop: `1px solid ${dark ? "rgba(255,255,255,.12)" : HAIR}` }}>
-        <span className="text-[14px] font-semibold" style={{ color: dark ? "#3ddc84" : ACCENT }}>{h.condTitle}</span>
-        {h.conds.map(([b, t]) => (
-          <div key={b} className="flex gap-2.5">
-            <span className="shrink-0 mt-0.5" style={{ color: dark ? "#3ddc84" : ACCENT }}>✓</span>
-            <span>
-              <b className="text-[14px] font-medium" style={{ color: ink }}>{b}. </b>
-              <span className="text-[13px] leading-relaxed" style={{ color: sub }}>{t}</span>
-            </span>
+    <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-14 items-start">
+      <div className="min-w-0 lg:order-2">
+        <div className="glow-n mb-5">
+          05 · {es ? "Afiliados" : "Affiliates"}
+          <span className="glow-tag">{h.title}</span>
+        </div>
+        <h1 className="glow-h mb-4">{es ? "Así funciona." : "Here's how it works."}</h1>
+        <p className="glow-lead">{es ? "Otros recomiendan tu servicio con su link, el cliente te paga por Sevrii y la comisión se reparte sola." : "Others recommend your service with their link, the customer pays you through Sevrii and the commission is split automatically."}</p>
+        <ul className="glow-points mt-8">
+          {h.steps.map(([b, text], i) => (
+            <li key={b} className="flex gap-4">
+              <span className="shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-[14px] font-semibold mt-0.5" style={{ background: "rgba(61,220,132,.16)", color: "#3ddc84" }}>
+                {i + 1}
+              </span>
+              <span className="min-w-0">
+                <b>{b}</b>
+                <span>{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="glow-n !text-[14px] mt-9 mb-3">{h.condTitle}</div>
+        <div className="flex flex-col gap-2.5">
+          {h.conds.map(([b, text], i) => {
+            const c = checks[i];
+            return (
+              <button
+                key={b}
+                type="button"
+                role="checkbox"
+                aria-checked={c}
+                onClick={() => setChecks(checks.map((x, j) => (j === i ? !x : x)))}
+                className="glow-box p-4 flex gap-3.5 items-start text-left transition"
+                style={c ? { background: "rgba(61,220,132,.1)", borderColor: "rgba(61,220,132,.55)" } : undefined}
+              >
+                <span
+                  className="shrink-0 h-6 w-6 rounded-full flex items-center justify-center text-[13px] font-bold mt-0.5 transition"
+                  style={c ? { background: "#3ddc84", color: "#04150c" } : { boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,.45)" }}
+                >
+                  {c ? "✓" : ""}
+                </span>
+                <span className="min-w-0">
+                  <b className="block text-[15px] font-[450] text-white">{b}</b>
+                  <span className="block text-[13.5px] leading-relaxed mt-0.5" style={{ color: "rgba(255,255,255,.64)" }}>{text}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {!ready && (
+          <div className="glow-box p-4 mt-5 flex flex-col gap-3">
+            <span className="text-[14px] text-white">{es ? "Para activarlo también necesitas:" : "To turn it on you also need:"}</span>
+            {!pageOk && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13.5px]" style={{ color: "rgba(255,255,255,.7)" }}>{o.stepPage}</span>
+                <button type="button" onClick={() => onNavigate(own.canPublish ? "store" : "plans")} className="glow-ghost !h-9 !px-4 !text-[13px]">
+                  {own.canPublish ? (es ? "Ir a Store" : "Go to Store") : es ? "Ver planes" : "See plans"} →
+                </button>
+              </div>
+            )}
+            {!payOk && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13.5px]" style={{ color: "rgba(255,255,255,.7)" }}>{o.stepPay}</span>
+                <button type="button" onClick={() => onNavigate("payments")} className="glow-ghost !h-9 !px-4 !text-[13px]">
+                  {es ? "Conectar Payments" : "Connect Payments"} →
+                </button>
+              </div>
+            )}
           </div>
-        ))}
+        )}
+
+        <div className="flex flex-wrap items-center gap-3 mt-7">
+          {on ? (
+            <span className="glow-btn !cursor-default">✓ {es ? "Tu programa está activo" : "Your program is on"}</span>
+          ) : (
+            <button type="button" onClick={activate} disabled={!ready || !allChecked || busy} className="glow-btn disabled:!opacity-45 disabled:cursor-not-allowed">
+              {busy ? "…" : es ? "Aceptar y activar" : "Accept and turn on"}
+            </button>
+          )}
+          <button type="button" onClick={onBack} className="glow-ghost">
+            ← {es ? "Volver" : "Back"}
+          </button>
+        </div>
+        {!on && ready && !allChecked && (
+          <p className="text-[12.5px] mt-3" style={{ color: "rgba(255,255,255,.55)" }}>{es ? "Marca las 3 condiciones para activarlo." : "Check the 3 conditions to turn it on."}</p>
+        )}
+        {err && <p className="text-[13px] mt-3 text-red-300">{err}</p>}
+      </div>
+
+      <div className="soon-stage photo min-h-[420px] lg:min-h-[640px] lg:order-1 !items-start !justify-start lg:sticky lg:top-6" style={{ backgroundImage: `url(${AFF_PHOTO})` }} role="img" aria-label={o.introAlt}>
+        <div className="soon-toast !absolute right-[8%] top-7">
+          <b>✓</b>
+          {es ? "Pagó antes del servicio" : "Paid before the service"}
+        </div>
+        <div className="soon-card wide !absolute left-5 bottom-5 md:left-7 md:bottom-7">
+          <div className="lbl">{es ? "Así se reparte una venta" : "How a sale is split"}</div>
+          <div className="svc truncate">{own.businessName}</div>
+          <div className="pct">
+            <span>{es ? "El cliente paga" : "Customer pays"}</span>
+            <b>$120</b>
+          </div>
+          <div className="sale">
+            <span>{es ? `Afiliado (${percent}%)` : `Affiliate (${percent}%)`}</span>
+            <strong>${cut % 1 ? cut.toFixed(2) : cut}</strong>
+          </div>
+          <div className="foot">{es ? "Ejemplo ilustrativo · el afiliado cobra a los 30 días" : "Illustrative example · the affiliate is paid after 30 days"}</div>
+        </div>
       </div>
     </div>
   );
@@ -330,9 +470,8 @@ function HowItWorks({ lang, dark = false, onClose }: { lang: "es" | "en"; dark?:
 const AFF_PHOTO = "https://images.unsplash.com/photo-1543525469-65b61cc2bc06?auto=format&fit=crop&w=1240&q=70";
 
 // The landing's Afiliados section (sevrii.com/ofrecerservicios), as a card.
-function AffIntro({ o, lang, percent, service, onStart }: { o: OT; lang: "es" | "en"; percent: number; service: string; onStart: () => void }) {
+function AffIntro({ o, lang, percent, service, onStart, onHow }: { o: OT; lang: "es" | "en"; percent: number; service: string; onStart: () => void; onHow: () => void }) {
   const cut = Math.round(120 * percent) / 100;
-  const [how, setHow] = useState(false);
   return (
     <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-14 items-center">
       <div className="min-w-0 lg:order-2">
@@ -351,15 +490,10 @@ function AffIntro({ o, lang, percent, service, onStart }: { o: OT; lang: "es" | 
           <button type="button" onClick={onStart} className="glow-btn">
             {o.introStart}
           </button>
-          <button type="button" onClick={() => setHow((v) => !v)} aria-expanded={how} className="glow-ghost">
-            {lang === "es" ? "Ver cómo funciona" : "See how it works"} {how ? "▴" : "▾"}
+          <button type="button" onClick={onHow} className="glow-ghost">
+            {lang === "es" ? "Ver cómo funciona" : "See how it works"} →
           </button>
         </div>
-        {how && (
-          <div className="mt-6">
-            <HowItWorks lang={lang} dark onClose={() => setHow(false)} />
-          </div>
-        )}
       </div>
       <div className="soon-stage photo min-h-[420px] lg:min-h-[560px] lg:order-1 !items-start !justify-start" style={{ backgroundImage: `url(${AFF_PHOTO})` }} role="img" aria-label={o.introAlt}>
         <div className="soon-toast !absolute right-[8%] top-7">
@@ -511,16 +645,12 @@ function Promote({ state, t }: { state: AffiliatesState; t: T }) {
   );
 }
 
-function Mine({ state, setState, t, o: ot, onNavigate }: { state: AffiliatesState; setState: (s: AffiliatesState) => void; t: T; o: OT; onNavigate: (v: DashboardView) => void }) {
+function Mine({ state, setState, t, o: ot, onNavigate, onWantOn }: { state: AffiliatesState; setState: (s: AffiliatesState) => void; t: T; o: OT; onNavigate: (v: DashboardView) => void; onWantOn: () => void }) {
   const o = state.owner;
   const [form, setForm] = useState<AffiliateSettings | null>(o?.settings ?? null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [copied, setCopied] = useState(false);
-  // Turning the program on asks to accept its conditions first.
-  const [confirm, setConfirm] = useState(false);
-  const [checks, setChecks] = useState([false, false, false]);
-  const hl = useLang() === "es" ? HOW.es : HOW.en;
   if (!o || !form) return <p className="text-[14px] text-pmuted">{t.nobusiness}</p>;
   const pageOk = o.published && o.canPublish;
   const payOk = o.payReady;
@@ -583,11 +713,9 @@ function Mine({ state, setState, t, o: ot, onNavigate }: { state: AffiliatesStat
             aria-label={ot.toggle}
             disabled={busy || locked}
             onClick={() => {
+              // Turning it on goes through "Cómo funciona" (its conditions are accepted there).
               if (form.enabled) save({ ...form, enabled: false });
-              else {
-                setChecks([false, false, false]);
-                setConfirm(true);
-              }
+              else onWantOn();
             }}
             className="relative h-7 w-12 rounded-full shrink-0 transition disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ background: on ? ACCENT : "rgba(10,10,10,0.136)" }}
@@ -595,37 +723,6 @@ function Mine({ state, setState, t, o: ot, onNavigate }: { state: AffiliatesStat
             <span className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: on ? 26 : 4 }} />
           </button>
         </div>
-        {confirm && !form.enabled && (
-          <div className="rounded-2xl p-4 flex flex-col gap-3" style={{ background: "#F3FAF5", boxShadow: `inset 0 0 0 1px ${TINT}` }}>
-            <span className="text-[14px] font-semibold text-pfg">{hl.accept}</span>
-            {hl.conds.map(([b, text], i) => (
-              <label key={b} className="flex gap-3 items-start cursor-pointer">
-                <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} className="mt-1 h-4 w-4 accent-[#16A34A] shrink-0" />
-                <span className="text-[13.5px] leading-relaxed text-psub">
-                  <b className="text-pfg font-medium">{b}. </b>
-                  {text}
-                </span>
-              </label>
-            ))}
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled={busy || !checks.every(Boolean)}
-                onClick={async () => {
-                  await save({ ...form, enabled: true });
-                  setConfirm(false);
-                }}
-                className="h-10 px-5 rounded-full text-[14px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                style={BRAND_BTN}
-              >
-                {hl.activate}
-              </button>
-              <button type="button" onClick={() => setConfirm(false)} className="text-[13px] text-psub underline underline-offset-4">
-                {hl.cancel}
-              </button>
-            </div>
-          </div>
-        )}
         <div className="rounded-2xl px-4" style={INSET}>
           <Step
             n={1}
