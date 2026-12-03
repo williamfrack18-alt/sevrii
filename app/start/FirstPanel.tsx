@@ -23,7 +23,7 @@ const ITEMS: Item[] = [
   { id: "payments", es: "Payments", en: "Payments" },
   { id: "marketing", es: "Marketing", en: "Marketing" },
   { id: "affiliates", es: "Afiliados", en: "Affiliates" },
-  { id: "capital", es: "Capital", en: "Capital", soon: true },
+  { id: "capital", es: "Capital", en: "Capital" },
 ];
 
 function Icon({ id, size = 18 }: { id: DashboardView; size?: number }) {

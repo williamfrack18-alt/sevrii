@@ -217,7 +217,7 @@ export default function DashboardTabs({
     { id: "payments", label: "Payments" },
     { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates", label: lang === "es" ? "Afiliados" : "Affiliates" },
-    { id: "capital", label: "Capital", soon: true },
+    { id: "capital", label: "Capital" },
   ];
 
   function NavIcon({ id }: { id: DashboardView }) {
@@ -308,7 +308,7 @@ export default function DashboardTabs({
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
     { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
-    { id: "capital", label: "Capital", meta: <span className="dash-soon">{t.dashboard.soon}</span> },
+    { id: "capital", label: "Capital" },
     {
       id: "plans",
       label: bt.nav,

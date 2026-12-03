@@ -18,6 +18,9 @@ import {
 } from "@/app/chatActions";
 import { formatPhone } from "@/lib/site";
 import StoreNotify from "./StoreNotify";
+import StatsHero, { type HeroDays, type HeroMetric } from "./StatsHero";
+import { chatStatsAction } from "@/app/pageStatsActions";
+import type { ChatStats } from "@/lib/inboxStats";
 
 const TEXT = {
   es: {
@@ -177,6 +180,21 @@ export default function ChatsView({ businessId, published, onStore }: { business
   const [filter, setFilter] = useState<"all" | "needs" | "unread">("all");
   const [q, setQ] = useState("");
   const [showAlerts, setShowAlerts] = useState(false);
+  // The numbers on top (the look of Estadísticas): who writes and who answers.
+  const [days, setDays] = useState<HeroDays>(30);
+  const [metric, setMetric] = useState("conversations");
+  const statsKey = `chatstats:${businessId}:${days}`;
+  const [stats, setStats] = useState<ChatStats | null>(() => cachedView<ChatStats>(statsKey));
+  useEffect(() => {
+    let alive = true;
+    setStats(cachedView<ChatStats>(statsKey));
+    loadView(statsKey, () => chatStatsAction(days))
+      .then((r) => alive && r && setStats(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [statsKey, days]);
   const [me, setMe] = useState<{ name: string; photo: string } | null>(null);
   const [editName, setEditName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -342,22 +360,34 @@ export default function ChatsView({ businessId, published, onStore }: { business
   };
 
   return (
-    <div className="pearl-page flex flex-col h-[calc(100dvh-var(--hdr))] md:h-[calc(100vh-16px)] text-pfg">
-      {/* Header */}
-      <div className="shrink-0 px-4 md:px-8 pt-4 md:pt-7 pb-3 md:pb-5 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[24px] md:text-[30px] font-semibold tracking-[-0.02em] text-pfg leading-tight">{t.title}</h1>
-          <p className="text-[13.5px] text-psub mt-1">
-            {list === null
-              ? " "
-              : lang === "es"
-                ? `${list.length} ${list.length === 1 ? "conversación" : "conversaciones"}${unread ? ` · ${unread} sin leer` : ""}${needs ? ` · ${needs} te ${needs === 1 ? "necesita" : "necesitan"}` : ""}`
-                : `${list.length} ${list.length === 1 ? "conversation" : "conversations"}${unread ? ` · ${unread} unread` : ""}${needs ? ` · ${needs} need you` : ""}`}
-          </p>
+    <div className="pearl-page flex flex-col min-h-[calc(100dvh-var(--hdr))] md:min-h-[calc(100vh-16px)] text-pfg">
+      {/* The numbers over the stars (hidden on phones while a chat is open) */}
+      <div className={`shrink-0 px-3 md:px-8 pt-4 md:pt-8 pb-3 md:pb-5 ${openId ? "hidden md:block" : ""}`}>
+        <div className="max-w-[1120px] mx-auto">
+          <StatsHero
+            title={t.title}
+            sub={
+              list === null
+                ? " "
+                : lang === "es"
+                  ? `Quién te escribe y quién responde · ${unread ? `${unread} sin leer` : "todo leído"}${needs ? ` · ${needs} te ${needs === 1 ? "necesita" : "necesitan"}` : ""}`
+                  : `Who writes to you and who answers · ${unread ? `${unread} unread` : "all read"}${needs ? ` · ${needs} need you` : ""}`
+            }
+            lang={lang}
+            days={days}
+            onDays={setDays}
+            metric={metric}
+            onMetric={setMetric}
+            from={stats?.from ?? ""}
+            loading={!stats}
+            metrics={chatMetrics(stats, lang)}
+            right={
+              <button type="button" onClick={() => setShowAlerts((v) => !v)} className="h-[38px] px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5" style={showAlerts ? { background: "#fff", color: "#04150c" } : { color: "#fff", background: "rgba(255,255,255,.08)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.14)" }}>
+                <Icon d={I.bell} size={14} /> {t.alerts}
+              </button>
+            }
+          />
         </div>
-        <button type="button" onClick={() => setShowAlerts((v) => !v)} className={`pearl-btn shrink-0 ${showAlerts ? "dark" : ""}`}>
-          <Icon d={I.bell} size={15} /> {t.alerts}
-        </button>
       </div>
 
       {showAlerts && (
@@ -377,7 +407,7 @@ export default function ChatsView({ businessId, published, onStore }: { business
       {list === null ? (
         <div className="flex-1" />
       ) : list.length === 0 ? (
-        <div className="flex-1 mx-3 md:mx-8 mb-3 md:mb-8 pearl-card flex">
+        <div className="min-h-[320px] mx-3 md:mx-8 mb-3 md:mb-8 pearl-card flex">
           <div className="m-auto text-center px-6 py-16 flex flex-col items-center gap-3">
             <span className="h-14 w-14 rounded-2xl flex items-center justify-center" style={{ background: "#E7F4EC", color: "#15803D" }}>
               <Icon d={I.bell} size={24} />
@@ -387,7 +417,7 @@ export default function ChatsView({ businessId, published, onStore }: { business
           </div>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 px-3 md:px-8 pb-3 md:pb-8 grid grid-cols-[minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] gap-3 md:gap-4">
+        <div className="shrink-0 h-[calc(100dvh-var(--hdr)-24px)] md:h-[calc(100vh-64px)] min-h-[520px] px-3 md:px-8 pb-3 md:pb-8 grid grid-cols-[minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] gap-3 md:gap-4">
           {/* List */}
           <div className={`pearl-card min-h-0 min-w-0 flex-col overflow-hidden ${openId ? "hidden md:flex" : "flex"}`}>
             <div className="shrink-0 p-3 flex flex-col gap-2.5" style={{ borderBottom: line }}>
@@ -682,4 +712,18 @@ export default function ChatsView({ businessId, published, onStore }: { business
 // Hovering "Conversaciones" in the menu starts loading the list.
 export function warmChats(businessId: string): void {
   if (!cachedView(`chats:${businessId}`)) loadView(`chats:${businessId}`, listInboxAction).catch(() => {});
+}
+
+function chatMetrics(s: ChatStats | null, lang: "es" | "en"): HeroMetric[] {
+  if (!s) return [];
+  const nf = new Intl.NumberFormat(lang === "es" ? "es-US" : "en-US");
+  const f = (v: number) => nf.format(v);
+  const es = lang === "es";
+  return [
+    { k: "conversations", label: es ? "Conversaciones nuevas" : "New conversations", value: f(s.conversations), series: s.series.conversations, fmt: f },
+    { k: "contacts", label: es ? "Dejaron sus datos" : "Left their details", value: f(s.contacts), series: s.series.contacts, fmt: f },
+    { k: "customerMsgs", label: es ? "Mensajes de clientes" : "Customer messages", value: f(s.customerMsgs), series: s.series.customerMsgs, fmt: f },
+    { k: "aiReplies", label: es ? "Respondió el asistente" : "Assistant replies", value: f(s.aiReplies), series: s.series.aiReplies, fmt: f },
+    { k: "ownerReplies", label: es ? "Respondiste tú" : "Your replies", value: f(s.ownerReplies), series: s.series.ownerReplies, fmt: f },
+  ];
 }

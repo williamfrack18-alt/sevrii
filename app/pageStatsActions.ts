@@ -5,6 +5,7 @@ import { allow, clientIp } from "@/lib/guard";
 import { limitsFor } from "@/lib/billing";
 import { getBusinessBySlug, getUserById, homeStats, listBusinessCustomers, pageStats, patchBusinessSite, recordPageOrder, type BusinessCustomer, type HomeStats, type PageStats } from "@/lib/db";
 import { cleanPixelId } from "@/lib/site";
+import { chatStats, customerStats, type ChatStats, type CustomerStats } from "@/lib/inboxStats";
 
 // A visitor tapped "Pedir" on a service: counted on live pages, never the owner.
 export async function pageOrderAction(input: { slug: string }): Promise<void> {
@@ -74,4 +75,19 @@ export async function saveMetaPixelAction(raw: string): Promise<{ ok: boolean; p
   if (text && !id) return { ok: false, pixelId: b.site.metaPixelId, error: "invalid" };
   await patchBusinessSite(b.id, { metaPixelId: id });
   return { ok: true, pixelId: id };
+}
+
+// Conversaciones and Clientes: their numbers day by day.
+export async function chatStatsAction(days: number): Promise<ChatStats | null> {
+  const user = await getCurrentUser();
+  const b = user?.business;
+  if (!b) return null;
+  return chatStats(b.id, days);
+}
+
+export async function customerStatsAction(days: number): Promise<CustomerStats | null> {
+  const user = await getCurrentUser();
+  const b = user?.business;
+  if (!b) return null;
+  return customerStats(b.id, days);
 }

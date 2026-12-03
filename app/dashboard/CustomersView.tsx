@@ -5,6 +5,9 @@ import { customersAction } from "@/app/pageStatsActions";
 import type { BusinessCustomer } from "@/lib/db";
 import { cachedView, loadView, putView } from "./viewCache";
 import SevriiLoader from "@/components/SevriiLoader";
+import StatsHero, { type HeroDays, type HeroMetric } from "./StatsHero";
+import { customerStatsAction } from "@/app/pageStatsActions";
+import type { CustomerStats } from "@/lib/inboxStats";
 
 // Clientes: everyone who paid through Sevrii and everyone who left a name,
 // phone or email in the page chat, in one list. A row with a chat opens it in
@@ -81,6 +84,21 @@ export default function CustomersView({ businessId, lang, onOpenChat }: { busine
   const [list, setList] = useState<BusinessCustomer[] | null>(() => cachedView<BusinessCustomer[]>(key));
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "paid" | "chat">("all");
+  // The numbers on top (the look of Estadísticas): who your customers are.
+  const [days, setDays] = useState<HeroDays>(30);
+  const [metric, setMetric] = useState("newCustomers");
+  const statsKey = `custstats:${businessId}:${days}`;
+  const [stats, setStats] = useState<CustomerStats | null>(() => cachedView<CustomerStats>(statsKey));
+  useEffect(() => {
+    let alive = true;
+    setStats(cachedView<CustomerStats>(statsKey));
+    loadView(statsKey, () => customerStatsAction(days))
+      .then((r) => alive && r && setStats(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [statsKey, days]);
 
   useEffect(() => {
     let alive = true;
@@ -109,11 +127,40 @@ export default function CustomersView({ businessId, lang, onOpenChat }: { busine
   const total = shown.reduce((a, c) => a + c.spentCents, 0);
 
   return (
-    <div className="pearl-page min-h-[calc(100dvh-var(--hdr))] md:min-h-[calc(100vh-16px)] px-4 md:px-8 pt-5 md:pt-8 pb-10">
-      <div className="max-w-[1120px] mx-auto flex flex-col gap-5">
-        <div className="min-w-0">
-          <h1 className="text-[24px] md:text-[30px] font-semibold tracking-[-0.02em] text-pfg leading-tight">{t.title}</h1>
-          <p className="text-[13.5px] text-psub mt-1">{list ? t.sub(all.length) : " "}</p>
+    <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
+      <div className="max-w-[1120px] mx-auto px-4 md:px-10 pt-5 md:pt-14 pb-12 md:pb-20 flex flex-col gap-5 md:gap-6">
+        <StatsHero
+          title={t.title}
+          sub={lang === "es" ? "Quiénes son tus clientes: los que te escriben, los que te compran y los que vuelven." : "Who your customers are: who writes, who buys and who comes back."}
+          lang={lang}
+          days={days}
+          onDays={setDays}
+          metric={metric}
+          onMetric={setMetric}
+          from={stats?.from ?? ""}
+          loading={!stats}
+          metrics={customerMetrics(stats, lang)}
+        />
+        {stats && (
+          <section className="home-green grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5">
+            {(
+              [
+                [lang === "es" ? "Clientes en total" : "Total customers", new Intl.NumberFormat(loc).format(stats.total)],
+                [lang === "es" ? "Te compraron" : "Bought from you", new Intl.NumberFormat(loc).format(stats.buyers)],
+                [lang === "es" ? "Volvieron a comprar" : "Bought again", new Intl.NumberFormat(loc).format(stats.repeat)],
+                [lang === "es" ? "Compra promedio" : "Average order", money.format(stats.avgTicketCents / 100)],
+              ] as const
+            ).map(([label, v]) => (
+              <div key={label} className="p-card p-4 md:p-6 flex flex-col gap-3">
+                <span className="text-[13px] md:text-[14px] text-pmuted">{label}</span>
+                <span className="text-[26px] md:text-[34px] leading-none font-medium tracking-[-0.03em] tabular-nums text-pfg">{v}</span>
+              </div>
+            ))}
+          </section>
+        )}
+        <div className="min-w-0 -mb-1">
+          <h2 className="text-[18px] md:text-[20px] font-medium tracking-[-0.01em] text-pfg">{lang === "es" ? "Tus clientes" : "Your customers"}</h2>
+          <p className="text-[13.5px] text-psub mt-0.5">{list ? t.sub(all.length) : " "}</p>
         </div>
 
         {list === null ? (
@@ -231,4 +278,20 @@ export default function CustomersView({ businessId, lang, onOpenChat }: { busine
       </div>
     </div>
   );
+}
+
+function customerMetrics(s: CustomerStats | null, lang: "es" | "en"): HeroMetric[] {
+  if (!s) return [];
+  const loc = lang === "es" ? "es-US" : "en-US";
+  const nf = new Intl.NumberFormat(loc);
+  const money = new Intl.NumberFormat(loc, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const f = (v: number) => nf.format(v);
+  const es = lang === "es";
+  const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  return [
+    { k: "newCustomers", label: es ? "Clientes nuevos" : "New customers", value: f(s.newCustomers), series: s.series.newCustomers, fmt: f },
+    { k: "newBuyers", label: es ? "Nuevos que compraron" : "New buyers", value: f(sum(s.series.newBuyers)), series: s.series.newBuyers, fmt: f },
+    { k: "orders", label: es ? "Compras" : "Orders", value: f(sum(s.series.orders)), series: s.series.orders, fmt: f },
+    { k: "sales", label: es ? "Ventas" : "Sales", value: money.format(s.salesCents / 100), series: s.series.sales, fmt: (v) => money.format(v / 100) },
+  ];
 }
