@@ -167,7 +167,10 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
     } catch {}
   }, [introKey]);
   const own = state?.owner;
-  const showIntro = ownerSide && Boolean(own) && !started && !own?.settings.enabled && !own?.sales.length && !own?.stats.affiliates;
+  // Until the program is on (and nothing was sold yet), Afiliados is the green
+  // card: "Comenzar" and "Ver cómo funciona" open the explanation where it's activated.
+  const showIntro = ownerSide && Boolean(own) && !own?.settings.enabled && !own?.sales.length && !own?.stats.affiliates;
+  void started;
 
   useEffect(() => {
     let alive = true;
@@ -218,7 +221,7 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
             lang={lang}
             percent={own.settings.percent || 20}
             service={own.businessName}
-            onStart={startedNow}
+            onStart={openHow}
           />}
           <a href="/panel-afiliado" className="self-start text-[13.5px] text-psub hover:text-pfg underline underline-offset-4">
             {o.toPromoter} →
@@ -331,7 +334,7 @@ function HowCard({
   const [checks, setChecks] = useState([false, false, false]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const percent = own.settings.percent || 20;
+  const [percent, setPercent] = useState(own.settings.percent || 20);
   const cut = Math.round(120 * percent) / 100;
   const pageOk = own.published && own.canPublish;
   const payOk = own.payReady;
@@ -343,7 +346,7 @@ function HowCard({
     setBusy(true);
     setErr("");
     try {
-      const r = await saveAffiliateSettingsAction({ ...own.settings, enabled: true });
+      const r = await saveAffiliateSettingsAction({ ...own.settings, percent, enabled: true });
       if (r.ok) onActivated(r.settings);
       else setErr(es ? "No se pudo activar. Inténtalo de nuevo." : "Couldn't turn it on. Try again.");
     } catch {
@@ -374,6 +377,39 @@ function HowCard({
             </li>
           ))}
         </ul>
+
+        <div className="glow-n !text-[14px] mt-9 mb-3">{es ? "Tu comisión para el afiliado" : "Your commission for the affiliate"}</div>
+        <div className="glow-box p-4 flex flex-col gap-3">
+          <div className="flex items-center gap-4">
+            <input
+              type="range"
+              min={AFF_MIN_PERCENT}
+              max={AFF_MAX_PERCENT}
+              step={1}
+              value={percent}
+              onChange={(e) => setPercent(Number(e.target.value))}
+              aria-label={es ? "Comisión" : "Commission"}
+              className="flex-1 accent-[#3ddc84]"
+            />
+            <span className="text-[30px] font-[300] text-white tabular-nums w-20 text-right">{percent}%</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[10, 15, 20, 30].map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setPercent(v)}
+                className="h-8 px-3.5 rounded-full text-[13px] font-medium transition"
+                style={percent === v ? { background: "#3ddc84", color: "#04150c" } : { color: "#fff", boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,.25)" }}
+              >
+                {v}%
+              </button>
+            ))}
+          </div>
+          <span className="text-[12.5px]" style={{ color: "rgba(255,255,255,.6)" }}>
+            {es ? `En una venta de $120, el afiliado gana $${(1.2 * percent).toFixed(2).replace(/\.00$/, "")}. Lo puedes cambiar cuando quieras.` : `On a $120 sale, the affiliate earns $${(1.2 * percent).toFixed(2).replace(/\.00$/, "")}. You can change it any time.`}
+          </span>
+        </div>
 
         <div className="glow-n !text-[14px] mt-9 mb-3">{h.condTitle}</div>
         <div className="flex flex-col gap-2.5">
