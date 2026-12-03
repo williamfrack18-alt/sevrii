@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { countProjects } from "@/lib/db";
 import { limitsFor, syncCheckoutSession } from "@/lib/billing";
 import PathPicker from "./PathPicker";
+import FirstPanel from "./FirstPanel";
 import BrandMark from "@/components/BrandMark";
 import LangToggle from "@/components/LangToggle";
 import { getLang } from "@/lib/lang";
@@ -34,6 +35,9 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
   const initial = isStartPath(remembered) ? remembered : null;
   if (user.business && !isNew) redirect("/dashboard");
   if (isNew && (await countProjects(user.id)) >= limitsFor(user).projects) redirect("/dashboard?view=plans&need=projects");
+  // First time inside (no project yet): the panel itself, with Inicio showing
+  // what to create and "Conectar Claude" blinking first.
+  if (!isNew) return <FirstPanel email={user.email} initial={initial} />;
   const lang = await getLang();
   const t = getDict(lang);
   // Where they are in the whole road, said in words (not only bars).

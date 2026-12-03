@@ -231,7 +231,9 @@ export async function startProjectAction(mode: "existing" | "new" | "job" | "age
           : "We couldn't create the project. Please try again in a moment; if it keeps happening, contact us.",
     };
   }
-  // While the Brain is off, the project starts in Store (its chat builds the page).
+  // The first project opens the panel on Inicio (the normal one, now that there's
+  // a project). A later one starts in Store (its chat builds the page).
+  if (!newProject) redirect("/dashboard?view=projects");
   redirect(BRAIN_OFF ? "/dashboard?view=store" : "/dashboard?view=plan");
 }
 
