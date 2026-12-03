@@ -160,6 +160,7 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
   // shows after that (or right away once the program is on or has sales).
   const introKey = `aff-intro:${business?.id ?? "none"}`;
   const [started, setStarted] = useState(false);
+  const [how, setHow] = useState(false);
   useEffect(() => {
     try {
       setStarted(Boolean(window.localStorage.getItem(introKey)));
@@ -210,12 +211,19 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
           {ownerSide && <span className="pearl-eyebrow">05 · {t.title}</span>}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h1 className={ownerSide ? "pearl-title" : "dash-title text-[24px] md:text-[28px] font-semibold text-pfg tracking-tight"}>{ownerSide ? o.ownerHeadline : o.promoterTitle}</h1>
-            <a href={lang === "es" ? "/afiliados" : "/en/afiliados"} target="_blank" rel="noreferrer" className={ownerSide ? "pearl-btn" : "text-[13px] text-psub hover:text-pfg underline underline-offset-4"}>
-              {t.how} ↗
-            </a>
+            {ownerSide ? (
+              <button type="button" onClick={() => setHow((v) => !v)} aria-expanded={how} className="pearl-btn">
+                {t.how} {how ? "▴" : "▾"}
+              </button>
+            ) : (
+              <a href={lang === "es" ? "/afiliados" : "/en/afiliados"} target="_blank" rel="noreferrer" className="text-[13px] text-psub hover:text-pfg underline underline-offset-4">
+                {t.how} ↗
+              </a>
+            )}
           </div>
           <p className="text-[14.5px] text-psub max-w-[640px] leading-relaxed">{ownerSide ? o.ownerSub : o.promoterSub}</p>
         </div>
+        {ownerSide && how && <HowItWorks lang={lang === "es" ? "es" : "en"} onClose={() => setHow(false)} />}
         <div className={ownerSide ? "flex flex-col gap-6" : "dash-panel p-4 md:p-6 flex flex-col gap-6"}>
         {!state ? (
           <div className="flex justify-center"><SevriiLoader label={t.loading} /></div>
@@ -237,11 +245,94 @@ export default function AffiliatesView({ business, onNavigate, side }: { busines
 
 type T = (typeof TEXT)["es"];
 
+// "Cómo funciona", right here (not another page), and the conditions to turn it on.
+const HOW = {
+  es: {
+    title: "Cómo funciona",
+    steps: [
+      ["Activas el programa", "Eliges cuánto le das al afiliado: del 5% al 50% de lo que paga el cliente."],
+      ["Otros recomiendan tu servicio", "Los afiliados lo comparten con su link. Si alguien llega por ese link y te escribe, lo ves marcado en Conversaciones."],
+      ["El cliente paga por Sevrii", "Con tu link de pago o el botón «Cobrar». La comisión se descuenta sola y se le paga al afiliado a los 30 días. Tú solo pagas cuando te traen una venta."],
+    ],
+    condTitle: "Condiciones para activarlo",
+    conds: [
+      ["Precios claros", "Tus paquetes tienen un precio fijo y claro en tu página: la comisión del afiliado sale de lo que paga el cliente."],
+      ["El cliente paga por Sevrii y antes del servicio", "Quien llega por un afiliado paga con el link de pago de Sevrii (o «Cobrar» en Conversaciones) antes de recibir el servicio. Si cobras por fuera, el afiliado no gana su comisión y puedes quedar fuera del programa."],
+      ["Se lo dices al cliente", "Cuando hables con él, le dejas claro que el pago se hace antes del servicio, por el link de Sevrii. El asistente de tu página también se lo dice."],
+    ],
+    accept: "Antes de activarlo, confirma:",
+    activate: "Aceptar y activar",
+    cancel: "Cancelar",
+    close: "Ocultar",
+  },
+  en: {
+    title: "How it works",
+    steps: [
+      ["You turn the program on", "You choose what the affiliate gets: 5% to 50% of what the customer pays."],
+      ["Others recommend your service", "Affiliates share it with their link. If someone comes through that link and writes to you, you see it marked in Conversations."],
+      ["The customer pays through Sevrii", "With your payment link or the «Charge» button. The commission comes off automatically and is paid to the affiliate after 30 days. You only pay when they bring you a sale."],
+    ],
+    condTitle: "Conditions to turn it on",
+    conds: [
+      ["Clear prices", "Your packages have a fixed, clear price on your page: the affiliate's commission comes from what the customer pays."],
+      ["The customer pays through Sevrii, before the service", "Whoever comes through an affiliate pays with Sevrii's payment link (or «Charge» in Conversations) before getting the service. If you charge outside Sevrii, the affiliate doesn't get paid and you can be removed from the program."],
+      ["You tell the customer", "When you talk with them, make it clear that payment comes before the service, through the Sevrii link. Your page's assistant tells them too."],
+    ],
+    accept: "Before turning it on, confirm:",
+    activate: "Accept and turn on",
+    cancel: "Cancel",
+    close: "Hide",
+  },
+};
+
+function HowItWorks({ lang, dark = false, onClose }: { lang: "es" | "en"; dark?: boolean; onClose?: () => void }) {
+  const h = HOW[lang];
+  const ink = dark ? "#fff" : "#0A0A0A";
+  const sub = dark ? "rgba(255,255,255,.68)" : "#52525B";
+  const box = dark ? { background: "rgba(255,255,255,.06)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.12)" } : CARD;
+  return (
+    <div className="rounded-[22px] p-5 md:p-6 flex flex-col gap-5 text-left" style={box}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[17px] font-semibold" style={{ color: ink }}>{h.title}</span>
+        {onClose && (
+          <button type="button" onClick={onClose} className="text-[12.5px] underline underline-offset-4" style={{ color: sub }}>
+            {h.close}
+          </button>
+        )}
+      </div>
+      <ol className={`grid grid-cols-1 ${dark ? "" : "md:grid-cols-3"} gap-4`}>
+        {h.steps.map(([b, t], i) => (
+          <li key={b} className="flex gap-3">
+            <span className="h-7 w-7 rounded-full shrink-0 flex items-center justify-center text-[13px] font-semibold" style={{ background: dark ? "rgba(61,220,132,.16)" : TINT, color: dark ? "#3ddc84" : ACCENT }}>{i + 1}</span>
+            <span>
+              <b className="block text-[14.5px] font-medium" style={{ color: ink }}>{b}</b>
+              <span className="block text-[13px] leading-relaxed mt-0.5" style={{ color: sub }}>{t}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-col gap-3 pt-4" style={{ borderTop: `1px solid ${dark ? "rgba(255,255,255,.12)" : HAIR}` }}>
+        <span className="text-[14px] font-semibold" style={{ color: dark ? "#3ddc84" : ACCENT }}>{h.condTitle}</span>
+        {h.conds.map(([b, t]) => (
+          <div key={b} className="flex gap-2.5">
+            <span className="shrink-0 mt-0.5" style={{ color: dark ? "#3ddc84" : ACCENT }}>✓</span>
+            <span>
+              <b className="text-[14px] font-medium" style={{ color: ink }}>{b}. </b>
+              <span className="text-[13px] leading-relaxed" style={{ color: sub }}>{t}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const AFF_PHOTO = "https://images.unsplash.com/photo-1543525469-65b61cc2bc06?auto=format&fit=crop&w=1240&q=70";
 
 // The landing's Afiliados section (sevrii.com/ofrecerservicios), as a card.
 function AffIntro({ o, lang, percent, service, onStart }: { o: OT; lang: "es" | "en"; percent: number; service: string; onStart: () => void }) {
   const cut = Math.round(120 * percent) / 100;
+  const [how, setHow] = useState(false);
   return (
     <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-14 items-center">
       <div className="min-w-0 lg:order-2">
@@ -260,10 +351,15 @@ function AffIntro({ o, lang, percent, service, onStart }: { o: OT; lang: "es" | 
           <button type="button" onClick={onStart} className="glow-btn">
             {o.introStart}
           </button>
-          <a href={lang === "es" ? "/afiliados" : "/en/afiliados"} target="_blank" rel="noreferrer" className="glow-ghost">
-            {lang === "es" ? "Ver cómo funciona" : "See how it works"} ↗
-          </a>
+          <button type="button" onClick={() => setHow((v) => !v)} aria-expanded={how} className="glow-ghost">
+            {lang === "es" ? "Ver cómo funciona" : "See how it works"} {how ? "▴" : "▾"}
+          </button>
         </div>
+        {how && (
+          <div className="mt-6">
+            <HowItWorks lang={lang} dark onClose={() => setHow(false)} />
+          </div>
+        )}
       </div>
       <div className="soon-stage photo min-h-[420px] lg:min-h-[560px] lg:order-1 !items-start !justify-start" style={{ backgroundImage: `url(${AFF_PHOTO})` }} role="img" aria-label={o.introAlt}>
         <div className="soon-toast !absolute right-[8%] top-7">
@@ -421,6 +517,10 @@ function Mine({ state, setState, t, o: ot, onNavigate }: { state: AffiliatesStat
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [copied, setCopied] = useState(false);
+  // Turning the program on asks to accept its conditions first.
+  const [confirm, setConfirm] = useState(false);
+  const [checks, setChecks] = useState([false, false, false]);
+  const hl = useLang() === "es" ? HOW.es : HOW.en;
   if (!o || !form) return <p className="text-[14px] text-pmuted">{t.nobusiness}</p>;
   const pageOk = o.published && o.canPublish;
   const payOk = o.payReady;
@@ -482,13 +582,50 @@ function Mine({ state, setState, t, o: ot, onNavigate }: { state: AffiliatesStat
             aria-checked={on}
             aria-label={ot.toggle}
             disabled={busy || locked}
-            onClick={() => save({ ...form, enabled: !form.enabled })}
+            onClick={() => {
+              if (form.enabled) save({ ...form, enabled: false });
+              else {
+                setChecks([false, false, false]);
+                setConfirm(true);
+              }
+            }}
             className="relative h-7 w-12 rounded-full shrink-0 transition disabled:opacity-50 disabled:cursor-not-allowed"
             style={{ background: on ? ACCENT : "rgba(10,10,10,0.136)" }}
           >
             <span className="absolute top-1 h-5 w-5 rounded-full bg-white transition-all" style={{ left: on ? 26 : 4 }} />
           </button>
         </div>
+        {confirm && !form.enabled && (
+          <div className="rounded-2xl p-4 flex flex-col gap-3" style={{ background: "#F3FAF5", boxShadow: `inset 0 0 0 1px ${TINT}` }}>
+            <span className="text-[14px] font-semibold text-pfg">{hl.accept}</span>
+            {hl.conds.map(([b, text], i) => (
+              <label key={b} className="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} className="mt-1 h-4 w-4 accent-[#16A34A] shrink-0" />
+                <span className="text-[13.5px] leading-relaxed text-psub">
+                  <b className="text-pfg font-medium">{b}. </b>
+                  {text}
+                </span>
+              </label>
+            ))}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={busy || !checks.every(Boolean)}
+                onClick={async () => {
+                  await save({ ...form, enabled: true });
+                  setConfirm(false);
+                }}
+                className="h-10 px-5 rounded-full text-[14px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                style={BRAND_BTN}
+              >
+                {hl.activate}
+              </button>
+              <button type="button" onClick={() => setConfirm(false)} className="text-[13px] text-psub underline underline-offset-4">
+                {hl.cancel}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="rounded-2xl px-4" style={INSET}>
           <Step
             n={1}
