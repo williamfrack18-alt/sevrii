@@ -61,6 +61,13 @@ export default async function AccountPage() {
           <ClaudeConnect url={mcpUrl} initial={connections} />
 
           <AccountActions hasPassword={Boolean(user.passwordHash)} />
+
+          <p className="mt-8 text-[13.5px] text-muted text-center">
+            {lang === "es" ? "¿Necesitas ayuda? Escríbenos a " : "Need help? Write to us at "}
+            <a href="mailto:sevrii@sevrii.com" className="underline underline-offset-4 hover:text-ink">
+              sevrii@sevrii.com
+            </a>
+          </p>
         </div>
       </main>
     </div>

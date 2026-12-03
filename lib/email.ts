@@ -1,14 +1,16 @@
 // Transactional email through Resend (resend.com). Turned on by setting
 // RESEND_API_KEY in Vercel. The sender address must belong to a domain
-// verified in Resend (sevrii.com).
+// verified in Resend (sevrii.com). Sevrii's mailbox (Google Workspace) is
+// sevrii@sevrii.com: emails come from it and replies land in it.
 
 export function emailReady(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-const FROM = process.env.EMAIL_FROM || "Sevrii <hola@sevrii.com>";
-// Where replies go (hola@sevrii.com only sends).
-const REPLY_TO = process.env.EMAIL_REPLY_TO || "williamfrack18@gmail.com";
+export const SEVRII_EMAIL = "sevrii@sevrii.com";
+const FROM = process.env.EMAIL_FROM || `Sevrii <${SEVRII_EMAIL}>`;
+// Where replies go: Sevrii's own inbox.
+const REPLY_TO = process.env.EMAIL_REPLY_TO || SEVRII_EMAIL;
 
 export async function sendEmail(to: string, subject: string, html: string, text: string, replyTo?: string): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;

@@ -58,7 +58,7 @@ export async function pushToUserDetailed(userId: string, msg: PushMessage): Prom
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           JSON.stringify({ title: msg.title.slice(0, 120), body: msg.body.slice(0, 240), url: msg.url, tag: msg.tag }),
-          { TTL: 60 * 60 * 6, urgency: "high", vapidDetails: { subject: "mailto:hola@sevrii.com", publicKey: k.publicKey, privateKey: k.privateKey } }
+          { TTL: 60 * 60 * 6, urgency: "high", vapidDetails: { subject: "mailto:sevrii@sevrii.com", publicKey: k.publicKey, privateKey: k.privateKey } }
         );
         out.push({ label: s.label || "", host, ok: true, status: 201 });
       } catch (err) {
