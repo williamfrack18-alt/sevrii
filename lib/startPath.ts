@@ -11,7 +11,9 @@ export const isStartPath = (v: unknown): v is StartPath => (START_PATHS as reado
 // first screen inside Sevrii (the three paths) opens with it picked.
 export function startWith(path: StartPath | null, user: { business?: unknown } | null) {
   const q = path ? `path=${path}` : "";
-  const to = !user ? "/signup" : user.business ? `/start?new=1${q ? `&${q}` : ""}` : `/start${q ? `?${q}` : ""}`;
+  // No path (the hero's main button): signed out → create the account; already
+  // inside with a project → their panel.
+  const to = !user ? "/signup" : user.business ? (path ? `/start?new=1&${q}` : "/dashboard") : `/start${q ? `?${q}` : ""}`;
   const res = NextResponse.redirect(`${siteUrl()}${to}`, 303);
   if (path) res.cookies.set("sevrii_path", path, { path: "/", maxAge: 60 * 60, sameSite: "lax", httpOnly: true, secure: true });
   return res;
