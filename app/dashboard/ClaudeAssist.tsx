@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useClaudeStatus } from "./useClaudeStatus";
 
 // "Hazlo con Claude": the same page can be filled by hand or by Claude (with
 // Sevrii connected). A prompt to copy, a link to Claude, and a refresh once
@@ -47,6 +48,7 @@ const T = {
 export default function ClaudeAssist({ lang, variant, onRefresh, onConnect }: { lang: "es" | "en"; variant: "create" | "store"; onRefresh?: () => void; onConnect?: () => void }) {
   const t = T[lang];
   const v = t[variant];
+  const { connected: claudeOn } = useClaudeStatus();
   const [open, setOpen] = useState(variant === "create");
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -102,7 +104,7 @@ export default function ClaudeAssist({ lang, variant, onRefresh, onConnect }: { 
           </button>
         )}
       </div>
-      {onConnect && (
+      {onConnect && claudeOn === false && (
         <button type="button" onClick={onConnect} className="self-start text-[12.5px] underline underline-offset-4" style={{ color: "rgba(255,255,255,.6)" }}>
           {t.connect}
         </button>

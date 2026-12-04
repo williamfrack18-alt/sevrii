@@ -3,12 +3,17 @@
 import { useState } from "react";
 import { useLang } from "@/components/LangProvider";
 import { disconnectAiAction, type AiConnection } from "@/app/oauth/connectActions";
+import { setClaudeConnections } from "@/app/dashboard/useClaudeStatus";
 
 // "Conecta Sevrii con Claude": the connector URL to copy, how to add it, and
 // the AI apps already connected (with "Desconectar").
 const T = {
   es: {
     title: "Conecta Sevrii con Claude",
+    titleOn: "Claude está conectado a Sevrii",
+    textOn: "Ya puedes manejar tu negocio desde Claude: pídele que lea y responda tus chats, que te dé tus estadísticas, que cambie tus precios o que cree un link de pago.",
+    openNew: "Abrir Claude",
+    again: "Ver cómo conectarlo de nuevo",
     text: "Maneja tu negocio desde Claude: pídele que lea y responda tus chats, que te dé tus estadísticas, que cambie tus precios o que cree un link de pago.",
     url: "Link del conector",
     copy: "Copiar",
@@ -28,6 +33,10 @@ const T = {
   },
   en: {
     title: "Connect Sevrii to Claude",
+    titleOn: "Claude is connected to Sevrii",
+    textOn: "You can now run your business from Claude: ask it to read and answer your chats, check your stats, change your prices or create a payment link.",
+    openNew: "Open Claude",
+    again: "See how to connect it again",
     text: "Run your business from Claude: ask it to read and answer your chats, give you your stats, change your prices or create a payment link.",
     url: "Connector link",
     copy: "Copy",
@@ -53,6 +62,8 @@ export function ClaudeConnect({ url, initial }: { url: string; initial: AiConnec
   const [list, setList] = useState(initial);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [showSteps, setShowSteps] = useState(false);
+  const on = list.length > 0;
 
   async function copy() {
     try {
@@ -67,7 +78,9 @@ export function ClaudeConnect({ url, initial }: { url: string; initial: AiConnec
   async function disconnect(id: string) {
     setBusy(id);
     try {
-      setList(await disconnectAiAction(id));
+      const next = await disconnectAiAction(id);
+      setList(next);
+      setClaudeConnections(next);
     } finally {
       setBusy(null);
     }
@@ -77,8 +90,25 @@ export function ClaudeConnect({ url, initial }: { url: string; initial: AiConnec
 
   return (
     <div id="claude" className="card p-5 mb-6 scroll-mt-6">
-      <div className="text-[16px] font-[500] mb-1">{t.title}</div>
-      <p className="text-[14px] text-muted leading-relaxed mb-4">{t.text}</p>
+      <div className="text-[16px] font-[500] mb-1 flex items-center gap-2">
+        {on && <span className="h-2 w-2 rounded-full shrink-0" style={{ background: "#16A34A" }} />}
+        {on ? t.titleOn : t.title}
+      </div>
+      <p className="text-[14px] text-muted leading-relaxed mb-4">{on ? t.textOn : t.text}</p>
+
+      {on && !showSteps && (
+        <div className="flex flex-wrap items-center gap-2 mb-5">
+          <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex">
+            {t.openNew} ↗
+          </a>
+          <button type="button" onClick={() => setShowSteps(true)} className="text-[13px] underline underline-offset-4 text-muted hover:text-ink">
+            {t.again}
+          </button>
+        </div>
+      )}
+
+      {(!on || showSteps) && (
+      <>
 
       <div className="text-[12.5px] text-muted mb-1.5">{t.url}</div>
       <div className="flex gap-2 mb-5">
@@ -102,6 +132,8 @@ export function ClaudeConnect({ url, initial }: { url: string; initial: AiConnec
         {t.open} ↗
       </a>
       <p className="text-[12.5px] text-mutedLight mb-5">{t.also}</p>
+      </>
+      )}
 
       <div className="border-t border-border pt-4">
         <div className="text-[13.5px] font-medium mb-2">{t.connected}</div>

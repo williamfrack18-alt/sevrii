@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import type { ClientBusiness } from "./types";
+import { useClaudeStatus } from "./useClaudeStatus";
 import type { AdVideo } from "@/lib/adVideos";
 import { attachVideoAction, getMarketingPanelAction, orderVideoAdAction, removeVideoAction, type MarketingPanel, type PanelOrder } from "@/app/adVideoActions";
 
@@ -25,6 +26,8 @@ const T = {
     copied: "¡Copiado!",
     openClaude: "Abrir Claude",
     connect: "Conectar Claude",
+    askTextOn: "Copia esto y pégalo en Claude. Claude revisa tu negocio, te arma la estrategia y te deja aquí las ideas de videos para grabar.",
+    on: "Conectado",
     steps: ["Estrategia con Claude", "Graba y sube tus videos", "Pon tu presupuesto"],
     plan: "Tu estrategia",
     updated: "Actualizada",
@@ -81,6 +84,8 @@ const T = {
     copied: "Copied!",
     openClaude: "Open Claude",
     connect: "Connect Claude",
+    askTextOn: "Copy this and paste it into Claude. Claude reviews your business, builds your strategy and leaves the video ideas to record here.",
+    on: "Connected",
     steps: ["Strategy with Claude", "Record and upload your videos", "Set your budget"],
     plan: "Your strategy",
     updated: "Updated",
@@ -174,6 +179,7 @@ export default function ClaudeMarketing({ business, lang, section, onSection, on
 }
 
 function Hub({ t, data, onVideos, onClaude }: { t: TT; data: MarketingPanel; onVideos: () => void; onClaude: () => void }) {
+  const { connected: claudeOn } = useClaudeStatus();
   const [copied, setCopied] = useState(false);
   const plan = data.plan;
   const uploaded = data.videos.filter((v) => v.status === "uploaded").length;
@@ -200,9 +206,17 @@ function Hub({ t, data, onVideos, onClaude }: { t: TT; data: MarketingPanel; onV
 
       {!plan ? (
         <div className="glow-card p-6 md:p-10 flex flex-col gap-5">
-          <div className="glow-n">Claude</div>
+          <div className="glow-n">
+            Claude
+            {claudeOn && (
+              <span className="glow-tag inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84", boxShadow: "0 0 8px #3ddc84" }} />
+                {t.on}
+              </span>
+            )}
+          </div>
           <h2 className="glow-h !text-[30px] md:!text-[40px]">{t.askTitle}</h2>
-          <p className="glow-lead">{t.askText}</p>
+          <p className="glow-lead">{claudeOn ? t.askTextOn : t.askText}</p>
           <div className="glow-box p-4 flex flex-col md:flex-row gap-3 md:items-center">
             <p className="text-[15px] leading-relaxed text-white grow">“{t.prompt}”</p>
             <button type="button" onClick={copy} className="glow-btn shrink-0 !h-11">
@@ -210,12 +224,14 @@ function Hub({ t, data, onVideos, onClaude }: { t: TT; data: MarketingPanel; onV
             </button>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="glow-ghost">
+            <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className={claudeOn ? "glow-btn" : "glow-ghost"}>
               {t.openClaude} ↗
             </a>
-            <button type="button" onClick={onClaude} className="glow-ghost">
-              {t.connect}
-            </button>
+            {claudeOn === false && (
+              <button type="button" onClick={onClaude} className="glow-ghost">
+                {t.connect}
+              </button>
+            )}
           </div>
         </div>
       ) : (
