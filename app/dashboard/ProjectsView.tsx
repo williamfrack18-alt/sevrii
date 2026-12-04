@@ -1,6 +1,7 @@
 "use client";
 
 import HomeHero from "./HomeHero";
+import { useClaudeStatus } from "./useClaudeStatus";
 import { BRAIN_OFF } from "@/lib/brainOff";
 import { useState, useTransition } from "react";
 import { useLang } from "@/components/LangProvider";
@@ -161,6 +162,7 @@ export default function ProjectsView({
   const shown = projects;
   const cover = business.site.coverUrl || active?.coverUrl || "";
   const contacts = business.callClicks + business.textClicks + business.whatsappClicks;
+  const { connected: claudeOn } = useClaudeStatus();
 
   return (
     <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
@@ -179,14 +181,24 @@ export default function ProjectsView({
           </span>
           <span className="min-w-0 grow flex flex-col gap-1.5">
             <span className="glow-n !text-[13.5px]">
-              Claude <span className="glow-tag">{lang === "es" ? "Nuevo" : "New"}</span>
+              Claude{" "}
+              {claudeOn ? (
+                <span className="glow-tag inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84", boxShadow: "0 0 8px #3ddc84" }} />
+                  {lang === "es" ? "Conectado" : "Connected"}
+                </span>
+              ) : (
+                <span className="glow-tag">{lang === "es" ? "Nuevo" : "New"}</span>
+              )}
             </span>
-            <span className="text-[22px] md:text-[28px] leading-[1.1] font-[350] tracking-[-0.02em] text-white">{lang === "es" ? "Maneja tu negocio desde Claude" : "Run your business from Claude"}</span>
+            <span className="text-[22px] md:text-[28px] leading-[1.1] font-[350] tracking-[-0.02em] text-white">
+              {claudeOn ? (lang === "es" ? "Claude ya está conectado" : "Claude is connected") : lang === "es" ? "Maneja tu negocio desde Claude" : "Run your business from Claude"}
+            </span>
             <span className="text-[14.5px] leading-relaxed" style={{ color: "rgba(255,255,255,.7)" }}>
               {lang === "es" ? "Pídele que responda tus chats, que te dé tus ventas, que cambie un precio o que cree un link de pago." : "Ask it to answer your chats, check your sales, change a price or create a payment link."}
             </span>
           </span>
-          <span className="glow-btn shrink-0 self-start md:self-center">{lang === "es" ? "Conectar Claude" : "Connect Claude"} →</span>
+          <span className="glow-btn shrink-0 self-start md:self-center">{claudeOn ? (lang === "es" ? "Ver qué pedirle" : "What to ask") : lang === "es" ? "Conectar Claude" : "Connect Claude"} →</span>
         </button>
 
         <div className="home-green flex flex-col gap-5 md:gap-6">

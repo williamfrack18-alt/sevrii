@@ -17,7 +17,7 @@ import PaymentsView, { warmPayments } from "./PaymentsView";
 import ClaudeView from "./ClaudeView";
 import { ICONS } from "./navIcons";
 import ClaudeMarketing from "./ClaudeMarketing";
-import { listAiConnectionsAction } from "@/app/oauth/connectActions";
+import { useClaudeStatus } from "./useClaudeStatus";
 import AffiliatesView, { warmAffiliates } from "./AffiliatesView";
 import LangToggle from "@/components/LangToggle";
 import { useT, useLang } from "@/components/LangProvider";
@@ -101,12 +101,8 @@ export default function DashboardTabs({
   }, [switcherOpen]);
   // Claude comes first in the menu; until it's connected it shows as a
   // green "Conectar Claude" button.
-  const [claudeOn, setClaudeOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    listAiConnectionsAction()
-      .then((l) => setClaudeOn(l.length > 0))
-      .catch(() => setClaudeOn(false));
-  }, [view === "claude"]);
+  // It updates by itself as soon as Claude finishes connecting.
+  const { connected: claudeOn } = useClaudeStatus();
   const claudeLabel = claudeOn === false ? (lang === "es" ? "Conectar Claude" : "Connect Claude") : "Claude";
   const [unreadChats, setUnreadChats] = useState(0);
   useEffect(() => {
@@ -537,7 +533,12 @@ export default function DashboardTabs({
                     </svg>
                   )}
                   {railOpen && it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
-                  {railOpen && it.isNew && claudeOn !== false && <span className="dash-new">{lang === "es" ? "Nuevo" : "New"}</span>}
+                  {railOpen && it.isNew && claudeOn !== false && (
+                    <span className="dash-new inline-flex items-center gap-1">
+                      {it.id === "claude" && claudeOn && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                      {it.id === "claude" && claudeOn ? (lang === "es" ? "Conectado" : "Connected") : lang === "es" ? "Nuevo" : "New"}
+                    </span>
+                  )}
                   {!railOpen && it.isNew && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84" }} />}
                   {!railOpen && it.soon && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pfaint" />}
                 </button>

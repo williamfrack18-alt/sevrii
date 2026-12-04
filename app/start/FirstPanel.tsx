@@ -5,6 +5,7 @@ import { useLang, useT } from "@/components/LangProvider";
 import LangToggle from "@/components/LangToggle";
 import { logoutAction } from "@/app/actions";
 import ClaudeView from "@/app/dashboard/ClaudeView";
+import { useClaudeStatus } from "@/app/dashboard/useClaudeStatus";
 import { ICONS } from "@/app/dashboard/navIcons";
 import type { DashboardView } from "@/app/dashboard/types";
 import PathPicker from "./PathPicker";
@@ -40,6 +41,7 @@ export default function FirstPanel({ email, initial }: { email: string; initial:
   const t = useT();
   const [view, setView] = useState<"projects" | "claude">("projects");
   const [hint, setHint] = useState(false);
+  const { connected: claudeOn } = useClaudeStatus();
 
   function open(id: DashboardView) {
     if (id === "claude" || id === "projects") {
@@ -82,7 +84,7 @@ export default function FirstPanel({ email, initial }: { email: string; initial:
             <button key={id} type="button" onClick={() => open(id)} aria-current={on ? "page" : undefined} className={`dash-tab ${on ? "on" : ""}`} style={id !== "claude" && id !== "projects" ? { opacity: 0.45 } : undefined}>
               <span className="relative">
                 <Icon id={id} size={24} />
-                {id === "claude" && <span className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full animate-pulse" style={{ background: "#3ddc84", boxShadow: "0 0 0 2px #000" }} />}
+                {id === "claude" && !claudeOn && <span className="absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full animate-pulse" style={{ background: "#3ddc84", boxShadow: "0 0 0 2px #000" }} />}
               </span>
               <span className="dash-tab-label">{id === "claude" ? "Claude" : id === "chats" ? "Chats" : es ? it.es : it.en}</span>
             </button>
@@ -112,11 +114,11 @@ export default function FirstPanel({ email, initial }: { email: string; initial:
                     onClick={() => open(it.id)}
                     aria-current={on ? "page" : undefined}
                     title={locked ? (es ? "Primero elige qué vas a crear en Inicio" : "First choose what you'll create in Home") : undefined}
-                    className={`dash-nav w-full ${it.sub ? "dash-sub mt-1" : ""} ${on ? "on" : ""} ${it.id === "claude" ? "dash-nav-cta dash-blink" : ""}`}
+                    className={`dash-nav w-full ${it.sub ? "dash-sub mt-1" : ""} ${on ? "on" : ""} ${it.id === "claude" && !claudeOn ? "dash-nav-cta dash-blink" : ""}`}
                     style={locked ? { opacity: 0.45 } : undefined}
                   >
                     <Icon id={it.id} />
-                    <span className="grow text-left whitespace-nowrap truncate">{es ? it.es : it.en}</span>
+                    <span className="grow text-left whitespace-nowrap truncate">{it.id === "claude" && claudeOn ? "Claude" : es ? it.es : it.en}</span>
                     {it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
                   </button>
                 </div>

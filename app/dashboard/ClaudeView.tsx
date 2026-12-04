@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useLang } from "@/components/LangProvider";
-import { disconnectAiAction, listAiConnectionsAction, type AiConnection } from "@/app/oauth/connectActions";
+import { disconnectAiAction } from "@/app/oauth/connectActions";
+import { setClaudeConnections, useClaudeStatus } from "./useClaudeStatus";
 
 // "Claude" in the panel: connect Sevrii to Claude (MCP connector) and run the
 // business from there. Big green card with the link + steps, a sample chat,
@@ -45,6 +46,14 @@ const T = {
     disconnect: "Desconectar",
     unknown: "App de IA",
     safe: "Claude solo actúa cuando tú se lo pides y no ve tus contraseñas ni tus datos de pago. Puedes desconectarlo cuando quieras.",
+    onTag: "Conectado",
+    onTitle: "Claude ya está conectado",
+    onLead: "Abre Claude y pídele lo que necesites con tus palabras. Él trabaja directo en tu Sevrii: tus chats, tu página, tus precios y tus ventas.",
+    onBox: "Sevrii está conectado a Claude",
+    onSince: "desde",
+    openNew: "Abrir Claude",
+    again: "Ver cómo conectarlo de nuevo",
+    waiting: "Esperando la conexión… esto se actualiza solo cuando toques “Permitir”.",
   },
   en: {
     eyebrow: "Claude",
@@ -81,6 +90,14 @@ const T = {
     disconnect: "Disconnect",
     unknown: "AI app",
     safe: "Claude only acts when you ask it to and never sees your passwords or payment details. You can disconnect it any time.",
+    onTag: "Connected",
+    onTitle: "Claude is connected",
+    onLead: "Open Claude and ask for what you need in your own words. It works right in your Sevrii: your chats, your page, your prices and your sales.",
+    onBox: "Sevrii is connected to Claude",
+    onSince: "since",
+    openNew: "Open Claude",
+    again: "See how to connect it again",
+    waiting: "Waiting for the connection… this updates by itself once you tap “Allow”.",
   },
 };
 
@@ -89,12 +106,12 @@ export default function ClaudeView() {
   const t = T[lang];
   const [url, setUrl] = useState("https://www.sevrii.com/mcp");
   const [copied, setCopied] = useState(false);
-  const [list, setList] = useState<AiConnection[] | null>(null);
+  const { list, connected } = useClaudeStatus();
   const [busy, setBusy] = useState<string | null>(null);
+  const [showSteps, setShowSteps] = useState(false);
 
   useEffect(() => {
     setUrl(`${window.location.origin}/mcp`);
-    listAiConnectionsAction().then(setList).catch(() => setList([]));
   }, []);
 
   async function copy() {
@@ -110,7 +127,7 @@ export default function ClaudeView() {
   async function disconnect(id: string) {
     setBusy(id);
     try {
-      setList(await disconnectAiAction(id));
+      setClaudeConnections(await disconnectAiAction(id));
     } finally {
       setBusy(null);
     }
@@ -125,11 +142,46 @@ export default function ClaudeView() {
           <div className="min-w-0">
             <div className="glow-n mb-5">
               {t.eyebrow}
-              <span className="glow-tag">{t.tag}</span>
+              {connected ? (
+                <span className="glow-tag inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84", boxShadow: "0 0 8px #3ddc84" }} />
+                  {t.onTag}
+                </span>
+              ) : (
+                <span className="glow-tag">{t.tag}</span>
+              )}
             </div>
-            <h1 className="glow-h mb-4">{t.title}</h1>
-            <p className="glow-lead">{t.lead}</p>
+            <h1 className="glow-h mb-4">{connected ? t.onTitle : t.title}</h1>
+            <p className="glow-lead">{connected ? t.onLead : t.lead}</p>
 
+            {connected && list && list[0] && (
+              <>
+                <div className="glow-box p-4 mt-8 flex items-center gap-3.5">
+                  <span className="h-10 w-10 rounded-full shrink-0 flex items-center justify-center" style={{ background: "rgba(61,220,132,.16)", color: "#3ddc84" }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </span>
+                  <div className="min-w-0 grow">
+                    <div className="text-[15.5px] font-medium text-white">{t.onBox}</div>
+                    <div className="text-[12.5px] mt-0.5" style={{ color: "rgba(255,255,255,.6)" }}>
+                      {list[0].name || "Claude"} · {t.onSince} {date(list[0].since)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 mt-6">
+                  <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="glow-btn">
+                    {t.openNew} ↗
+                  </a>
+                  {!showSteps && (
+                    <button type="button" onClick={() => setShowSteps(true)} className="glow-ghost">
+                      {t.again}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {(!connected || showSteps) && (
+            <>
             <div className="glow-box p-3 mt-8 flex items-center gap-3">
               <div className="min-w-0 grow pl-2">
                 <div className="text-[11.5px] uppercase tracking-[0.06em]" style={{ color: "rgba(255,255,255,.55)" }}>
@@ -160,6 +212,14 @@ export default function ClaudeView() {
                 {t.open} ↗
               </a>
             </div>
+            {connected === false && (
+              <div className="mt-5 flex items-center gap-2.5 text-[13px]" style={{ color: "rgba(255,255,255,.62)" }} role="status" aria-live="polite">
+                <span className="h-2 w-2 rounded-full shrink-0 animate-pulse" style={{ background: "#3ddc84" }} />
+                {t.waiting}
+              </div>
+            )}
+            </>
+            )}
           </div>
 
           {/* A sample conversation in Claude using Sevrii */}
