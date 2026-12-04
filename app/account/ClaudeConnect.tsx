@@ -131,7 +131,12 @@ export function ClaudeConnect({ url, initial }: { url: string; initial: AiConnec
       <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex mb-2">
         {t.open} ↗
       </a>
-      <p className="text-[12.5px] text-mutedLight mb-5">{t.also}</p>
+      <p className="text-[12.5px] text-mutedLight mb-5">
+        {t.also}{" "}
+        <a href={lang === "en" ? "/en/claude" : "/claude"} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+          {lang === "en" ? "Full guide" : "Guía completa"}
+        </a>
+      </p>
       </>
       )}
 

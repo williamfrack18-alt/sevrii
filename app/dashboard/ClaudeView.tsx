@@ -211,6 +211,9 @@ export default function ClaudeView() {
               <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener noreferrer" className="glow-ghost">
                 {t.open} ↗
               </a>
+              <a href={lang === "en" ? "/en/claude" : "/claude"} target="_blank" rel="noopener noreferrer" className="text-[14px] underline underline-offset-4" style={{ color: "rgba(255,255,255,.7)" }}>
+                {lang === "en" ? "Full guide" : "Guía completa"}
+              </a>
             </div>
             {connected === false && (
               <div className="mt-5 flex items-center gap-2.5 text-[13px]" style={{ color: "rgba(255,255,255,.62)" }} role="status" aria-live="polite">

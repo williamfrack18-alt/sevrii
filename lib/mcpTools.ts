@@ -172,14 +172,14 @@ const TOOLS: Tool[] = [
   {
     name: "read_conversation",
     title: "Read a customer chat",
-    description: "Read the messages of one customer conversation (visitor, AI assistant and owner) and mark it as read.",
+    description: "Read the messages of one customer conversation (visitor, AI assistant and owner), with the customer's contact details.",
     inputSchema: { type: "object", properties: { ...projectProp, conversation_id: { type: "string", description: "From list_conversations." } }, required: ["conversation_id"], additionalProperties: false },
+    annotations: { readOnlyHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const conv = await getConversationForBusiness(b.id, str(args.conversation_id, 64));
       if (!conv) throw new ToolError("Conversation not found on this business.");
       const msgs = await listConvMessages(conv.id, 0, 200);
-      await updateConversation(conv.id, { read: true });
       const who = { visitor: conv.name || "Customer", ai: "AI assistant", owner: "Owner" } as const;
       return JSON.stringify(
         {
@@ -204,7 +204,7 @@ const TOOLS: Tool[] = [
       required: ["conversation_id", "message"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, openWorldHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const conv = await getConversationForBusiness(b.id, str(args.conversation_id, 64));
@@ -297,7 +297,7 @@ const TOOLS: Tool[] = [
       required: ["package_id"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, idempotentHint: true },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const current = await listServices(b.id);
@@ -328,7 +328,7 @@ const TOOLS: Tool[] = [
       required: ["name", "price"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const name = str(args.name, LIMITS.serviceName);
@@ -353,7 +353,7 @@ const TOOLS: Tool[] = [
       required: ["title", "amount_usd"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, openWorldHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       if (!limitsFor(user).payments) throw new ToolError("Payment links need an active Sevrii plan.");
@@ -415,7 +415,7 @@ const TOOLS: Tool[] = [
     name: "set_page_top",
     title: "Write the page's fixed top",
     description:
-      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are set with add_package / update_package / delete_package. Photos and the video are uploaded by the owner in Sevrii → Store (you can't upload them). If the page isn't created yet and it already has a photo and at least one package, this creates it. Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
+      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are managed separately (the package tools). Photos and the video are uploaded by the owner in Sevrii → Store (you can't upload them). If the page isn't created yet and it already has a photo and at least one package, this creates it. Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
     inputSchema: {
       type: "object",
       properties: {
@@ -434,7 +434,7 @@ const TOOLS: Tool[] = [
       },
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, idempotentHint: true },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
@@ -515,7 +515,7 @@ const TOOLS: Tool[] = [
       },
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, idempotentHint: true },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
@@ -578,7 +578,7 @@ const TOOLS: Tool[] = [
     title: "Publish the page",
     description: "Publish the page on sevrii.com and the marketplace (needs an active Sevrii plan, a created page and at least one package). Only when the owner asks.",
     inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
-    annotations: { destructiveHint: false, openWorldHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       if (b.published) return `${b.name} is already published: ${siteUrl()}/site/${b.slug}`;
@@ -634,7 +634,7 @@ const TOOLS: Tool[] = [
     name: "save_marketing_strategy",
     title: "Save the marketing strategy",
     description:
-      "Save the business's marketing strategy in Sevrii (Marketing tab), so the owner sees it and Sevrii knows the recommended ad budget. Write it after get_business_profile and a short talk with the owner. Plain, specific, in the owner's language. It replaces the previous one.",
+      "Save the business's marketing strategy in Sevrii (Marketing tab), so the owner sees it and Sevrii knows the recommended ad budget. Write it after looking at the business profile and a short talk with the owner. Plain, specific, in the owner's language. It replaces the previous one.",
     inputSchema: {
       type: "object",
       properties: {
@@ -650,7 +650,7 @@ const TOOLS: Tool[] = [
       required: ["summary", "ideal_customer", "key_message", "recommended_daily_usd", "recommended_days"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, idempotentHint: true },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const daily = Math.min(500, Math.max(2, Math.round((Number(args.recommended_daily_usd) || 5) * 100) / 100));
@@ -700,7 +700,7 @@ const TOOLS: Tool[] = [
       required: ["ideas"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false },
+    annotations: { destructiveHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       const ideas = Array.isArray(args.ideas) ? (args.ideas as Args[]).slice(0, 6) : [];
@@ -729,7 +729,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_videos",
     title: "Marketing videos",
-    description: "The business's video ideas and uploaded videos (Sevrii → Marketing → Videos), plus the saved strategy and recommended budget. Uploaded videos can be used in create_ad_campaign (video_id).",
+    description: "The business's video ideas and uploaded videos (Sevrii → Marketing → Videos), plus the saved strategy and recommended budget. An uploaded video's video_id can be used when ordering an ad.",
     inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (user, args) => {
@@ -750,7 +750,7 @@ const TOOLS: Tool[] = [
     name: "create_ad_campaign",
     title: "Order an ad run by Sevrii",
     description:
-      "Order a Facebook + Instagram ad that Sevrii runs from its own ad account, sending people to the business's Sevrii page. Returns a payment link: the owner pays the ad budget plus Sevrii's fee, then Sevrii reviews and publishes it (usually within 24 hours). Before calling: use get_business_profile, ADVISE the owner on budget and length for their business (a common start is $5–10 a day for 7–14 days), write the texts yourself (no guaranteed results, no health or money promises, no \"Are you…?\" questions about the reader), pick one photo from the profile, and get the owner's OK on the texts and the total. Never call this without the owner agreeing to the amount.",
+      "Order a Facebook + Instagram ad that Sevrii runs from its own ad account, sending people to the business's Sevrii page. Returns a payment link: the owner pays the ad budget plus Sevrii's fee, then Sevrii reviews and publishes it (usually within 24 hours). Before ordering: look at the business profile, ADVISE the owner on budget and length for their business (a common start is $5–10 a day for 7–14 days), write the texts yourself (no guaranteed results, no health or money promises, no \"Are you…?\" questions about the reader), pick one photo from the profile, and get the owner's OK on the texts and the total. Never call this without the owner agreeing to the amount.",
     inputSchema: {
       type: "object",
       properties: {
@@ -767,7 +767,7 @@ const TOOLS: Tool[] = [
       required: ["budget_usd", "days", "headline", "primary_text"],
       additionalProperties: false,
     },
-    annotations: { destructiveHint: false, openWorldHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       if (!adsReady()) throw new ToolError("Sevrii's advertising isn't turned on yet. Try again soon.");
       const b = await pickBusiness(user, args);
@@ -812,7 +812,7 @@ const TOOLS: Tool[] = [
   {
     name: "check_ad_text",
     title: "Check ad text",
-    description: "Check an ad's texts against the rules Sevrii and Meta apply before publishing (promises, health, money, personal questions…). Use it while writing ads, before create_ad_campaign.",
+    description: "Check an ad's texts against the rules Sevrii and Meta apply before publishing (promises, health, money, personal questions…). Useful while writing an ad, before ordering it.",
     inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 1200 } }, required: ["text"], additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (_user, args) => {
@@ -905,7 +905,7 @@ const TOOLS: Tool[] = [
     admin: true,
     description: "SEVRII ADMIN. Approve a paid ad and publish it now on Sevrii's Meta ad account (Facebook + Instagram), with its budget, days and area, sending people to the business's page. Only after reviewing it with admin_list_pending_ads.",
     inputSchema: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"], additionalProperties: false },
-    annotations: { destructiveHint: false, openWorldHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
     run: async (_user, args) => {
       const order = await getAdOrder(str(args.order_id, 40));
       if (!order) throw new ToolError("Order not found.");
