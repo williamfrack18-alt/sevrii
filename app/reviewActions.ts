@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "@/lib/session";
 import { allow, clientIp } from "@/lib/guard";
-import { cleanEmail, currentCustomer, hashToken, signInCustomer, signOutCustomer } from "@/lib/customers";
+import { currentCustomer, hashToken, signOutCustomer } from "@/lib/customers";
 import {
   customerBoughtFrom,
   getBusinessById,
@@ -17,17 +17,7 @@ import { notifyAdmins } from "@/lib/notify";
 
 const clip = (v: unknown, max: number) => String(v ?? "").replace(/\u0000/g, "").replace(/\s+/g, " ").trim().slice(0, max);
 
-// The customer's quick account, made right before paying: a name and an email.
-export async function quickAccountAction(input: { name: string; email: string }): Promise<{ ok: boolean; name?: string; error?: "name" | "email" | "rate" }> {
-  const name = clip(input.name, 40);
-  const email = cleanEmail(input.email);
-  if (name.length < 2) return { ok: false, error: "name" };
-  if (!email) return { ok: false, error: "email" };
-  if (!(await allow(`custacct:${await clientIp()}`, 10, 60 * 60))) return { ok: false, error: "rate" };
-  const c = await signInCustomer(email, name);
-  return { ok: true, name: c.name };
-}
-
+// The customer signs out on this device (they sign in with a code, see app/customerActions.ts).
 export async function customerSignOutAction(): Promise<void> {
   await signOutCustomer();
 }

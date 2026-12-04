@@ -11,6 +11,7 @@ export default function PayWho({ name, email, lang }: { name: string; email: str
   return (
     <p className="pay-who">
       {lang === "en" ? "Paying as" : "Pagas como"} <strong>{name || email}</strong> ({email}) ·{" "}
+      <a href="/perfil">{lang === "en" ? "My profile" : "Mi perfil"}</a> ·{" "}
       <button type="button" disabled={pending} onClick={() => start(async () => { await customerSignOutAction(); router.refresh(); })}>
         {lang === "en" ? "Not you?" : "¿No eres tú?"}
       </button>

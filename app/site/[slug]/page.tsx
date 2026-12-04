@@ -9,6 +9,8 @@ import { getBusinessBySlug, getUserById, listServices, listPaymentLinks, increme
 import { cleanCampaignId } from "@/lib/campaignLink";
 import { limitsFor } from "@/lib/billing";
 import { getCurrentUser } from "@/lib/session";
+import { currentCustomer } from "@/lib/customers";
+import { cartCount } from "@/lib/customerAccount";
 import { previewOk } from "@/lib/preview";
 import { allow, clientIp } from "@/lib/guard";
 import { JOB_SITE_TEXT, STORE_TEXT } from "@/lib/storeI18n";
@@ -128,8 +130,10 @@ export default async function PublicBusinessPage({
   const unnamed = isPlaceholderName(found.name);
   const business: BusinessRow = unnamed ? { ...found, name: shownName(found) } : found;
 
-  const [viewer, live] = await Promise.all([getCurrentUser().catch(() => null), isLive(business)]);
+  const [viewer, live, shopper] = await Promise.all([getCurrentUser().catch(() => null), isLive(business), currentCustomer()]);
   const isOwner = viewer?.id === business.userId;
+  // The customer's own account (signed in to pay): their name and cart up top.
+  const inCart = shopper ? await cartCount(shopper.id).catch(() => 0) : 0;
   // A draft can be shown with the owner's signed preview link (?vista=…).
   const preview = !live && !isOwner && previewOk(business.id, typeof sp.vista === "string" ? sp.vista : null);
   if (!live && !isOwner && !preview) notFound();
@@ -639,7 +643,27 @@ export default async function PublicBusinessPage({
             <span className="brand-name">{site.logoUrl ? "" : "Sevrii"}</span>
           </span>
           <div className="header-title">{business.name}</div>
-          <span className="header-badge" title={headerPlace}>{headerPlace}</span>
+          <div className="header-end">
+            <span className="header-badge" title={headerPlace}>{headerPlace}</span>
+            {!isOwner && !editing && (
+              <a href="/perfil" className="header-me" aria-label={shopper ? (site.lang === "en" ? "My profile" : "Mi perfil") : site.lang === "en" ? "Sign in" : "Iniciar sesión"}>
+                {shopper ? (
+                  <>
+                    <span className="me-avatar">{(shopper.name || shopper.email).trim().charAt(0).toUpperCase()}</span>
+                    <span className="me-name">{(shopper.name || shopper.email).split(/[\s@]/)[0]}</span>
+                    {inCart > 0 && (
+                      <span className="me-cart" title={site.lang === "en" ? "In your cart" : "En tu carrito"}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
+                        {inCart}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="me-name">{site.lang === "en" ? "Sign in" : "Iniciar sesión"}</span>
+                )}
+              </a>
+            )}
+          </div>
         </div>
       </header>
 

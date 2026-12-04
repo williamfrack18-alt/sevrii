@@ -33,7 +33,7 @@ const TEXT = {
 };
 
 // A verified review: only shows to someone who bought from this business
-// (their quick account, or the link emailed after paying).
+// (their signed-in account, or the link emailed after paying).
 export default function ReviewForm({ businessId, businessName, lang, token }: { businessId: string; businessName: string; lang: "es" | "en"; token?: string }) {
   const t = TEXT[lang];
   const [state, setState] = useState<ReviewState | null>(null);

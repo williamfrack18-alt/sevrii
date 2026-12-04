@@ -3,7 +3,8 @@ import { afterAuthPath, BUY_COOKIE, NEXT_COOKIE } from "@/lib/buyIntent";
 import { NextResponse, after } from "next/server";
 import { getLang } from "@/lib/lang";
 import { sendWelcomeEmail } from "@/lib/notify";
-import { exchangeGoogleCode, googleReady, GOOGLE_STATE_COOKIE, type GoogleState } from "@/lib/google";
+import { customerNext, exchangeGoogleCode, googleReady, GOOGLE_STATE_COOKIE, type GoogleState } from "@/lib/google";
+import { signInCustomer } from "@/lib/customers";
 import { createUser, getUserByEmail, getUserByGoogleSub, setUserGoogleSub } from "@/lib/db";
 import { startSession } from "@/lib/startSession";
 
@@ -22,6 +23,26 @@ export async function GET(req: Request) {
   } catch {
     saved = null;
   }
+  // A customer (hiring a service) signs in to their own account, apart from
+  // business owners, and goes back to where they were paying.
+  if (saved?.from === "customer") {
+    const next = customerNext(saved.next);
+    const failC = (why = "google") => NextResponse.redirect(new URL(`${next}?login=${why}`, url.origin));
+    if (url.searchParams.get("error")) return failC("google_cancel");
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    if (!googleReady() || !code || !state || state !== saved.state || code.length > 2048) return failC();
+    const who = await exchangeGoogleCode(code, saved.verifier, url.origin);
+    if (!who) return failC();
+    try {
+      await signInCustomer(who.email, who.name);
+    } catch (err) {
+      console.error("[google] customer sign-in failed", (err as Error)?.message);
+      return failC();
+    }
+    return NextResponse.redirect(new URL(next, url.origin));
+  }
+
   const from = saved?.from === "signup" ? "signup" : "login";
   const fail = (why = "google") => NextResponse.redirect(new URL(`/${from}?error=${why}`, url.origin));
 

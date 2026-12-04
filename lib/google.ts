@@ -23,10 +23,17 @@ function b64url(buf: Buffer): string {
 }
 
 // What we keep in a short-lived HttpOnly cookie between leaving and coming back.
-export type GoogleState = { state: string; verifier: string; from: "login" | "signup" };
+// "customer": a person hiring a service, signing in to pay (back to `next`).
+export type GoogleState = { state: string; verifier: string; from: "login" | "signup" | "customer"; next?: string };
 
-export function newGoogleState(from: "login" | "signup"): GoogleState {
-  return { state: b64url(randomBytes(24)), verifier: b64url(randomBytes(32)), from };
+export function newGoogleState(from: "login" | "signup" | "customer", next?: string): GoogleState {
+  return { state: b64url(randomBytes(24)), verifier: b64url(randomBytes(32)), from, ...(next ? { next } : {}) };
+}
+
+// Where a customer may land after Google: their pay page or their profile.
+export function customerNext(raw: unknown): string {
+  const n = String(raw ?? "");
+  return /^\/pay\/[a-z0-9]{6,40}$/.test(n) || n === "/perfil" ? n : "/perfil";
 }
 
 export function googleAuthUrl(s: GoogleState, origin: string): string {
@@ -35,7 +42,8 @@ export function googleAuthUrl(s: GoogleState, origin: string): string {
     client_id: process.env.GOOGLE_CLIENT_ID || "",
     redirect_uri: googleRedirectUri(origin),
     response_type: "code",
-    scope: "openid email",
+    // Customers also share their name (for their purchases and reviews).
+    scope: s.from === "customer" ? "openid email profile" : "openid email",
     state: s.state,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -44,7 +52,7 @@ export function googleAuthUrl(s: GoogleState, origin: string): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-export type GoogleIdentity = { sub: string; email: string };
+export type GoogleIdentity = { sub: string; email: string; name: string };
 
 // Trades the one-time code for the person's verified Google email.
 // The ID token comes straight from Google over TLS in exchange for our client
@@ -88,5 +96,6 @@ export async function exchangeGoogleCode(code: string, verifier: string, origin:
     console.error("[google] id token rejected", { okIssuer, okAudience, okTime, verified });
     return null;
   }
-  return { sub, email };
+  const name = String(claims.name || "").trim().slice(0, 40);
+  return { sub, email, name };
 }

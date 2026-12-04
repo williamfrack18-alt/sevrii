@@ -268,7 +268,7 @@ export async function checkoutForLink(business: BusinessRow, link: PaymentLinkRo
     "metadata[sevriiBusinessId]": business.id,
     "metadata[sevriiTitle]": link.title.slice(0, 120),
     ...(aff ? { "metadata[sevriiAff]": aff.userId, "metadata[sevriiAffPct]": String(aff.percent) } : {}),
-    // The customer's quick account: their purchase lets them leave a review.
+    // The customer's account: their purchase lets them leave a review.
     ...(customer ? { customer_email: customer.email, "metadata[sevriiCustomer]": customer.id } : {}),
     success_url: `${back}?paid=1&s={CHECKOUT_SESSION_ID}`,
     cancel_url: back,
@@ -371,7 +371,7 @@ export async function paySessionState(business: BusinessRow, sessionId: string, 
   return (await paySessionInfo(business, sessionId, linkId)).state;
 }
 
-// The same check, with who paid (their quick account) and how much.
+// The same check, with who paid (their account) and how much.
 export async function paySessionInfo(business: BusinessRow, sessionId: string, linkId: string): Promise<{ state: "paid" | "processing" | null; customerId: string | null; amountCents: number }> {
   const none = { state: null, customerId: null, amountCents: 0 };
   if (!business.stripeAccountId || !/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return none;

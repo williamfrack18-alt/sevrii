@@ -159,3 +159,13 @@
 .pay-account-terms a { color: inherit; text-decoration: underline; }
 .pay-who { font-size: 13px; color: #52525b; margin: 0 0 10px; }
 .pay-who button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.pay-who a { color: inherit; text-decoration: underline; }
+.pay-code { font-size: 22px; letter-spacing: 0.35em; text-align: center; font-variant-numeric: tabular-nums; }
+.pay-login-links { display: flex; justify-content: space-between; gap: 12px; }
+.pay-login-links button { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: #52525b; text-decoration: underline; cursor: pointer; }
+.pay-login-links button:disabled { opacity: 0.45; cursor: default; }
+.pay-google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 999px; background: #fff; color: #111; font-weight: 600; font-size: 15px; text-decoration: none; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.16); }
+.pay-google:hover { background: #fafaf9; }
+.pay-or { display: flex; align-items: center; gap: 12px; color: #a1a1aa; font-size: 12.5px; }
+.pay-or::before, .pay-or::after { content: ""; flex: 1; height: 1px; background: rgba(10, 10, 10, 0.1); }
+.pay-profile { display: inline-block; margin-top: 18px; font-size: 14px; font-weight: 600; color: #111; text-decoration: underline; text-underline-offset: 3px; }

@@ -32,7 +32,7 @@ export async function payAction(formData: FormData): Promise<void> {
       link.affiliateUserId && link.affiliatePct && link.affiliateUserId !== business.userId
         ? { userId: link.affiliateUserId, percent: link.affiliatePct }
         : await affiliateForCheckout(business);
-    // Paying needs the customer's quick account (name + email): their purchase
+    // Paying needs the customer's account (signed in with a code or Google): their purchase
     // is what lets them leave a verified review.
     const customer = await currentCustomer();
     if (!customer) redirect(back);

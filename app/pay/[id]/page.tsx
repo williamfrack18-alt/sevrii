@@ -7,7 +7,10 @@ import { getBusinessById, getCustomerById, getPaymentLink, getUserById, recordPu
 import { currentCustomer, hashToken } from "@/lib/customers";
 import { emailReviewLink } from "@/lib/notify";
 import ReviewForm from "@/app/reviews/ReviewForm";
-import QuickAccount from "./QuickAccount";
+import CustomerLogin from "@/components/CustomerLogin";
+import CustomerName from "@/components/CustomerName";
+import { googleReady } from "@/lib/google";
+import { addToCart, removeFromCart } from "@/lib/customerAccount";
 import PayWho from "./PayWho";
 import "@/app/reviews/reviews.css";
 import { limitsFor } from "@/lib/billing";
@@ -86,7 +89,7 @@ export default async function PayPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ paid?: string; error?: string; s?: string }>;
+  searchParams: Promise<{ paid?: string; error?: string; s?: string; login?: string }>;
 }) {
   const { id } = await params;
   const sp = (await searchParams) ?? {};
@@ -101,6 +104,9 @@ export default async function PayPage({
   // this link. Then email the owner (once per payment).
   const sessionId = String(sp.s || "");
   const customer = available ? await currentCustomer() : null;
+  // Tapping "Pagar" puts the service in the customer's cart (signed in now, or
+  // as soon as they sign in): it waits there until they pay it.
+  if (customer && link && business && sp.paid !== "1") await addToCart(customer.id, link.id, business.id).catch(() => {});
   let state: "paid" | "processing" | null = null;
   if (sp.paid === "1" && business && link && /^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(sessionId)) {
     if (await allow(`paynotice:ip:${await clientIp()}`, 30, 60 * 60)) {
@@ -121,6 +127,8 @@ export default async function PayPage({
           amountCents: info.amountCents || link.amountCents,
           title: link.title,
         }).catch(() => false);
+        // Paid: out of the cart.
+        if (info.customerId) await removeFromCart(info.customerId, link.id).catch(() => {});
         if (fresh && info.customerId) {
           const cid = info.customerId;
           after(async () => {
@@ -169,6 +177,9 @@ export default async function PayPage({
               {link.title} · {money(link.amountCents)}
             </div>
             {state === "paid" && <ReviewForm businessId={business.id} businessName={business.name} lang={lang} />}
+            <a href="/perfil" className="pay-profile">
+              {lang === "en" ? "See my purchases" : "Ver mis compras"} →
+            </a>
           </div>
         ) : available && link ? (
           <>
@@ -176,7 +187,9 @@ export default async function PayPage({
             {link.description && <p className="pay-desc">{link.description}</p>}
             <div className="pay-amount">{money(link.amountCents)}</div>
             {sp.error && <p className="pay-error">{sp.error === "rate" ? t.rate : t.error}</p>}
-            {customer ? (
+            {customer && !customer.name ? (
+              <CustomerName lang={lang} email={customer.email} />
+            ) : customer ? (
               <>
                 <PayWho name={customer.name} email={customer.email} lang={lang} />
                 <form action={payAction}>
@@ -187,7 +200,13 @@ export default async function PayPage({
                 </form>
               </>
             ) : (
-              <QuickAccount lang={lang} />
+              <CustomerLogin
+                lang={lang}
+                linkId={link.id}
+                google={googleReady()}
+                next={`/pay/${link.id}`}
+                notice={sp.login ? (lang === "en" ? "Google sign-in didn't finish. Try again or use your email." : "No se pudo entrar con Google. Inténtalo de nuevo o usa tu correo.") : undefined}
+              />
             )}
             <p className="pay-secure">🔒 {t.secure}</p>
           </>

@@ -2,9 +2,10 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { createCustomerSession, getCustomerBySession, upsertCustomer, type CustomerRow } from "./db";
+import { endCustomerSession } from "./customerAccount";
 
-// A customer's quick account (made when paying a business on Sevrii): just a
-// name and an email, kept in its own cookie, apart from owners' sessions.
+// A customer's account (signed in to pay a business on Sevrii, with a code or Google):
+// a name and an email, kept in its own cookie, apart from owners' sessions.
 const COOKIE = "sevrii_cust";
 const DAYS = 365;
 
@@ -30,7 +31,10 @@ export async function signInCustomer(email: string, name: string): Promise<Custo
 }
 
 export async function signOutCustomer(): Promise<void> {
-  (await cookies()).delete(COOKIE);
+  const jar = await cookies();
+  const t = jar.get(COOKIE)?.value;
+  if (t && t.length <= 200) await endCustomerSession(hashToken(t)).catch(() => {});
+  jar.delete(COOKIE);
 }
 
 // "Ana@Mail.com " → "ana@mail.com"; anything that isn't an email → "".
