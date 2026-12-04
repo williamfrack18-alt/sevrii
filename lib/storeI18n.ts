@@ -71,6 +71,7 @@ export const STORE_TEXT = {
       intro: "Cuéntanos qué está mal. Revisamos cada reporte.",
       reason: "Motivo",
       reasons: {
+        offplatform: "Me pidió pagar por fuera de Sevrii (Zelle, efectivo, transferencia…)",
         fraud: "Estafa o fraude",
         fake: "Información falsa o engañosa",
         impersonation: "Se hace pasar por otra persona o empresa",
@@ -206,6 +207,7 @@ export const STORE_TEXT = {
       intro: "Tell us what's wrong. We review every report.",
       reason: "Reason",
       reasons: {
+        offplatform: "Asked me to pay outside Sevrii (Zelle, cash, transfer…)",
         fraud: "Scam or fraud",
         fake: "False or misleading information",
         impersonation: "Impersonates another person or business",

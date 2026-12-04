@@ -1,4 +1,5 @@
 import "server-only";
+import { blocks, detectOffPlatform, recordFlag } from "./offPlatform";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
@@ -211,6 +212,16 @@ const TOOLS: Tool[] = [
       if (!conv) throw new ToolError("Conversation not found on this business.");
       if (!body) throw new ToolError("The message is empty.");
       if (!(await allow(`ochat:${b.id}`, 120, 10 * 60))) throw new ToolError("Too many messages right now. Try again in a few minutes.");
+      // Every charge goes through Sevrii (5% all included): no Zelle, cash, bank
+      // transfers or "pay me directly". Such a message isn't sent.
+      const offHit = detectOffPlatform(body);
+      if (offHit) {
+        await recordFlag({ businessId: b.id, conversationId: conv.id, source: "owner_claude", term: offHit.term, snippet: body }).catch(() => {});
+        if (blocks(offHit, body))
+          throw new ToolError(
+            "Not sent: on Sevrii every customer pays only with the business's Sevrii payment links (create_payment_link). Asking for Zelle, Cash App, cash, a bank transfer or a direct payment isn't allowed and can get the account suspended. Offer a Sevrii payment link instead."
+          );
+      }
       await updateConversation(conv.id, { aiEnabled: false, handoff: false, read: true });
       await addConvMessage(conv.id, "owner", body);
       let emailed = false;
@@ -985,6 +996,7 @@ export async function callTool(userId: string, name: string, args: Args): Promis
   if (!tool) return { text: `Unknown tool: ${name}`, isError: true };
   const user = await getUserById(userId);
   if (!user) return { text: "This Sevrii account no longer exists.", isError: true };
+  if (user.suspendedAt) return { text: "This Sevrii account is suspended. The owner can write to sevrii@sevrii.com.", isError: true };
   if (tool.admin && !isStaffAdmin(user)) return { text: `Unknown tool: ${name}`, isError: true };
   try {
     return { text: await tool.run(user, args && typeof args === "object" ? args : {}), isError: false };

@@ -2,6 +2,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { after } from "next/server";
+import { blocks, detectOffPlatform, recordFlag } from "@/lib/offPlatform";
+import { PAY_INSIDE_MARK, payInsideNotice } from "@/lib/payInside";
 import {
   addConvMessage,
   getOwnerLang,
@@ -333,6 +335,13 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
   // Sensitive data never stays in an agent's chat (cards, SSN, passwords).
   const safe = agentLive(b) ? redactSensitive(text) : { text, found: false };
   const visitorMsg = await addConvMessage(conv.id, "visitor", safe.text);
+  // Paying outside Sevrii (Zelle, cash, "directo"…): noted for Sevrii, and the
+  // customer is reminded that paying here is what protects them.
+  const offHit = detectOffPlatform(safe.text);
+  if (offHit) {
+    const f = { businessId: b.id, conversationId: conv.id, source: "customer" as const, term: offHit.term, snippet: safe.text };
+    after(() => recordFlag(f).catch(() => {}));
+  }
   // The owner trying their own page (signed in, e.g. from "Ver mi página") is
   // not a customer: it doesn't count as an unread chat nor alert them.
   const ownerTesting = (await getCurrentUser().catch(() => null))?.id === b.userId;
@@ -345,6 +354,12 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
         ? "For your safety I removed that from the chat. Never send cards, Social Security numbers or passwords here: when the task needs one, you type it yourself on the official page, right when I ask."
         : "Por tu seguridad borré ese dato del chat. Nunca mandes tarjetas, números de Seguro Social ni contraseñas aquí: cuando el trámite lo necesite, lo escribes tú en la página oficial, justo cuando te lo pida."
     );
+  }
+  // With the assistant off (the owner is answering), Sevrii itself reminds the
+  // customer once per chat.
+  if (offHit && !conv.aiEnabled) {
+    const prev = await listConvMessages(conv.id, 0, 60);
+    if (!prev.some((m) => m.role === "ai" && m.content.startsWith(PAY_INSIDE_MARK))) await addConvMessage(conv.id, "ai", payInsideNotice(b.site.lang === "en"));
   }
   const history = await listConvMessages(conv.id, 0, 40);
   const hadContact = Boolean(conv.phone || conv.email);
@@ -552,13 +567,20 @@ export async function openInboxConversationAction(id: string, afterSeq = 0, mark
   return { ok: true, messages: (await listConvMessages(conv.id, Math.max(0, afterSeq), 200)).map(pub) };
 }
 
-export async function ownerReplyAction(id: string, text: string): Promise<{ ok: boolean; messages: ChatMsg[] }> {
+export async function ownerReplyAction(id: string, text: string): Promise<{ ok: boolean; messages: ChatMsg[]; error?: "offplatform" }> {
   const b = await ownerBusiness();
   if (!b) return { ok: false, messages: [] };
   const conv = await getConversationForBusiness(b.id, clean(id, 64));
   const body = clean(text, 2000);
   if (!conv || !body) return { ok: false, messages: [] };
   if (!(await allow(`ochat:${b.id}`, 120, 10 * 60))) return { ok: false, messages: [] };
+  // Every charge goes through Sevrii: a message asking for Zelle, cash, a bank
+  // account or "pay me directly" isn't sent, and Sevrii notes it.
+  const offHit = detectOffPlatform(body);
+  if (offHit) {
+    await recordFlag({ businessId: b.id, conversationId: conv.id, source: "owner", term: offHit.term, snippet: body }).catch(() => {});
+    if (blocks(offHit, body)) return { ok: false, messages: [], error: "offplatform" };
+  }
   // The owner takes over first, so an answer the assistant is still writing is dropped.
   await updateConversation(conv.id, { aiEnabled: false, handoff: false });
   await addConvMessage(conv.id, "owner", body);

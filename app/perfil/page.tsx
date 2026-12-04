@@ -6,6 +6,9 @@ import { googleReady } from "@/lib/google";
 import CustomerLogin from "@/components/CustomerLogin";
 import LangToggle from "@/components/LangToggle";
 import { LogoutButton, NameEdit, RemoveButton } from "./ProfileBits";
+import ClaimButton from "./ClaimButton";
+import { CLAIM_DAYS, claimsForCustomer } from "@/lib/offPlatform";
+import { PAY_INSIDE } from "@/lib/payInside";
 import "@/app/pay/[id]/pay.css";
 import "./perfil.css";
 
@@ -102,7 +105,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const { cart, purchases } = await customerProfile(customer.id);
+  const [{ cart, purchases }, claims] = await Promise.all([customerProfile(customer.id), claimsForCustomer(customer.id).catch(() => [])]);
+  // The latest claim on each purchase (Sevrii Guarantee).
+  const claimOf = new Map<string, string>();
+  for (const c of claims) if (!claimOf.has(c.sessionId)) claimOf.set(c.sessionId, c.status);
+  const claimLabel = (s: string) =>
+    lang === "en" ? (s === "open" ? "Claim under review" : s === "refunded" ? "Refunded by Sevrii" : "Claim closed") : s === "open" ? "Reclamo en revisión" : s === "refunded" ? "Reembolsado por Sevrii" : "Reclamo cerrado";
+  const inTime = (iso: string) => Date.now() - new Date(iso).getTime() <= CLAIM_DAYS * 86400000;
+  const P = PAY_INSIDE[lang];
   const shown = customer.name || customer.email.split("@")[0];
 
   return (
@@ -128,6 +138,20 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <NameEdit name={customer.name} lang={lang} />
             <LogoutButton label={t.logout} />
           </div>
+        </section>
+
+        {/* Every payment inside Sevrii: what it gives the customer. */}
+        <section className="pf-card pf-guarantee">
+          <h2>🛡️ {P.customerTitle}</h2>
+          <ul className="pf-benefits">
+            {P.customer.map(([b, d]) => (
+              <li key={b}>
+                <b>{b}</b>
+                <span>{d}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="pf-warn">{P.customerWarn}</p>
         </section>
 
         <section className="pf-card" id="carrito">
@@ -187,6 +211,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                     <a href={`/site/${p.business.slug}`} className="pf-link">
                       {t.see}
                     </a>
+                    {claimOf.has(p.id) ? (
+                      <span className={`pf-claim-state ${claimOf.get(p.id)}`}>{claimLabel(claimOf.get(p.id) || "")}</span>
+                    ) : inTime(p.at) ? (
+                      <ClaimButton sessionId={p.id} lang={lang} />
+                    ) : null}
                   </div>
                 </li>
               ))}

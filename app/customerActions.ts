@@ -7,6 +7,10 @@ import { getPaymentLink } from "@/lib/db";
 import { emailReady, sendEmail, simpleEmail } from "@/lib/email";
 import { getLang } from "@/lib/lang";
 import { siteUrl } from "@/lib/billing";
+import { CLAIM_REASONS, openClaim, type ClaimReason } from "@/lib/offPlatform";
+import { notifyAdmins } from "@/lib/notify";
+import { getBusinessById, getUserById } from "@/lib/db";
+import { after } from "next/server";
 
 // The customer (the person hiring a service) signs in with a 6-digit code sent
 // to their email: no password. What they tapped "Pagar" on goes to their cart.
@@ -88,4 +92,45 @@ export async function removeCartItemAction(linkId: string): Promise<{ ok: boolea
 
 export async function customerLogoutAction(): Promise<void> {
   await signOutCustomer();
+}
+
+export type ClaimResult = { ok: boolean; error?: "signin" | "reason" | "late" | "open" | "rate" | "failed" };
+
+// Sevrii Guarantee: the customer opens a claim on a purchase (within 30 days).
+// Sevrii reviews it in its internal panel and can refund them; the business is
+// told by email.
+export async function openClaimAction(input: { sessionId: string; reason: string; details: string }): Promise<ClaimResult> {
+  const c = await currentCustomer();
+  if (!c) return { ok: false, error: "signin" };
+  const reason = String(input.reason || "") as ClaimReason;
+  if (!(CLAIM_REASONS as readonly string[]).includes(reason)) return { ok: false, error: "reason" };
+  const details = String(input.details ?? "").replace(/\u0000/g, "").trim().slice(0, 2000);
+  if (reason === "other" && details.length < 5) return { ok: false, error: "reason" };
+  if (!(await allow(`claim:${c.id}`, 5, 24 * 60 * 60))) return { ok: false, error: "rate" };
+  const sessionId = String(input.sessionId || "").slice(0, 255);
+  if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(sessionId)) return { ok: false, error: "failed" };
+  const r = await openClaim({ sessionId, customerId: c.id, reason, details }).catch(() => null);
+  if (!r) return { ok: false, error: "failed" };
+  if (!r.ok) return { ok: false, error: r.error === "late" ? "late" : r.error === "open" ? "open" : "failed" };
+  const amount = `$${(r.amountCents / 100).toFixed(2)}`;
+  const who = `${c.name || c.email} (${c.email})`;
+  after(async () => {
+    const b = await getBusinessById(r.businessId).catch(() => undefined);
+    await notifyAdmins(`Garantía Sevrii: reclamo nuevo · ${b?.name || r.businessId}`, `${who} abrió un reclamo por "${r.title}" (${amount}).\nMotivo: ${reason}\n${details}\n\nRevísalo en ${siteUrl()}/admin/confianza`);
+    const owner = b ? await getUserById(b.userId).catch(() => undefined) : undefined;
+    if (b && owner?.email) {
+      const es = b.site.lang !== "en";
+      const { html, text } = simpleEmail({
+        title: es ? "Un cliente abrió un reclamo de Garantía Sevrii" : "A customer opened a Sevrii Guarantee claim",
+        intro: es
+          ? `${c.name || "Tu cliente"} abrió un reclamo por “${r.title}” (${amount}). Sevrii lo va a revisar. Si quieres darnos tu versión o ya lo resolviste con tu cliente, responde este correo.`
+          : `${c.name || "Your customer"} opened a claim for “${r.title}” (${amount}). Sevrii will review it. To give us your side, or if you already solved it with your customer, reply to this email.`,
+        button: es ? "Ver tus conversaciones" : "See your conversations",
+        url: `${siteUrl()}/dashboard?view=chats`,
+        outro: es ? "Si Sevrii aprueba el reembolso, sale de tu cuenta de Stripe (la comisión de Sevrii también se devuelve)." : "If Sevrii approves the refund, it comes from your Stripe account (Sevrii's fee is returned too).",
+      });
+      await sendEmail(owner.email, es ? `Reclamo de un cliente · ${r.title}` : `Customer claim · ${r.title}`, html, text);
+    }
+  });
+  return { ok: true };
 }

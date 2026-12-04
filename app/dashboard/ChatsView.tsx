@@ -215,6 +215,8 @@ export default function ChatsView({ businessId, published, onStore }: { business
   }
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [draft, setDraft] = useState("");
+  // The owner tried to send "Zelle / cash / pay me directly": not sent.
+  const [offWarn, setOffWarn] = useState(false);
   const [busy, setBusy] = useState(false);
   // "Cobrar": a payment link for this customer, made and sent from the chat.
   const [pay, setPay] = useState<{ title: string; amount: string; busy: boolean; error: string; url: string; aff: boolean; copied: boolean } | null>(null);
@@ -284,6 +286,7 @@ export default function ChatsView({ businessId, published, onStore }: { business
     setBusy(true);
     try {
       const res = await ownerReplyAction(openId, draft);
+      setOffWarn(res.error === "offplatform");
       if (res.ok && openRef.current === openId) {
         setMsgs(res.messages);
         lastSeq.current = res.messages.length ? res.messages[res.messages.length - 1].seq : 0;
@@ -669,6 +672,13 @@ export default function ChatsView({ businessId, published, onStore }: { business
                             </button>
                           </span>
                         )}
+                      </div>
+                    )}
+                    {offWarn && (
+                      <div className="mb-2 rounded-2xl px-4 py-3 text-[13.5px] leading-relaxed" style={{ background: "#FEF2F2", color: "#991B1B", boxShadow: "inset 0 0 0 1px rgba(153,27,27,.15)" }} role="alert">
+                        {lang === "es"
+                          ? "No se envió: en Sevrii todos los cobros se hacen con tus links de pago de Sevrii. Pedir Zelle, Cash App, efectivo, transferencia o un pago directo no está permitido y puede suspender tu cuenta. Usa “Cobrar a este cliente”."
+                          : "Not sent: on Sevrii every charge goes through your Sevrii payment links. Asking for Zelle, Cash App, cash, a transfer or a direct payment isn't allowed and can get your account suspended. Use “Charge this customer”."}
                       </div>
                     )}
                     <form

@@ -10,6 +10,7 @@ import ReviewForm from "@/app/reviews/ReviewForm";
 import CustomerLogin from "@/components/CustomerLogin";
 import CustomerName from "@/components/CustomerName";
 import { googleReady } from "@/lib/google";
+import { PAY_INSIDE } from "@/lib/payInside";
 import { addToCart, removeFromCart } from "@/lib/customerAccount";
 import PayWho from "./PayWho";
 import "@/app/reviews/reviews.css";
@@ -209,6 +210,21 @@ export default async function PayPage({
               />
             )}
             <p className="pay-secure">🔒 {t.secure}</p>
+            {/* Paying here (and only here) is what protects the customer. */}
+            <div className="pay-protect">
+              <strong>🛡️ {PAY_INSIDE[lang].customerBadge}</strong>
+              <ul>
+                {PAY_INSIDE[lang].customer.slice(0, 3).map(([b, d]) => (
+                  <li key={b}>
+                    <b>{b}.</b> {d}
+                  </li>
+                ))}
+              </ul>
+              <p>
+                {PAY_INSIDE[lang].customerWarn}{" "}
+                {business && <a href={`/report/${business.slug}?motivo=pago`}>{lang === "en" ? "Report" : "Reportar"}</a>}
+              </p>
+            </div>
           </>
         ) : (
           <div className="pay-done">

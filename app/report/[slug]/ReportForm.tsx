@@ -4,9 +4,9 @@ import { useState, useTransition } from "react";
 import { reportPageAction } from "@/app/actions";
 import { STORE_TEXT } from "@/lib/storeI18n";
 
-export default function ReportForm({ slug, lang }: { slug: string; lang: "es" | "en" }) {
+export default function ReportForm({ slug, lang, initial = "fraud" }: { slug: string; lang: "es" | "en"; initial?: string }) {
   const t = STORE_TEXT[lang].report;
-  const [reason, setReason] = useState("fraud");
+  const [reason, setReason] = useState(initial);
   const [details, setDetails] = useState("");
   const [state, setState] = useState<"idle" | "done" | "rate">("idle");
   const [pending, start] = useTransition();

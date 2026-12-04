@@ -11,6 +11,7 @@ import { limitsFor } from "@/lib/billing";
 import { getCurrentUser } from "@/lib/session";
 import { currentCustomer } from "@/lib/customers";
 import { cartCount } from "@/lib/customerAccount";
+import { PAY_INSIDE } from "@/lib/payInside";
 import { previewOk } from "@/lib/preview";
 import { allow, clientIp } from "@/lib/guard";
 import { JOB_SITE_TEXT, STORE_TEXT } from "@/lib/storeI18n";
@@ -840,6 +841,23 @@ export default async function PublicBusinessPage({
               chatOnly={!onTop("packages")}
               labels={{ chooseLabel: t.chooseLabel, selected: t.selected, priceOnRequest: t.priceOnRequest, payNow: t.payNow }}
             />
+            {/* Every payment inside Sevrii: why it protects the customer. */}
+            {payLinks.length > 0 && !editing && (
+              <div className="safe-pay">
+                <span className="safe-pay-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
+                </span>
+                <div>
+                  <strong>{PAY_INSIDE[site.lang].customerBadge}</strong>
+                  <p>
+                    {site.lang === "en"
+                      ? "Pay only here: Sevrii Guarantee, your receipt and a verified review. Asked to pay by Zelle, cash or transfer? "
+                      : "Paga solo aquí: Garantía Sevrii, tu recibo y tu reseña verificada. ¿Te piden pagar por Zelle, efectivo o transferencia? "}
+                    <a href={`/report/${business.slug}?motivo=pago`}>{site.lang === "en" ? "Report it" : "Repórtalo"}</a>
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
         </section>

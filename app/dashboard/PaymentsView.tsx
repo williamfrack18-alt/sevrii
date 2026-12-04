@@ -1,6 +1,7 @@
 "use client";
 
 import SevriiLoader from "@/components/SevriiLoader";
+import { InPersonQR, PayInsideCard } from "./PayInside";
 import { useEffect, useMemo, useState } from "react";
 import { cachedView, loadView, putView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
@@ -272,6 +273,12 @@ export default function PaymentsView({ business, services, onPlans }: { business
           </div>
         </div>
       )}
+      {/* Every charge inside Sevrii: the rule and its benefits. */}
+      {!ready && !embedOpen && (
+        <div className="mt-6">
+          <PayInsideCard lang={lang} />
+        </div>
+      )}
       </div>
     </div>
   );
@@ -324,6 +331,13 @@ function ReadyView({
   const total = useMemo(() => state.payments.reduce((s, p) => s + p.amountCents, 0), [state.payments]);
   const quick = useMemo(() => suggestedLinks(business, services, lang === "es"), [business, services, lang]);
   const have = new Set(state.links.map((l) => l.title.trim().toLowerCase()));
+  const origin = (() => {
+    try {
+      return state.links[0] ? new URL(state.links[0].url).origin : "https://www.sevrii.com";
+    } catch {
+      return "https://www.sevrii.com";
+    }
+  })();
   const toMake = quick.filter((q) => !have.has(q.title.trim().toLowerCase()));
   const [makingAll, setMakingAll] = useState(false);
 
@@ -413,6 +427,9 @@ function ReadyView({
           <StripeBanner publishableKey={state.publishableKey} businessId={business.id} lang={lang} />
         </div>
       )}
+      <div className="mb-8">
+        <PayInsideCard lang={lang} />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-8">
         {/* New link */}
@@ -524,6 +541,17 @@ function ReadyView({
               ))}
             </ul>
           )}
+
+          {/* In person: a QR to pay inside Sevrii (the page, or one link). */}
+          <div className="mb-10">
+            <InPersonQR
+              lang={lang}
+              items={[
+                { key: "page", label: lang === "es" ? "Mi página" : "My page", url: `${origin}/site/${business.slug}` },
+                ...state.links.filter((l) => l.active).slice(0, 8).map((l) => ({ key: l.id, label: `${l.title} · ${usd(l.amountCents)}`, url: l.url })),
+              ]}
+            />
+          </div>
 
           {/* Payments */}
           <div className="flex items-baseline justify-between gap-3 mb-3">

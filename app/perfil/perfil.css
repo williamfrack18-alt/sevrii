@@ -56,3 +56,23 @@
 .pf .lang-toggle { border-color: rgba(10, 10, 10, 0.16); color: #0A0A0A; background: #fff; }
 .pf .lang-toggle:hover { background: rgba(10, 10, 10, 0.05); }
 .pf .lang-toggle .lt-opt.on { background: #0A0A0A; color: #fff; }
+
+.pf-guarantee { background: #F0FDF4; box-shadow: inset 0 0 0 1px rgba(21, 128, 61, 0.16); }
+.pf-benefits { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.pf-benefits li { display: flex; flex-direction: column; gap: 3px; }
+.pf-benefits b { font-size: 14.5px; color: #14532D; }
+.pf-benefits span { font-size: 13px; line-height: 1.5; color: #166534; }
+.pf-warn { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: #3f6212; }
+.pf-claim { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 14px; border-radius: 16px; background: #FAFAF9; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.08); }
+.pf-claim strong { font-size: 14.5px; }
+.pf-claim p { margin: 0; font-size: 13px; line-height: 1.5; color: #52525B; }
+.pf-claim .pay-input { font-size: 15px; padding: 10px 12px; }
+.pf-claim-msg { color: #14532D !important; font-weight: 600; }
+.pf-claim-actions { display: flex; align-items: center; gap: 12px; }
+.pf-claim-state { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #FEF3C7; color: #92400E; white-space: nowrap; }
+.pf-claim-state.refunded { background: #DCFCE7; color: #15803D; }
+.pf-claim-state.closed { background: #F4F4F5; color: #52525B; }
+.pf-row-end:has(.pf-claim) { flex-wrap: wrap; }
+.pf-row:has(.pf-claim) { flex-wrap: wrap; }
+.pf-row:has(.pf-claim) .pf-row-end { width: 100%; padding-left: 62px; justify-content: flex-start; flex-wrap: wrap; }
+.pf-claim-msg.err { color: #B42318 !important; }

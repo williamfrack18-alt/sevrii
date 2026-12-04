@@ -79,11 +79,13 @@ const PAID_STATUSES = new Set(["active", "trialing", "past_due"]);
 // Stripe retries the card; after that the account is treated as free.
 const PAST_DUE_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
 
-type PlanFields = Pick<UserRow, "plan" | "planStatus" | "planRenewsAt">;
+type PlanFields = Pick<UserRow, "plan" | "planStatus" | "planRenewsAt"> & { suspendedAt?: string | null };
 
 // The plan an account is really on right now.
 export function effectivePlan(user: Who & PlanFields): PlanId {
   if (isAdmin(user)) return "team";
+  // Suspended by Sevrii (e.g. charging outside Sevrii): nothing published, no payments.
+  if (user.suspendedAt) return "free";
   const plan = (user.plan || "free") as PlanId;
   if (plan === "free" || !PLANS[plan]) return "free";
   if (!PAID_STATUSES.has(user.planStatus || "")) return "free";

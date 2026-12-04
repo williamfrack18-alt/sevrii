@@ -508,6 +508,10 @@ async function migrate(): Promise<void> {
       // The owner's language: the whole dashboard, the chats and what the
       // marketing agent writes them follow it (not the landing they browsed).
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT`;
+      // Suspended by Sevrii (e.g. charging customers outside Sevrii): pages
+      // offline, no payments, no panel (see lib/offPlatform.ts).
+      await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS "suspendedAt" TIMESTAMPTZ`;
+      await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS "suspendReason" TEXT`;
       // A service agent's cases: the task it carries out for one customer, with
       // its file (steps, documents, status, verified result) in the chat.
       await sql`
@@ -790,6 +794,8 @@ export type UserRow = {
   affAccountId?: string | null;
   affPayStatus?: string;
   lang?: string | null;
+  suspendedAt?: string | null;
+  suspendReason?: string | null;
 };
 
 export async function createUser(
@@ -1224,6 +1230,7 @@ export type MarketplaceRow = {
   googleSub: string | null;
   emailVerifiedAt: string | null;
   planRenewsAt: string | null;
+  suspendedAt?: string | null;
   serviceName: string | null;
   servicePrice: string | null;
   category: string;
@@ -1240,7 +1247,7 @@ export async function listMarketplaceRows(limit = 300): Promise<MarketplaceRow[]
   await ensureSchema();
   const rows = (await sql`
     SELECT b.id, b.slug, b.name, b.city, b.site, jsonb_build_object('profile', b.plan->'profile') AS "businessPlan", b."marketCategory", b.category,
-           u.email, u.plan, u."planStatus", u."planRenewsAt", u."googleSub", u."emailVerifiedAt",
+           u.email, u.plan, u."planStatus", u."planRenewsAt", u."googleSub", u."emailVerifiedAt", u."suspendedAt",
            s.name AS "serviceName", s.price AS "servicePrice",
            COALESCE((b."serviceAgent"->>'enabled')::boolean, false) AS "agentOn",
            b."serviceAgent"->'offers' AS "agentOffers",

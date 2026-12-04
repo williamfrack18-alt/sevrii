@@ -141,7 +141,7 @@ export async function marketplaceListings(visitor: Visitor | null = null, lang: 
   const saves: Promise<void>[] = [];
   for (const r of rows) {
     // Only owners whose plan still includes publishing (cancelled plans drop out).
-    if (!PLANS[effectivePlan({ email: r.email, plan: r.plan ?? undefined, planStatus: r.planStatus ?? undefined, googleSub: r.googleSub, emailVerifiedAt: r.emailVerifiedAt, planRenewsAt: r.planRenewsAt })].limits.canPublish) continue;
+    if (!PLANS[effectivePlan({ email: r.email, plan: r.plan ?? undefined, planStatus: r.planStatus ?? undefined, googleSub: r.googleSub, emailVerifiedAt: r.emailVerifiedAt, planRenewsAt: r.planRenewsAt, suspendedAt: r.suspendedAt })].limits.canPublish) continue;
     let category = r.marketCategory;
     if (!isMarketCategory(category)) {
       // Pages published before the marketplace existed: place them once by keywords.

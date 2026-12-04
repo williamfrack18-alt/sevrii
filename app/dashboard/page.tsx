@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Suspended from "./Suspended";
 import { cookies } from "next/headers";
 import { getLang } from "@/lib/lang";
 import { agentAreaGreeting, storeGreeting } from "@/lib/storeAgent";
@@ -24,6 +25,8 @@ export default async function DashboardPage({
 }) {
   let user = await getCurrentUser();
   if (!user) redirect("/login");
+  // Suspended by Sevrii (e.g. charging outside Sevrii): no panel.
+  if (user.suspendedAt) return <Suspended lang={(await getLang()) === "en" ? "en" : "es"} reason={user.suspendReason ?? null} />;
   // Someone who only wants to be an affiliate (no project) lands on that panel.
   if (!user.business) redirect((await cookies()).get("sevrii_path")?.value === "affiliate" ? "/panel-afiliado" : "/start");
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { afterAuthPath, BUY_COOKIE, NEXT_COOKIE } from "@/lib/buyIntent";
+import { recordFlag } from "@/lib/offPlatform";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { sendWelcomeEmail } from "@/lib/notify";
@@ -302,7 +303,7 @@ export async function trackWhatsappClickAction(businessId: string) {
 }
 
 // ---------- "Report this page" (public, no auth) ----------
-const REPORT_REASONS = ["fraud", "fake", "impersonation", "illegal", "other"] as const;
+const REPORT_REASONS = ["offplatform", "fraud", "fake", "impersonation", "illegal", "other"] as const;
 
 export async function reportPageAction(
   slug: string,
@@ -314,6 +315,8 @@ export async function reportPageAction(
   const business = await getBusinessBySlug(String(slug || "").slice(0, 120));
   if (!business) return { ok: false, error: "invalid" };
   await createPageReport(business.id, reason, String(details || "").trim().slice(0, 2000) || null);
+  // "Me pidió pagar por fuera de Sevrii": also counts in Sevrii's internal panel.
+  if (reason === "offplatform") await recordFlag({ businessId: business.id, source: "report", term: "reporte", snippet: String(details || "").trim().slice(0, 400) }).catch(() => {});
   console.warn("[report] page reported", business.slug, reason);
   return { ok: true };
 }
