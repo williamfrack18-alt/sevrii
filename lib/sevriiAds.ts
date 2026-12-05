@@ -6,6 +6,7 @@ import { graph, MetaError } from "./meta";
 import { stripe } from "./payments";
 import { isOurBlob } from "./site";
 import { detectSpecialCategory } from "./marketing";
+import { detectOffPlatform } from "./offPlatform";
 
 // "Publicidad con Sevrii": the owner (usually through Claude) orders an ad,
 // pays Sevrii the budget plus Sevrii's fee, a Sevrii admin approves it, and
@@ -166,6 +167,8 @@ export function screenAd(text: string): { flags: string[]; special: string } {
   if (special !== "none") flags.push(`Categoría especial de Meta: ${special}`);
   if (/[A-ZÁÉÍÓÚÑ]{12,}/.test(text)) flags.push("Muchas mayúsculas");
   if ((text.match(/!/g) || []).length > 4) flags.push("Demasiados signos de exclamación");
+  // Sevrii's rule: customers pay only through Sevrii's links, never outside.
+  if (detectOffPlatform(text)) flags.push("Pide pagar o contactar fuera de Sevrii (Zelle, efectivo, transferencia…): en Sevrii todos los pagos van por sus links");
   return { flags, special };
 }
 

@@ -351,8 +351,17 @@ const TOOLS: Tool[] = [
       if (current.length >= 30) throw new ToolError("This page already has 30 packages (the maximum).");
       if (!(await allow(`mcp:svc:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
       await addService(b.id, name, price, description || undefined, current.length);
+      // The first package may complete the fixed top: then the page gets created.
+      let note = "";
+      const created = Boolean(b.site.start) || Boolean(b.published);
+      if (!created) {
+        if (b.site.headline && b.pitch) {
+          await mergeBusinessSite(b.id, b.site, { start: "ready", design: "classic", hidden: [] } as never);
+          note = " The page is now created with Sevrii's template.";
+        } else note = ` The page isn't created yet: it still needs ${[!b.site.headline && "a title", !b.pitch && "a description"].filter(Boolean).join(" and ")} (set_page_top).`;
+      }
       refresh(b);
-      return `Added "${name}" (${price}) to ${b.name}.`;
+      return `Added "${name}" (${price}) to ${b.name}.${note}`;
     },
   },
   {
