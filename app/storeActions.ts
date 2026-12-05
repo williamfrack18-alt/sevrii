@@ -20,7 +20,7 @@ import {
   type BusinessRow,
   type ServiceRow,
 } from "@/lib/db";
-import { isOurBlob, ownsBlob, LIMITS, normalizePhone, publishGaps, startLayout, START_MODES, type PageDesign, type PublishGap, type SiteData } from "@/lib/site";
+import { isOurBlob, ownsBlob, LIMITS, normalizePhone, publishGaps, startLayout, START_MODES, type CustomSection, type FaqItem, type PageDesign, type Point, type PublishGap, type SiteData } from "@/lib/site";
 import { pageMatchesPlan, planReadyForStore } from "@/lib/planToStore";
 import { allow, LIMITS as RATE } from "@/lib/guard";
 import { addChatMessage, listChatMessages } from "@/lib/db";
@@ -459,14 +459,71 @@ export async function chooseStartAction(mode: string, design?: string): Promise<
 // before with uploadStoreImageAction / setStoreVideoAction), at least one
 // package with its price, and the offer (or "no offer"). The first screen is
 // Sevrii's fixed template; the sections below are built later with the chat.
+// The persuasive cards below the fixed top, filled in by the owner (no AI).
+// Each card is a fixed layout; an empty card doesn't show on the page.
+export type PageCardsInput = {
+  features: string[];
+  steps: { title: string; text: string }[];
+  faq: { q: string; a: string }[];
+  cards: { key: (typeof FORM_CARDS)[number]["key"]; eyebrow: string; title: string; intro: string; items: { title: string; text: string; other?: string }[] }[];
+};
+
 export type CreatePageInput = {
   name: string;
   headline: string;
   pitch: string;
   mainPhoto: string;
-  packages: { name: string; price: string; description: string; imageUrl?: string }[];
+  packages: { id?: string; name: string; price: string; description: string; imageUrl?: string }[];
   offer: null | { label: string; oldPrice: string; newPrice: string; endsAt: string };
+  sections?: PageCardsInput;
 };
+
+// The fixed cards of the form, their layout and where each sits on the page.
+const FORM_CARDS = [
+  { key: "pains", layout: "problem_solution", place: "top" },
+  { key: "forwho", layout: "checklist", place: "services" },
+  { key: "includes", layout: "cards", place: "services" },
+  { key: "compare", layout: "compare", place: "photos" },
+  { key: "guarantee", layout: "guarantee", place: "steps" },
+  { key: "about", layout: "text", place: "faq" },
+] as const;
+
+// Merges the form's cards into the page's sections: a card keeps its place in
+// the list (or takes over a section of the same layout Claude made), an empty
+// card is removed, and every other section stays as it is.
+function mergeFormCards(current: CustomSection[], cards: PageCardsInput["cards"]): CustomSection[] {
+  let list = [...current];
+  for (const spec of FORM_CARDS) {
+    const card = cards.find((c) => c?.key === spec.key);
+    if (!card) continue;
+    const at = list.findIndex((x) => x.id === spec.key);
+    const adopt = at >= 0 ? at : list.findIndex((x) => x.layout === spec.layout && !FORM_CARDS.some((f) => f.key === x.id));
+    const items = (Array.isArray(card.items) ? card.items : [])
+      .map((it) => ({ title: clip(it?.title, LIMITS.itemTitle), text: clip(it?.text, LIMITS.itemText), other: clip(it?.other, LIMITS.itemOther) }))
+      .filter((it) => it.title || it.text)
+      .slice(0, LIMITS.sectionItems);
+    const intro = clip(card.intro, spec.layout === "text" ? LIMITS.sectionText : LIMITS.sectionIntro);
+    const hasContent = spec.layout === "text" || spec.layout === "guarantee" ? Boolean(intro || items.length) : items.length > 0;
+    if (!hasContent) {
+      if (adopt >= 0) list = list.filter((_, i) => i !== adopt);
+      continue;
+    }
+    const prev = adopt >= 0 ? list[adopt] : null;
+    const next: CustomSection = {
+      id: prev?.id ?? spec.key,
+      layout: spec.layout,
+      place: prev?.place ?? spec.place,
+      eyebrow: clip(card.eyebrow, LIMITS.sectionEyebrow),
+      title: clip(card.title, LIMITS.sectionTitle),
+      intro,
+      items,
+      hidden: prev?.hidden ?? false,
+    };
+    if (adopt >= 0) list[adopt] = next;
+    else list.push(next);
+  }
+  return list;
+}
 export type CreatePageResult =
   | { ok: true; business: BusinessRow; services: ServiceRow[]; messages: { id: string; role: string; content: string }[] }
   | { ok: false; missing: ("headline" | "pitch" | "photo" | "packages" | "offer")[] };
@@ -479,6 +536,7 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   const pitch = clip(input?.pitch, LIMITS.pitch);
   const packages = (Array.isArray(input?.packages) ? input.packages : [])
     .map((p) => ({
+      id: typeof p?.id === "string" ? p.id : "",
       name: clip(p?.name, LIMITS.serviceName),
       price: clip(p?.price, LIMITS.servicePrice),
       description: clip(p?.description, LIMITS.serviceDescription),
@@ -508,25 +566,42 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   // The main photo goes first in the gallery.
   const main = String(input?.mainPhoto || "");
   const gallery = main && fresh0.site.gallery.includes(main) ? [main, ...fresh0.site.gallery.filter((g) => g !== main)] : fresh0.site.gallery;
+  const wasCreated = Boolean(fresh0.site.start) || Boolean(fresh0.published);
+  // The cards below the fixed top (only when the form sent them).
+  const cards = input?.sections;
+  const below: Partial<SiteData> = {};
+  if (cards && typeof cards === "object") {
+    below.features = (Array.isArray(cards.features) ? cards.features : []).map((f) => clip(f, LIMITS.feature)).filter(Boolean).slice(0, LIMITS.features);
+    below.steps = (Array.isArray(cards.steps) ? cards.steps : []).map((x) => ({ title: clip(x?.title, LIMITS.pointTitle), text: clip(x?.text, LIMITS.pointText) })).filter((x) => x.title || x.text).slice(0, LIMITS.steps) as Point[];
+    below.faq = (Array.isArray(cards.faq) ? cards.faq : []).map((x) => ({ q: clip(x?.q, LIMITS.faqQ), a: clip(x?.a, LIMITS.faqA) })).filter((x) => x.q && x.a).slice(0, LIMITS.faq) as FaqItem[];
+    below.sections = mergeFormCards(fresh0.site.sections, Array.isArray(cards.cards) ? cards.cards : []);
+  }
   await mergeBusinessSite(business.id, fresh0.site, {
     headline,
     offer,
     gallery,
-    start: "ready",
+    start: wasCreated ? fresh0.site.start || "ready" : "ready",
     design: "classic",
-    hidden: [],
-    // Saying "no offer" here is an answer: the chat doesn't push one again.
+    // Editing later keeps the sections the owner hid.
+    hidden: wasCreated ? fresh0.site.hidden : [],
+    // Saying "no offer" here is an answer: it isn't pushed again.
     declined: offer ? fresh0.site.declined.filter((d) => d !== "offer") : [...new Set([...fresh0.site.declined, "offer"])],
+    ...below,
   });
-  // The packages typed here are the page's packages (a second submit replaces them).
+  // The packages typed here are the page's packages: the ones that already
+  // exist are updated in place (they keep their photo, star and tag), new ones
+  // are added and the ones taken out are removed.
   const current = await listServices(business.id);
-  for (const s of current) await deleteService(s.id);
-  for (const [i, p] of packages.entries()) await addService(business.id, p.name, p.price, p.description || undefined, i, p.imageUrl || undefined);
+  const keep = new Set<string>();
+  for (const [i, p] of packages.entries()) {
+    const existing = p.id ? current.find((x) => x.id === p.id) : undefined;
+    if (existing) {
+      keep.add(existing.id);
+      await updateService(existing.id, { name: p.name, price: p.price, description: p.description || null, sortOrder: i, ...(p.imageUrl ? { imageUrl: p.imageUrl } : {}) });
+    } else await addService(business.id, p.name, p.price, p.description || undefined, i, p.imageUrl || undefined);
+  }
+  for (const s of current) if (!keep.has(s.id)) await deleteService(s.id);
 
-  const done = es
-    ? "¡Tu página está creada! Arriba ya tiene tu foto, tu título, tu descripción, tus paquetes con precio" + (offer ? ", tu oferta" : "") + " y el chat para que te escriban. Ahora armemos las secciones de abajo para que venda más: dime cómo trabajas, qué incluye tu servicio o qué preguntas te hacen tus clientes, y yo escribo el texto. También puedes subirme más fotos o un video con el botón +."
-    : "Your page is created! The top already has your photo, title, description, packages with prices" + (offer ? ", your offer" : "") + " and the chat so customers can write to you. Now let's build the sections below so it sells more: tell me how you work, what your service includes or what customers usually ask, and I'll write the copy. You can also send me more photos or a video with the + button.";
-  await addChatMessage(business.id, "store", "ai", done);
   const fresh = (await getBusinessById(business.id))!;
   refresh(fresh.slug);
   return { ok: true, business: fresh, services: await listServices(business.id), messages: await listChatMessages(business.id, "store") };

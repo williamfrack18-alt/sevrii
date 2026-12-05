@@ -97,6 +97,8 @@ export default function StoreView({
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [menu, setMenu] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  // Editing the page's content: the same form as when it was created (no AI).
+  const [formOpen, setFormOpen] = useState(false);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin === window.location.origin && e.data?.type === "sevrii-edit-done") {
@@ -221,6 +223,26 @@ export default function StoreView({
       />
     );
 
+  if (formOpen)
+    return (
+      <CreatePage
+        mode="edit"
+        business={business}
+        services={services}
+        lang={lang}
+        onCancel={() => setFormOpen(false)}
+        onDone={(res) => {
+          onUpdated(
+            toClientBusiness(res.business),
+            res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))
+          );
+          setFormOpen(false);
+          setPane("preview");
+          bump();
+        }}
+      />
+    );
+
   const isAgent = business.plan.mode === "agent" || Boolean(business.serviceAgent.name);
   // Empleo pages aren't listed in the marketplace (shared by link).
   const category = business.site.kind === "job" ? "" : business.marketCategory ? (es ? business.marketCategory : MARKET_CATEGORY_EN[business.marketCategory as MarketCategory] ?? business.marketCategory) : "";
@@ -229,55 +251,19 @@ export default function StoreView({
     <div className="chat-screen h-[calc(100dvh-var(--hdr))] md:h-screen flex flex-col">
       {/* No title line: the chat fills the screen beside the preview (the
           project and the section are already in the side menu). */}
-      {/* Phones: one button switches between the chat and the preview */}
-      <div className="md:hidden shrink-0 px-2 pt-2 pb-2">
-        <div className="grid grid-cols-2 p-1 rounded-full bg-white" role="tablist" aria-label={es ? "Chat o vista previa" : "Chat or preview"}>
-          {(["chat", "preview"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="tab"
-              aria-selected={pane === k}
-              onClick={() => setPane(k)}
-              className="h-9 rounded-full text-[14px] font-semibold"
-              style={pane === k ? { background: INK, color: "#fff" } : { color: INK }}
-            >
-              {k === "chat" ? "Chat" : es ? "Vista previa" : "Preview"}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="flex-1 min-h-0 flex">
-        {/* The chat: a narrow column */}
-        <section className={`${pane === "chat" ? "flex" : "hidden"} md:flex flex-col min-h-0 w-full md:w-[340px] lg:w-[380px] shrink-0`} aria-label="Chat">
-          {/* The same page, done by Claude (with Sevrii connected) instead of by hand. */}
-          <div className="shrink-0 px-2 md:pl-3 md:pr-1 pt-2 md:pt-3">
-            <ClaudeAssist lang={lang} variant="store" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
-          </div>
-          <StoreChat
-            onPlans={onPlans}
-            onGo={(to) => (to === "marketing" ? onMarketing?.() : to === "payments" ? onPayments?.() : onChats?.())}
-            business={business}
-            onBusiness={(b) => {
-              onUpdated(b, services);
-              bump();
-            }}
-            sync={sync}
-            greeting={greeting}
-            chips={chips}
-            pickKey={pickKey}
-            initialMessages={initialMessages}
-            onMessages={onMessages}
-            onUpdated={(b, s) => {
-              onUpdated(b, s);
-              bump();
-            }}
-          />
-        </section>
-
         {/* The page itself, big, as it is right now */}
-        <section className={`${pane === "preview" ? "flex" : "hidden"} md:flex flex-1 min-w-0 min-h-0 flex-col px-2 md:pl-0 md:pr-4 md:pt-4 pb-2 md:pb-4`} aria-label={es ? "Vista previa de tu página" : "Preview of your page"}>
+        <section className="flex flex-1 min-w-0 min-h-0 flex-col gap-2 px-2 md:px-4 pt-2 md:pt-4 pb-2 md:pb-4" aria-label={es ? "Vista previa de tu página" : "Preview of your page"}>
+          {/* The whole page, as customers see it. Its content is edited with
+              the form (no AI), in place («Editar»), or with the owner's Claude. */}
+          <div className="shrink-0 flex flex-col md:flex-row md:items-start gap-2">
+            <button type="button" onClick={() => setFormOpen(true)} className="store-publish shrink-0 h-[42px] px-5">
+              {es ? "✎ Editar contenido" : "✎ Edit content"}
+            </button>
+            <div className="flex-1 min-w-0">
+              <ClaudeAssist lang={lang} variant="store" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
+            </div>
+          </div>
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[24px] bg-white" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.04), 0 30px 60px -30px rgba(0,0,0,0.85)" }}>
             {/* Toolbar: view/edit on the left, the page's address in the
                 middle, tools and the main action on the right. */}

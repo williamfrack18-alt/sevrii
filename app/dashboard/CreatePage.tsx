@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import ClaudeAssist from "./ClaudeAssist";
+import PageCards, { cardsPayload, initCards, type CardsState } from "./PageCards";
 import { createPageAction, setStoreVideoAction, uploadServiceImageAction, uploadStoreImageAction, type CreatePageResult } from "@/app/storeActions";
 import { prepareImage } from "@/lib/clientImage";
 import { isPlaceholderName } from "@/lib/site";
@@ -13,14 +14,20 @@ import type { ClientBusiness } from "./types";
 // short description, packages with prices and the offer (or none). Then
 // "Crear mi página" → the Store, where the chat builds the sections below.
 
-type Pkg = { name: string; price: string; description: string; imageUrl: string };
+type Pkg = { id?: string; name: string; price: string; description: string; imageUrl: string };
 type Done = Extract<CreatePageResult, { ok: true }>;
 
 const T = {
   es: {
     eyebrow: "Store · paso 1",
     title: "Crea tu página",
-    sub: "Llena lo que va arriba en tu página: es la plantilla fija de Sevrii, probada para vender (como una página de producto en Amazon). Las secciones de abajo las armas después con el chat.",
+    sub: "Llena lo que va arriba en tu página: es la plantilla fija de Sevrii, probada para vender (como una página de producto en Amazon). Abajo llenas las tarjetas que convencen al cliente.",
+    editEyebrow: "Store · editar",
+    editTitle: "Edita tu página",
+    editSub: "Cambia lo que quieras y toca «Guardar cambios». Lo de arriba es la plantilla fija de Sevrii; abajo están las tarjetas que convencen al cliente.",
+    save: "Guardar cambios",
+    saving: "Guardando…",
+    cancel: "Volver a la vista previa",
     media: "Fotos y video",
     mediaHelp: "La foto principal es lo primero que ve el cliente: que se vea tu trabajo, con buena luz y que llame la atención. Agrega más fotos para el carrusel y, si tienes, un video corto.",
     main: "Foto principal",
@@ -79,7 +86,13 @@ const T = {
   en: {
     eyebrow: "Store · step 1",
     title: "Create your page",
-    sub: "Fill in the top of your page: it's Sevrii's fixed template, proven to sell (like a product page on Amazon). You build the sections below later with the chat.",
+    sub: "Fill in the top of your page: it's Sevrii's fixed template, proven to sell (like a product page on Amazon). Below, fill in the cards that convince customers.",
+    editEyebrow: "Store · edit",
+    editTitle: "Edit your page",
+    editSub: "Change what you want and tap “Save changes”. The top is Sevrii's fixed template; below are the cards that convince customers.",
+    save: "Save changes",
+    saving: "Saving…",
+    cancel: "Back to the preview",
     media: "Photos and video",
     mediaHelp: "The main photo is the first thing customers see: show your work, with good light, eye-catching. Add more photos for the carousel and, if you have one, a short video.",
     main: "Main photo",
@@ -137,8 +150,10 @@ const T = {
   },
 };
 
-export default function CreatePage({ business, services = [], lang, onDone, onClaude }: { business: ClientBusiness; services?: { name: string; price: string | null; description: string | null }[]; lang: "es" | "en"; onDone: (res: Done) => void; onClaude?: () => void }) {
+export default function CreatePage({ business, services = [], lang, onDone, onClaude, mode = "create", onCancel }: { business: ClientBusiness; services?: { id?: string; name: string; price: string | null; description: string | null }[]; lang: "es" | "en"; onDone: (res: Done) => void; onClaude?: () => void; mode?: "create" | "edit"; onCancel?: () => void }) {
   const t = T[lang];
+  const editing = mode === "edit";
+  const [cards, setCards] = useState<CardsState>(() => initCards(business.site, lang, business.site.ownerName));
   const [photos, setPhotos] = useState<string[]>([business.site.coverUrl, ...business.site.gallery].filter(Boolean));
   const [main, setMain] = useState<string>(business.site.gallery[0] || business.site.coverUrl || "");
   const [video, setVideo] = useState<string>(business.site.videoUrl || "");
@@ -147,10 +162,10 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
   const [pitch, setPitch] = useState(business.pitch || "");
   // Packages Claude (or the chat) already added come in filled.
   const [pkgs, setPkgs] = useState<Pkg[]>(
-    services.length ? services.slice(0, 12).map((x) => ({ name: x.name, price: x.price ?? "", description: x.description ?? "", imageUrl: "" })) : [{ name: "", price: "", description: "", imageUrl: "" }]
+    services.length ? services.slice(0, 12).map((x) => ({ id: x.id, name: x.name, price: x.price ?? "", description: x.description ?? "", imageUrl: "" })) : [{ name: "", price: "", description: "", imageUrl: "" }]
   );
   const [pkgBusy, setPkgBusy] = useState<number | null>(null);
-  const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : null);
+  const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : editing || business.site.declined.includes("offer") ? false : null);
   const [offer, setOffer] = useState({ label: business.site.offer?.label ?? "", oldPrice: business.site.offer?.oldPrice ?? "", newPrice: business.site.offer?.newPrice ?? "", endsAt: (business.site.offer?.endsAt ?? "").slice(0, 10) });
   const [busy, setBusy] = useState<"" | "photo" | "video" | "create">("");
   const [err, setErr] = useState("");
@@ -245,6 +260,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
         mainPhoto: main,
         packages: pkgs,
         offer: hasOffer ? offer : null,
+        sections: cardsPayload(cards),
       });
       if (res.ok) onDone(res);
       else if (res.missing.length) setMissing(res.missing);
@@ -263,12 +279,17 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
     <div className="cp-page min-h-[calc(100dvh-var(--hdr))] md:min-h-screen px-4 py-6 md:py-12">
       <div className="max-w-[860px] mx-auto flex flex-col gap-6">
         <header className="flex flex-col gap-2">
-          <span className="cp-eyebrow">{t.eyebrow}</span>
-          <h1 className="text-[30px] md:text-[42px] font-light tracking-[-0.02em] text-white leading-tight">{t.title}</h1>
-          <p className="text-[15px] leading-relaxed max-w-[680px]" style={{ color: "rgba(255,255,255,.7)" }}>{t.sub}</p>
+          <span className="cp-eyebrow">{editing ? t.editEyebrow : t.eyebrow}</span>
+          <h1 className="text-[30px] md:text-[42px] font-light tracking-[-0.02em] text-white leading-tight">{editing ? t.editTitle : t.title}</h1>
+          <p className="text-[15px] leading-relaxed max-w-[680px]" style={{ color: "rgba(255,255,255,.7)" }}>{editing ? t.editSub : t.sub}</p>
+          {editing && onCancel && (
+            <button type="button" onClick={onCancel} className="self-start text-[14px] font-semibold mt-1" style={{ color: "#86efac" }}>
+              ← {t.cancel}
+            </button>
+          )}
         </header>
 
-        <ClaudeAssist lang={lang} variant="create" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
+        {!editing && <ClaudeAssist lang={lang} variant="create" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />}
 
         <div className="cp-card">
           {/* Photos and video */}
@@ -397,6 +418,8 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
             )}
           </section>
 
+          <PageCards value={cards} onChange={setCards} lang={lang} />
+
           {missing.length > 0 && (
             <ul className="cp-missing">
               {missing.map((m) => (
@@ -407,7 +430,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
           {err && <p className="text-[14px]" style={{ color: "#B42318" }}>{err}</p>}
 
           <button type="button" onClick={create} disabled={busy !== ""} className="cp-create">
-            {busy === "create" ? t.creating : t.create}
+            {busy === "create" ? (editing ? t.saving : t.creating) : editing ? t.save : t.create}
           </button>
         </div>
       </div>
