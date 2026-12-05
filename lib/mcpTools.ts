@@ -669,7 +669,7 @@ const TOOLS: Tool[] = [
     annotations: { readOnlyHint: true },
     run: async (_user, args) => {
       const topic = str(args.topic, 60);
-      if (!topic) return PLAYBOOKS.map((p) => `- ${p.name}: ${p.title}. ${p.description}`).join("\n");
+      if (!topic) return PLAYBOOKS.map((p) => `- ${p.name}: ${p.title}${/[.?!]$/.test(p.title) ? "" : "."} ${p.description}`).join("\n");
       const pb = findPlaybook(topic);
       if (!pb) throw new ToolError(`No guide called "${topic}". Guides: ${playbookNames.join(", ")}.`);
       return `${PLAYBOOK_NOTE}\n\n${pb.body}`;

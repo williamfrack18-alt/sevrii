@@ -6,9 +6,10 @@ import { LIMITS } from "./site";
 // missing, and which photos and short videos sell best for this kind of work.
 // Claude adapts it to the owner's real business and language.
 
-type Kind = "visual" | "digital" | "professional" | "general";
+type Kind = "automation" | "visual" | "digital" | "professional" | "general";
 
 const KINDS: [Kind, RegExp][] = [
+  ["automation", /\b(chat ?bots?|bots?|chatbot|inteligencia artificial|ia|ai|automatizaci[oó]n|automation|automatiza|asistente virtual|virtual assistant|crm|whatsapp business|agente de ia|ai agent)\b/i],
   ["digital", /\b(web|p[aá]gina|sitio|shopify|tienda online|ecommerce|e-commerce|wordpress|dise[nñ]o gr[aá]fico|graphic|logo|branding|marketing|redes sociales|social media|community|edici[oó]n|editor|video editing|software|app|programa|developer|desarrollo|seo|ads|anuncios|copywrit|ux|ui)\b/i],
   ["visual", /\b(barber|barber[ií]a|peluquer|hair|corte|u[nñ]as|nails|maquilla|makeup|cejas|pesta[nñ]|lash|tattoo|tatua|est[eé]tica|spa|masaje|comida|catering|food|chef|reposter|pastel|cake|panader|fotograf|photo|evento|event|decora|flor|jard[ií]n|landscap|lawn|construc|remodel|pintura|painting|piso|floor|roof|techo|limpieza|cleaning|detailing|car wash|lavado|mudanza|moving|plomer|plumb|electric|hvac|handyman|carpinter|soldadura|costura|sastre|mascota|pet|grooming)\b/i],
   ["professional", /\b(impuesto|tax|contab|account|bookkeep|legal|abogad|lawyer|inmigraci|immigration|notar|seguro|insurance|bienes ra[ií]ces|real estate|realtor|cr[eé]dito|credit|pr[eé]stamo|loan|tutor|clase|class|lesson|coach|consult|asesor|terapia|therapy|psic|nutrici|entrenador|trainer|fitness|traducci|translat|idioma|ingl[eé]s)\b/i],
@@ -20,6 +21,13 @@ function kindOf(text: string): Kind {
 }
 
 const SHOTS: Record<Kind, string[]> = {
+  automation: [
+    "Cover: a phone showing a real conversation with a bot you built (a customer asks, the bot answers instantly), next to a laptop with the setup.",
+    "Screenshots of real chats answered by the bot: prices, hours, booking (hide customers' names and numbers).",
+    "Before / after: the inbox full of unanswered messages vs. every message answered in seconds.",
+    "A calendar with appointments the bot booked, or the alerts the owner gets (no private data).",
+    "You at your desk setting it up, so customers see a real person behind the service.",
+  ],
   visual: [
     "Cover: your single best finished result, close and sharp, in natural light, horizontal (e.g. a fresh cut from the side, a finished kitchen, a spotless room).",
     "Before / after of the same job from the same angle (two photos, or one side-by-side).",
@@ -50,6 +58,10 @@ const SHOTS: Record<Kind, string[]> = {
 };
 
 const VIDEOS: Record<Kind, { title: string; length: string; outline: string[] }[]> = {
+  automation: [
+    { title: "Live demo: I text the bot", length: "15–30 s, vertical screen recording", outline: ["Hook: 'Le escribí a este negocio a las 11 de la noche… mira lo que pasó'.", "Record the phone screen: a question, the instant answer, the appointment booked.", "One line on what the owner gains (no more lost customers, more time).", "End: price from the page and 'Escríbeme en el chat de mi página'."] },
+    { title: "Who I am and how I work", length: "30–45 s, face to camera", outline: ["Hi, I'm [name], I set up assistants that answer [WhatsApp/Instagram] for [who].", "The 3–4 steps and how long it takes.", "What's included and the price.", "Call to action: write to me in the chat on my page."] },
+  ],
   visual: [
     { title: "The transformation", length: "15–30 s, vertical", outline: ["Second 0–3: the 'before' with a hook on screen (e.g. 'Mira este cambio').", "Fast cuts of the process.", "The 'after' revealed, held 2–3 seconds.", "End: your name and 'Escríbeme en el chat de mi página'."] },
     { title: "Who I am", length: "30–45 s, vertical, face to camera", outline: ["Hi, I'm [name] and I [what you do] in [area].", "What makes you different (fast, careful, bilingual, guaranteed...).", "What the customer gets and the price from the page.", "Call to action: book it on my Sevrii page."] },
