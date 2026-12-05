@@ -16,6 +16,7 @@ import {
   appendGalleryPhoto,
   patchBusinessSite,
   mergeBusinessSite,
+  setBusinessMarketCategory,
   updateService,
   type BusinessRow,
   type ServiceRow,
@@ -26,7 +27,7 @@ import { allow, LIMITS as RATE } from "@/lib/guard";
 import { addChatMessage, listChatMessages } from "@/lib/db";
 import { agentAreaGreeting, runStoreChatTurn, storeGreeting } from "@/lib/storeAgent";
 import { limitsFor, limitsForUserId } from "@/lib/billing";
-import { publishBusiness } from "@/lib/marketplace";
+import { keywordCategory, publishBusiness } from "@/lib/marketplace";
 import { chatGate, gateLimit, gateMessage, runForUser } from "@/lib/usage";
 import type { LimitInfo } from "@/lib/upgrade";
 import { getLang } from "@/lib/lang";
@@ -662,6 +663,22 @@ export async function changePageLinkAction(link: string): Promise<{ ok: true; sl
     revalidatePath(`/site/${business.slug}`);
   }
   return r;
+}
+
+// A services page (listed in the marketplace, takes payments) or a job
+// seeker's profile for employers (shared by link, not listed).
+export async function setPageKindAction(kind: "service" | "job"): Promise<{ ok: boolean; business?: BusinessRow }> {
+  const business = await requireBusiness();
+  if (kind !== "service" && kind !== "job") return { ok: false };
+  if (!(await allow(`pagekind:${business.id}`, 10, 60 * 60))) return { ok: false };
+  const next = kind === "job" ? "job" : "";
+  if (business.site.kind !== next) {
+    await mergeBusinessSite(business.id, business.site, { kind: next } as Partial<SiteData>);
+    if (!next) await setBusinessMarketCategory(business.id, keywordCategory([business.name, business.category, business.site.headline].filter(Boolean).join(" "))).catch(() => {});
+  }
+  const fresh = (await getBusinessById(business.id))!;
+  refresh(fresh.slug);
+  return { ok: true, business: fresh };
 }
 
 export async function previewLinkAction(): Promise<string> {

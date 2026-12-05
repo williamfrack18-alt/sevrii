@@ -12,7 +12,7 @@ import { useT, useLang } from "@/components/LangProvider";
 import { STORE_TEXT } from "@/lib/storeI18n";
 import { PLANS_TEXT } from "@/lib/plansI18n";
 import { toClientBusiness, type ClientBusiness, type ClientService } from "./types";
-import { changePageLinkAction, fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPublishedAction } from "@/app/storeActions";
+import { changePageLinkAction, fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPageKindAction, setPublishedAction } from "@/app/storeActions";
 import { pageMatchesPlan, planReadyForStore } from "@/lib/planToStore";
 import { cardsFor } from "@/lib/cards";
 import { type PublishGap } from "@/lib/site";
@@ -339,6 +339,28 @@ export default function StoreView({
                         {!business.published && <PreviewLinkButton lang={lang} />}
                         <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinkOpen(true); }}>
                           {es ? "Cambiar el link de la página" : "Change the page link"}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={busy}
+                          onClick={async () => {
+                            setMenu(false);
+                            const toService = business.site.kind === "job";
+                            const ok = window.confirm(
+                              toService
+                                ? es ? "¿Convertirla en página de servicios? Sale en el marketplace de Sevrii y puedes cobrar con Payments." : "Turn it into a services page? It shows in Sevrii's marketplace and you can charge with Payments."
+                                : es ? "¿Convertirla en perfil de empleo? Es para que te contraten como empleado: se comparte por link y no sale en el marketplace." : "Turn it into a job profile? It's for getting hired as an employee: shared by link, not shown in the marketplace."
+                            );
+                            if (!ok) return;
+                            const res = await setPageKindAction(toService ? "service" : "job").catch(() => ({ ok: false as const }));
+                            if (res.ok && "business" in res && res.business) {
+                              onUpdated(toClientBusiness(res.business), services);
+                              bump();
+                            }
+                          }}
+                        >
+                          {business.site.kind === "job" ? (es ? "Convertir en página de servicios" : "Make it a services page") : es ? "Convertir en perfil de empleo" : "Make it a job profile"}
                         </button>
                         {isAgent && onAgent && (
                           <button type="button" role="menuitem" onClick={() => { setMenu(false); onAgent(); }}>
