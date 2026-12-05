@@ -14,6 +14,10 @@ import {
   deleteService,
   mergeBusinessSite,
   updateBusinessDetails,
+  updateBusinessWhatsapp,
+  appendGalleryPhoto,
+  patchBusinessSite,
+  setBusinessMarketCategory,
   listBusinessReviews,
   listConvMessages,
   listConversations,
@@ -52,7 +56,12 @@ import { emailVisitorReply } from "@/lib/notify";
 import { allow } from "@/lib/guard";
 import { LIMITS, PAGE_SECTIONS, type PageSection, type Point, type FaqItem } from "@/lib/site";
 import { isPlaceholderName, renameProject } from "@/lib/projectName";
-import { publishBusiness } from "@/lib/marketplace";
+import { keywordCategory, publishBusiness } from "@/lib/marketplace";
+import { mediaPlan } from "@/lib/mediaAdvice";
+import { fetchRemoteImage } from "@/lib/remoteImage";
+import { normalizePhone } from "@/lib/site";
+import { lookupPlace, stateCode } from "@/lib/geo";
+import { del, put } from "@vercel/blob";
 import { runForUser } from "@/lib/usage";
 import { MAX_AMOUNT_CENTS, MIN_AMOUNT_CENTS, payLinkUrl } from "@/lib/payments";
 
@@ -415,7 +424,7 @@ const TOOLS: Tool[] = [
     name: "set_page_top",
     title: "Write the page's fixed top",
     description:
-      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are managed separately (the package tools). Photos and the video are uploaded by the owner in Sevrii → Store (you can't upload them). If the page isn't created yet and it already has a photo and at least one package, this creates it. Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
+      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are managed separately (the package tools). If the page isn't created yet and it has a title, a description and at least one package, this creates it (until the owner adds photos, the page shows Sevrii's green cards with their packages and prices). Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
     inputSchema: {
       type: "object",
       properties: {
@@ -484,17 +493,189 @@ const TOOLS: Tool[] = [
         if (!headline) missing.push("a title");
         if (!fresh0.pitch) missing.push("a description");
         if (!services.length) missing.push("at least one package (add_package)");
-        if (!photos.length) missing.push("a photo (the owner uploads it in Sevrii → Store)");
         if (missing.length) note = ` The page isn't created yet: it still needs ${missing.join(", ")}.`;
         else {
           Object.assign(patch, { start: "ready", design: "classic", hidden: [] });
           note = " The page is now created with Sevrii's template.";
         }
       }
+      // Photos and video are the first thing customers see: say what's missing.
+      if (photos.length < 4 || !fresh0.site.videoUrl) {
+        note += ` Media: ${photos.length} photo${photos.length === 1 ? "" : "s"}${fresh0.site.videoUrl ? ", 1 video" : ", no video"} on the page${photos.length ? "" : " (it shows Sevrii's green package cards for now)"}. Real photos and a short video sell the most.`;
+      }
       if (Object.keys(patch).length) await mergeBusinessSite(b.id, fresh0.site, patch as never);
       refresh(fresh0);
       if (!done.length && !note) throw new ToolError("Nothing to change.");
       return `Saved: ${done.join(", ") || "nothing new"}.${note} The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "update_business_info",
+    title: "Change the business details",
+    description:
+      "Change the business's own details shown on its page and used by the marketplace: type of business (category), city, where it works (in person in an area, or online for its country, one US state or the whole world), the short place text, WhatsApp, phone, hours and the owner's first name for the chat. Send only what changes, and only what the owner said.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        category: { type: "string", maxLength: 60, description: "Type of business, e.g. “Diseño web y tiendas Shopify”." },
+        city: { type: "string", maxLength: 80, description: "The business's city, as the owner says it." },
+        service: { type: "string", enum: ["in_person", "online"], description: "in_person = done at the customer's place or the owner's (needs service_city); online = delivered remotely." },
+        service_city: { type: "string", maxLength: 80, description: "In person: base city with state, or a 5-digit ZIP (US), e.g. “Brooklyn, NY” or “11211”." },
+        radius_miles: { type: "number", minimum: 1, maximum: 300, description: "In person: how far they travel, in miles." },
+        online_reach: { type: "string", enum: ["country", "state", "world"], description: "Online: customers in their whole country, only one US state, or any country." },
+        online_state: { type: "string", maxLength: 30, description: "Online with online_reach=state: the US state, e.g. “TX”." },
+        place_text: { type: "string", maxLength: 120, description: "Short place shown on the page, e.g. “Remoto · cualquier país” or “Miami-Dade y Broward”." },
+        whatsapp: { type: "string", maxLength: 30, description: "WhatsApp number with country code, e.g. +13055550123." },
+        phone: { type: "string", maxLength: 30, description: "Phone with country code." },
+        hours: { type: "string", maxLength: 160, description: "e.g. “Lun–Sáb 9am–6pm”." },
+        owner_name: { type: "string", maxLength: 40, description: "How customers see the owner in the chat, e.g. “William”." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
+      const done: string[] = [];
+      const notes: string[] = [];
+      const details: Partial<{ category: string; city: string | null }> = {};
+      const category = str(args.category, 60);
+      if (category) {
+        details.category = category;
+        done.push("category");
+      }
+      if (typeof args.city === "string") {
+        details.city = str(args.city, 80) || null;
+        done.push("city");
+      }
+      if (Object.keys(details).length) await updateBusinessDetails(b.id, details);
+      if (category) await setBusinessMarketCategory(b.id, keywordCategory([b.name, category, b.site.headline].filter(Boolean).join(" "))).catch(() => {});
+
+      const patch: Record<string, unknown> = {};
+      const abroad = Boolean(b.plan.profile.country) && b.plan.profile.country !== "US";
+      const service = args.service === "online" ? "online" : args.service === "in_person" ? "in_person" : "";
+      const reachScope = args.online_reach === "world" ? "world" : args.online_reach === "state" ? "state" : "us";
+      if (service === "online") {
+        patch.reachMode = "remote";
+        if (abroad) Object.assign(patch, { reachScope: reachScope === "world" ? "world" : "us", baseState: "" });
+        else {
+          const st = stateCode(str(args.online_state, 30)) || stateCode(b.site.baseState || "") || "";
+          if (reachScope === "state" && !st) notes.push("online_state: which US state? Ask the owner.");
+          patch.reachScope = reachScope === "world" ? "world" : reachScope === "state" && st ? "state" : "us";
+          if (reachScope === "state" && st) patch.baseState = st;
+        }
+        done.push("works online");
+      } else if (service === "in_person" || typeof args.service_city === "string" || typeof args.radius_miles === "number") {
+        const where = str(args.service_city, 80);
+        if (abroad) {
+          patch.reachMode = "local";
+          if (where) Object.assign(patch, { baseCity: where, baseState: "", baseLat: null, baseLon: null, baseZip: "" });
+        } else if (where) {
+          const place = lookupPlace(where, b.site.baseState || undefined);
+          if (!place) notes.push("service_city: that city wasn't found; ask the owner for their 5-digit ZIP code.");
+          else {
+            Object.assign(patch, { reachMode: "local", baseCity: place.city, baseState: place.state, baseLat: place.lat, baseLon: place.lon });
+            const zip = /\b(\d{5})\b/.exec(where)?.[1];
+            if (zip) patch.baseZip = zip;
+          }
+        } else if (service === "in_person" && b.site.baseLat === null) notes.push("service_city: in person needs the base city or ZIP.");
+        else if (service === "in_person") patch.reachMode = "local";
+        if (typeof args.radius_miles === "number" && Number.isFinite(args.radius_miles)) patch.reachRadius = Math.max(1, Math.min(300, Math.round(args.radius_miles)));
+        if (patch.reachMode || patch.reachRadius) done.push("service area");
+      }
+      if (typeof args.place_text === "string") {
+        patch.serviceArea = str(args.place_text, LIMITS.serviceArea);
+        done.push("place shown");
+      }
+      if (typeof args.hours === "string") {
+        patch.hours = str(args.hours, LIMITS.hours);
+        done.push("hours");
+      }
+      if (typeof args.owner_name === "string") {
+        patch.ownerName = str(args.owner_name, 40);
+        done.push("owner name");
+      }
+      if (typeof args.phone === "string") {
+        const ph = str(args.phone, 30);
+        const n = ph ? normalizePhone(ph) : "";
+        if (ph && !n) notes.push("phone: not a valid number; include the country code, e.g. +13055550123.");
+        else {
+          patch.phone = n || "";
+          done.push("phone");
+        }
+      }
+      if (Object.keys(patch).length) await mergeBusinessSite(b.id, b.site, patch as never);
+      if (typeof args.whatsapp === "string") {
+        const wa = str(args.whatsapp, 30);
+        const n = wa ? normalizePhone(wa) : "";
+        if (wa && !n) notes.push("whatsapp: not a valid number; include the country code, e.g. +13055550123.");
+        else {
+          await updateBusinessWhatsapp(b.id, n || "");
+          done.push("WhatsApp");
+        }
+      }
+      refresh(b);
+      if (!done.length) throw new ToolError(notes.length ? notes.join(" ") : "Nothing to change.");
+      return `Saved: ${done.join(", ")}.${notes.length ? ` Not saved: ${notes.join(" ")}` : ""} The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "photo_video_plan",
+    title: "Photo and video plan",
+    description:
+      "What photos and video the business's page has, what's missing, and a shot list of the photos and short videos that sell best for this kind of work (with simple video outlines and tips). Use it to coach the owner on exactly what to photograph and record, since photos and video are the first thing customers see.",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      const services = await listServices(b.id);
+      return JSON.stringify(mediaPlan(b, services.map((x) => x.name)), null, 2);
+    },
+  },
+  {
+    name: "add_photo_from_link",
+    title: "Add a photo from a link",
+    description:
+      "Add to the page a photo of the owner's that's already online: a direct link (https) to a JPG, PNG or WEBP image file of their own work, place or screenshots, up to 4 MB. Only images the owner says are theirs. Photos on their phone or computer are uploaded by the owner in Sevrii → Store.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        url: { type: "string", maxLength: 1000, description: "Direct https link to the image file (not a web page or a social media post)." },
+        place: { type: "string", enum: ["cover", "gallery"], description: "cover = the main photo (the first thing customers see); gallery = one more photo." },
+      },
+      required: ["url", "place"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true, openWorldHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!process.env.BLOB_READ_WRITE_TOKEN) throw new ToolError("Photo storage isn't available right now. The owner can upload it in Sevrii → Store.");
+      if (!(await allow(`upload:${b.id}`, 30, 60 * 60))) throw new ToolError("Too many photos right now. Try again later.");
+      const place = args.place === "cover" ? "cover" : "gallery";
+      if (place === "gallery" && b.site.gallery.length >= LIMITS.gallery) throw new ToolError(`The gallery is full (${LIMITS.gallery} photos). The owner can remove one in Sevrii → Store, or set this one as the cover.`);
+      const img = await fetchRemoteImage(str(args.url, 1000));
+      if (!img.ok) {
+        const why = {
+          link: "That link can't be used: it must be a public https link to an image file.",
+          not_image: "That link isn't a JPG, PNG or WEBP image (it may be a web page or a social media post). Ask the owner for a direct link to the image file, or to upload it in Sevrii → Store.",
+          too_big: "That image is over 4 MB. The owner can upload a smaller one in Sevrii → Store.",
+          unreachable: "That image couldn't be downloaded. Check the link or ask the owner to upload it in Sevrii → Store.",
+        }[img.error];
+        throw new ToolError(why);
+      }
+      const blob = await put(`stores/${b.id}/${place}-${Date.now()}.${img.ext}`, Buffer.from(img.bytes), { access: "public", contentType: img.type, addRandomSuffix: true });
+      if (place === "cover") {
+        await patchBusinessSite(b.id, { coverUrl: blob.url });
+        // The old main photo stays on the page, in the gallery.
+        if (b.site.coverUrl) await appendGalleryPhoto(b.id, b.site.coverUrl, LIMITS.gallery).catch(() => false);
+      } else if (!(await appendGalleryPhoto(b.id, blob.url, LIMITS.gallery))) {
+        await del(blob.url).catch(() => {});
+        throw new ToolError(`The gallery is full (${LIMITS.gallery} photos).`);
+      }
+      refresh(b);
+      return `Added as the ${place === "cover" ? "main photo (cover)" : "gallery photo"}. The owner sees it in Sevrii → Store and on the page.`;
     },
   },
   {
@@ -583,7 +764,7 @@ const TOOLS: Tool[] = [
       const b = await pickBusiness(user, args);
       if (b.published) return `${b.name} is already published: ${siteUrl()}/site/${b.slug}`;
       if (!limitsFor(user).canPublish) throw new ToolError("Publishing needs a Sevrii plan. The owner can choose one in Sevrii → Plans.");
-      if (!b.site.start) throw new ToolError("Create the page first (set_page_top, with a photo and a package).");
+      if (!b.site.start) throw new ToolError("Create the page first: it needs a title, a description and at least one package.");
       const services = await listServices(b.id);
       if (!services.length) throw new ToolError("Add at least one package first.");
       if (!b.site.chat && !b.site.phone && !b.whatsapp) throw new ToolError("The page needs a way to be contacted (the chat is usually on). Turn the chat on in Sevrii → Store.");

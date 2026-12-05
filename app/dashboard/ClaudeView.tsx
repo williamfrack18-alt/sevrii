@@ -33,7 +33,8 @@ const T = {
     tool: "Usando Sevrii",
     askTitle: "Qué le puedes pedir",
     asks: [
-      ["🛍️", "Tu página", "“Arma mi página: título, descripción, paquetes y secciones de abajo” · tú solo subes las fotos"],
+      ["🛍️", "Tu página", "“Arma mi página: título, descripción, paquetes y secciones de abajo”"],
+      ["📸", "Fotos y videos", "“¿Qué fotos y videos subo para vender más?” · Claude te dice qué tomar y qué grabar"],
       ["💬", "Chats", "“¿Quién me escribió hoy?” · “Respóndele a Carlos que sí hay cupo”"],
       ["📈", "Estadísticas", "“¿Cuántas visitas y ventas tuve este mes?”"],
       ["🏷️", "Precios", "“Sube el corte y barba a $38” · “Añade el paquete Papá e hijo a $45”"],
@@ -77,7 +78,8 @@ const T = {
     tool: "Using Sevrii",
     askTitle: "What you can ask",
     asks: [
-      ["🛍️", "Your page", "“Build my page: title, description, packages and the sections below” · you only upload the photos"],
+      ["🛍️", "Your page", "“Build my page: title, description, packages and the sections below”"],
+      ["📸", "Photos and videos", "“Which photos and videos should I upload to sell more?” · Claude tells you what to shoot and record"],
       ["💬", "Chats", "“Who wrote to me today?” · “Tell Carlos there's room”"],
       ["📈", "Stats", "“How many visits and sales did I get this month?”"],
       ["🏷️", "Prices", "“Raise beard and cut to $38” · “Add a Father & son package at $45”"],

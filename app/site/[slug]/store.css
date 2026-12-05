@@ -717,6 +717,8 @@
   /* Thumbnails down the left side of the main photo */
   .mt[data-design="classic"] .gallery { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
   .mt[data-design="classic"] .gallery .stage { order: 2; aspect-ratio: 4 / 3; }
+  /* One photo or card only (no thumbnails): the stage takes the full width. */
+  .mt[data-design="classic"] .gallery .stage:only-child { grid-column: 1 / -1; }
   .mt[data-design="classic"] .gallery .thumbs { order: 1; display: flex; flex-direction: column; gap: 10px; }
   .mt[data-design="classic"] .gallery .thumb { width: 64px; height: 64px; }
 }
