@@ -1,5 +1,6 @@
 "use client";
 
+import { VISITOR_AI_OFF } from "@/lib/visitorAiOff";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cachedView, loadView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
@@ -30,9 +31,11 @@ const TEXT = {
     visitor: "Cliente",
     needsYou: "Pendiente",
     ai: "Asistente",
+    auto: "Aviso automático de Sevrii",
     you: "Tú",
     aiOn: "El asistente está respondiendo",
     aiOff: "Estás respondiendo tú",
+    youOrClaude: (who: string) => `Contestas tú, o pídele a Claude: «Responde el chat de ${who} en Sevrii»`,
     turnAiOn: "Devolver al asistente",
     turnAiOff: "Responder yo",
     resolve: "Marcar atendido",
@@ -86,9 +89,11 @@ const TEXT = {
     visitor: "Customer",
     needsYou: "Pending",
     ai: "Assistant",
+    auto: "Sevrii automatic notice",
     you: "You",
     aiOn: "The assistant is replying",
     aiOff: "You're replying",
+    youOrClaude: (who: string) => `You reply, or ask Claude: "Reply to ${who}'s chat on Sevrii"`,
     turnAiOn: "Hand back to assistant",
     turnAiOff: "Reply myself",
     resolve: "Mark as done",
@@ -497,8 +502,8 @@ export default function ChatsView({ businessId, published, onStore }: { business
                   <div className="min-w-0 mr-auto">
                     <div className="text-[15px] font-semibold text-pfg truncate">{current.name || t.visitor}</div>
                     <div className="text-[12.5px] text-pmuted truncate flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: current.aiEnabled ? "#16A34A" : "#A1A1AA" }} />
-                      {[current.phone ? formatPhone(current.phone) : "", current.email].filter(Boolean).join("  ·  ") || (current.aiEnabled ? t.aiOn : t.aiOff)}
+                      <span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: current.aiEnabled && !VISITOR_AI_OFF ? "#16A34A" : "#A1A1AA" }} />
+                      {[current.phone ? formatPhone(current.phone) : "", current.email].filter(Boolean).join("  ·  ") || (current.aiEnabled && !VISITOR_AI_OFF ? t.aiOn : t.aiOff)}
                     </div>
                   </div>
                   {current.phone && (
@@ -519,15 +524,19 @@ export default function ChatsView({ businessId, published, onStore }: { business
                   <button type="button" onClick={() => setPay((p) => (p ? null : { title: "", amount: "", busy: false, error: "", url: "", aff: false, copied: false }))} className={`pearl-btn hidden md:inline-flex ${pay ? "dark" : ""}`}>
                     {t.charge}
                   </button>
-                  <button type="button" onClick={toggleAi} className="pearl-btn hidden md:inline-flex">
-                    {current.aiEnabled ? t.turnAiOff : t.turnAiOn}
-                  </button>
+                  {!VISITOR_AI_OFF && (
+                    <button type="button" onClick={toggleAi} className="pearl-btn hidden md:inline-flex">
+                      {current.aiEnabled ? t.turnAiOff : t.turnAiOn}
+                    </button>
+                  )}
                 </div>
                 {/* Mobile: the thread actions get their own row so the header never overflows */}
                 <div className="md:hidden shrink-0 px-3 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar" style={{ borderBottom: line }}>
-                  <button type="button" onClick={toggleAi} className="pearl-btn shrink-0 whitespace-nowrap">
-                    {current.aiEnabled ? t.turnAiOff : t.turnAiOn}
-                  </button>
+                  {!VISITOR_AI_OFF && (
+                    <button type="button" onClick={toggleAi} className="pearl-btn shrink-0 whitespace-nowrap">
+                      {current.aiEnabled ? t.turnAiOff : t.turnAiOn}
+                    </button>
+                  )}
                   {current.handoff && (
                     <button type="button" onClick={resolve} className="pearl-btn shrink-0 whitespace-nowrap">
                       {t.resolve}
@@ -553,8 +562,8 @@ export default function ChatsView({ businessId, published, onStore }: { business
                         <div key={m.seq} className={`flex flex-col ${mine ? "items-end" : "items-start"} ${head ? "mt-4" : ""}`}>
                           {head && (
                             <span className="text-[11.5px] text-pmuted mb-1 px-1 flex items-center gap-1.5">
-                              {m.role === "ai" && <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded" style={{ background: "#E7F4EC", color: "#15803D" }}>IA</span>}
-                              {m.role === "visitor" ? current.name || t.visitor : m.role === "owner" ? (me?.name ? `${t.you} · ${me.name}` : t.you) : t.ai}
+                              {m.role === "ai" && <span className="text-[10px] font-semibold px-1.5 py-[1px] rounded" style={{ background: "#E7F4EC", color: "#15803D" }}>{VISITOR_AI_OFF ? "Auto" : "IA"}</span>}
+                              {m.role === "visitor" ? current.name || t.visitor : m.role === "owner" ? (me?.name ? `${t.you} · ${me.name}` : t.you) : VISITOR_AI_OFF ? t.auto : t.ai}
                             </span>
                           )}
                           <div
@@ -654,8 +663,8 @@ export default function ChatsView({ businessId, published, onStore }: { business
                     ) : (
                       <div className="flex max-md:flex-wrap items-center justify-between gap-x-3 gap-y-1 md:gap-3 mb-2 text-[12px] text-pmuted min-w-0">
                         <span className="flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: current.aiEnabled ? "#16A34A" : "#A1A1AA" }} />
-                          {current.aiEnabled ? t.aiOn : t.aiOff}
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: current.aiEnabled && !VISITOR_AI_OFF ? "#16A34A" : "#A1A1AA" }} />
+                          {VISITOR_AI_OFF ? t.youOrClaude(current.name || (lang === "es" ? "este cliente" : "this customer")) : current.aiEnabled ? t.aiOn : t.aiOff}
                         </span>
                         {me?.name && (
                           <span className="min-w-0 break-words">

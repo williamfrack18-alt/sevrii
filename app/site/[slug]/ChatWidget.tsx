@@ -35,7 +35,7 @@ const TEXT = {
   es: {
     open: "Chatea con nosotros",
     title: (biz: string) => biz,
-    status: "En línea · asistente que responde al instante",
+    status: "Escríbenos · te respondemos aquí mismo",
     hello: (_biz: string) => `¡Hola! 👋 Gracias por escribirnos. ¿En qué te podemos ayudar?`,
     placeholder: "Escribe tu mensaje…",
     send: "Enviar",
@@ -92,7 +92,7 @@ const TEXT = {
   en: {
     open: "Chat with us",
     title: (biz: string) => biz,
-    status: "Online · assistant that replies instantly",
+    status: "Message us · we reply right here",
     hello: (_biz: string) => `Hi! 👋 Thanks for reaching out. How can we help you?`,
     placeholder: "Type your message…",
     send: "Send",
@@ -577,7 +577,7 @@ export default function ChatWidget({
                 <span aria-hidden />
               </div>
             )}
-            {waiting && !sending && !ownerMsgs.length && <div className="cw-wait">{t.waiting(businessName)}</div>}
+            {waiting && !sending && !ownerMsgs.length && msgs[msgs.length - 1]?.role !== "ai" && <div className="cw-wait">{t.waiting(businessName)}</div>}
           </div>
           {error && <div className="cw-error">{error}</div>}
           {listening && <div className="cw-wait">🎙 {t.listening}</div>}

@@ -65,6 +65,7 @@ import { AFF_COOKIE_DAYS } from "@/lib/affiliateConfig";
 import { normalizePhone, ownsBlob } from "@/lib/site";
 import { put } from "@vercel/blob";
 import { runVisitorAi } from "@/lib/visitorChat";
+import { VISITOR_AI_OFF } from "@/lib/visitorAiOff";
 import { defang, emailVisitorReply, notifyChatOwner } from "@/lib/notify";
 import { pushPublicKey, pushToUser, pushToUserDetailed, type PushResult } from "@/lib/push";
 import { cleanCampaignId } from "@/lib/campaignLink";
@@ -256,7 +257,7 @@ async function notifyOwner(b: BusinessRow, conv: ConversationRow, why: Why, deta
     (important || (await allow(`push:conv:${conv.id}`, 1, 3 * 60))) && (await allow(`push:biz:${b.id}`, 40, 60 * 60));
   const mail =
     b.site.notifyEmail &&
-    (important ? await allow(`mail:conv:imp:${conv.id}`, 4, 24 * 60 * 60) : !aiAnswering && (await allow(`mail:conv:${conv.id}`, 1, 20 * 60))) &&
+    (important ? await allow(`mail:conv:imp:${conv.id}`, 4, 24 * 60 * 60) : (!aiAnswering || VISITOR_AI_OFF) && (await allow(`mail:conv:${conv.id}`, 1, 20 * 60))) &&
     (await allow(`mail:biz:${b.id}`, 15, 60 * 60));
   if (!push && !mail) return;
   if (mail) await updateConversation(conv.id, { notified: true });
@@ -355,9 +356,12 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
         : "Por tu seguridad borré ese dato del chat. Nunca mandes tarjetas, números de Seguro Social ni contraseñas aquí: cuando el trámite lo necesite, lo escribes tú en la página oficial, justo cuando te lo pida."
     );
   }
+  // Automatic AI answers are off (the owner answers, by hand or with their
+  // Claude), except on a service-agent page, which is an AI the customer pays for.
+  const aiOn = conv.aiEnabled && (agentLive(b) || !VISITOR_AI_OFF);
   // With the assistant off (the owner is answering), Sevrii itself reminds the
   // customer once per chat.
-  if (offHit && !conv.aiEnabled) {
+  if (offHit && !aiOn) {
     const prev = await listConvMessages(conv.id, 0, 60);
     if (!prev.some((m) => m.role === "ai" && m.content.startsWith(PAY_INSIDE_MARK))) await addConvMessage(conv.id, "ai", payInsideNotice(b.site.lang === "en"));
   }
@@ -368,14 +372,14 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
   // of the visitors' own pot (never the owner's AI), capped per chat, per
   // business per day and per visitor per business per day.
   let ai: Awaited<ReturnType<typeof runVisitorAi>> = null;
-  if (conv.aiEnabled && agentLive(b)) {
+  if (aiOn && agentLive(b)) {
     // The owner's service agent: its replies are counted by paid access or
     // free trial, not by the page assistant's caps.
     const viewer = await getCurrentUser().catch(() => null);
     if (await allow(`vchat:agent:${b.id}`, MAX_AGENT_REPLIES_PER_BIZ_DAY, 24 * 60 * 60)) {
       ai = await agentTurn(b, conv, history, viewer?.id === b.userId);
     }
-  } else if (conv.aiEnabled) {
+  } else if (aiOn) {
     const canAi =
       (await allow(`vchat:ai:${b.id}`, MAX_AI_REPLIES_PER_BIZ_DAY, 24 * 60 * 60)) &&
       (await allow(`vchat:ai:ip:${b.id}:${ip}`, MAX_AI_REPLIES_PER_IP_DAY, 24 * 60 * 60)) &&
@@ -395,10 +399,10 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
     conv = { ...conv, name: patch.name ?? conv.name, phone: patch.phone ?? conv.phone, email: patch.email ?? conv.email };
   }
 
-  let waiting = !conv.aiEnabled;
+  let waiting = !aiOn;
   let aiAnswered = false;
   let wantsOwner = "";
-  if (conv.aiEnabled) {
+  if (aiOn) {
     if (ai?.reply) {
       // Dropped if the owner jumped in while it was being written.
       aiAnswered = Boolean(await addAiMessageIfStillAi(conv.id, ai.reply, visitorMsg.seq));
@@ -413,6 +417,21 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
       waiting = true;
       wantsOwner = text;
     }
+  }
+
+  // No assistant: one fixed message (no AI) on the first message, so the
+  // customer knows a person answers here and leaves a way to reach them.
+  if (!aiOn && isNew && !ownerTesting) {
+    const en = b.site.lang === "en";
+    const who = b.site.ownerName || b.name;
+    const reach = conv.phone || conv.email;
+    await addConvMessage(
+      conv.id,
+      "ai",
+      en
+        ? `Thanks for writing! ${who} got your message and will reply right here.${reach ? "" : " If you have to go, leave your phone or email and we'll let you know when they answer."}`
+        : `¡Gracias por escribir! ${who} ya recibió tu mensaje y te responde aquí mismo.${reach ? "" : " Si te tienes que ir, déjanos tu teléfono o correo y te avisamos cuando conteste."}`
+    );
   }
 
   // First phone or email in this chat: a contact for its campaign, if any.

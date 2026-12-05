@@ -185,14 +185,14 @@ export async function notifyChatOwner(business: BusinessRow, conv: ConversationR
     const { html, text } = simpleEmail({
       title,
       intro: es
-        ? `${who} escribió en el chat de tu página de ${business.name}. Responde rápido: quien contesta primero se queda con el cliente.`
-        : `${who} wrote in the chat on your ${business.name} page. Reply fast: whoever answers first usually gets the job.`,
+        ? `${who} escribió en el chat de tu página de ${business.name}. Responde rápido: quien contesta primero se queda con el cliente. Puedes contestarle tú o pedirle a Claude que lo haga.`
+        : `${who} wrote in the chat on your ${business.name} page. Reply fast: whoever answers first usually gets the job. You can answer yourself or ask Claude to do it.`,
       items,
-      button: es ? "Abrir la conversación" : "Open the conversation",
+      button: es ? "Contestar en Sevrii" : "Reply in Sevrii",
       url: `${siteUrl()}/dashboard?view=chats&c=${conv.id}`,
       outro: es
-        ? "Puedes contestar desde Sevrii, o llamarlo o escribirle directo al número que dejó."
-        : "You can answer in Sevrii, or call or text the number they left.",
+        ? `¿Prefieres que conteste Claude? Abre Claude (con Sevrii conectado) y dile: «Responde el chat de ${conv.name ? defang(conv.name).slice(0, 40) : "mi cliente nuevo"} en Sevrii». Claude te muestra la respuesta antes de enviarla. Cobra siempre con el link de pago de Sevrii.`
+        : `Rather have Claude answer? Open Claude (with Sevrii connected) and say: "Reply to ${conv.name ? defang(conv.name).slice(0, 40) : "my new customer"}'s chat on Sevrii". Claude shows you the reply before sending it. Always charge with your Sevrii payment link.`,
     });
     await sendEmail(owner.email, `${title}${conv.name ? ` · ${defang(conv.name)}` : ""}`, html, text, conv.email || owner.email);
   } catch (err) {

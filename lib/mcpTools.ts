@@ -67,6 +67,7 @@ import { del, put } from "@vercel/blob";
 import { runForUser } from "@/lib/usage";
 import { MAX_AMOUNT_CENTS, MIN_AMOUNT_CENTS, payLinkUrl } from "@/lib/payments";
 import { PLAYBOOKS, PLAYBOOK_NOTE, findPlaybook, playbookNames } from "@/lib/mcpPlaybooks";
+import { VISITOR_AI_OFF } from "@/lib/visitorAiOff";
 
 // What an AI app (Claude…) can do on an owner's Sevrii account through the
 // MCP connector. Every tool works only on the businesses of the user behind
@@ -148,7 +149,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_conversations",
     title: "List customer chats",
-    description: "List the most recent customer conversations on a business's page: who, last message, whether the owner has unread messages, whether the customer asked for a person, and whether the AI assistant is answering.",
+    description: "List the most recent customer conversations on a business's page: who, last message, whether the owner has unread messages, and whether the customer asked for a person. The page chat has no automatic AI: the owner answers, by hand or by asking you.",
     inputSchema: {
       type: "object",
       properties: { ...projectProp, limit: { type: "integer", minimum: 1, maximum: 50, description: "How many (default 20)." }, only_unread: { type: "boolean", description: "Only chats with unread messages or waiting for the owner." } },
@@ -173,7 +174,7 @@ const TOOLS: Tool[] = [
             last_message_at: c.lastMessageAt,
             unread: c.ownerUnread,
             wants_a_person: c.handoff,
-            ai_answering: c.aiEnabled,
+            ai_answering: c.aiEnabled && !VISITOR_AI_OFF,
           })),
         },
         null,
@@ -184,7 +185,7 @@ const TOOLS: Tool[] = [
   {
     name: "read_conversation",
     title: "Read a customer chat",
-    description: "Read the messages of one customer conversation (visitor, AI assistant and owner), with the customer's contact details.",
+    description: "Read the messages of one customer conversation (customer, Sevrii's automatic notices and owner), with the customer's contact details.",
     inputSchema: { type: "object", properties: { ...projectProp, conversation_id: { type: "string", description: "From list_conversations." } }, required: ["conversation_id"], additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (user, args) => {
@@ -192,12 +193,12 @@ const TOOLS: Tool[] = [
       const conv = await getConversationForBusiness(b.id, str(args.conversation_id, 64));
       if (!conv) throw new ToolError("Conversation not found on this business.");
       const msgs = await listConvMessages(conv.id, 0, 200);
-      const who = { visitor: conv.name || "Customer", ai: "AI assistant", owner: "Owner" } as const;
+      const who = { visitor: conv.name || "Customer", ai: "Sevrii (automatic)", owner: "Owner" } as const;
       return JSON.stringify(
         {
           customer: { name: conv.name || null, phone: conv.phone || null, email: conv.email || null },
           wants_a_person: conv.handoff,
-          ai_answering: conv.aiEnabled,
+          ai_answering: conv.aiEnabled && !VISITOR_AI_OFF,
           messages: msgs.map((m) => ({ from: who[m.role], at: m.createdAt, text: m.content })),
         },
         null,
@@ -209,7 +210,7 @@ const TOOLS: Tool[] = [
     name: "reply_to_conversation",
     title: "Reply to a customer",
     description:
-      "Send a message to the customer as the owner. This turns off the AI assistant for that chat (the owner takes over). If the customer isn't on the page and left an email, they also get it by email. Only send what the owner asked you to send.",
+      "Send a message to the customer as the owner. If the customer isn't on the page and left an email, they also get it by email. Show the owner the message first and only send what they approved.",
     inputSchema: {
       type: "object",
       properties: { ...projectProp, conversation_id: { type: "string" }, message: { type: "string", maxLength: 2000 } },
@@ -247,7 +248,7 @@ const TOOLS: Tool[] = [
           after(() => emailVisitorReply(b, conv, body));
         }
       }
-      return `Sent to ${conv.name || "the customer"}${emailed ? " (also by email, since they're not on the page)" : ""}. The AI assistant is now off for this chat.`;
+      return `Sent to ${conv.name || "the customer"}${emailed ? " (also by email, since they're not on the page)" : ""}.`;
     },
   },
   {
