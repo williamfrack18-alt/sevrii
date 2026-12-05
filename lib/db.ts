@@ -672,6 +672,8 @@ async function migrate(): Promise<void> {
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "conversationId" TEXT`;
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "affiliateUserId" TEXT`;
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "affiliatePct" INTEGER`;
+      // A page's old address keeps working after the owner changes it.
+      await sql`CREATE TABLE IF NOT EXISTS slug_redirects (slug TEXT PRIMARY KEY, "businessId" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now())`;
       await sql`UPDATE chat_messages SET content = regexp_replace(regexp_replace(content, 'en tu tarjeta de estrategia,? (justo )?aqu[ií] en el chat', 'al final del panel «Tu estrategia de marketing», junto al chat', 'gi'), 'in your strategy card,? (right )?here in the chat', 'at the bottom of the "Your marketing strategy" panel next to the chat', 'gi') WHERE channel = 'brain' AND (content ~* 'tarjeta de estrategia,? (justo )?aqu[ií] en el chat' OR content ~* 'strategy card,? (right )?here in the chat')`;
     }
   }
@@ -1748,6 +1750,24 @@ export async function listChatMessages(businessId: string, channel: string): Pro
 export async function updateBusinessSlug(businessId: string, slug: string): Promise<void> {
   await ensureSchema();
   await sql`UPDATE businesses SET slug = ${slug} WHERE id = ${businessId}`;
+}
+
+// Old addresses of a page (after the owner changed its link).
+export async function addSlugRedirect(slug: string, businessId: string): Promise<void> {
+  await ensureSchema();
+  await sql`INSERT INTO slug_redirects (slug, "businessId") VALUES (${slug}, ${businessId}) ON CONFLICT (slug) DO UPDATE SET "businessId" = EXCLUDED."businessId", "createdAt" = now()`;
+}
+
+export async function dropSlugRedirect(slug: string): Promise<void> {
+  await ensureSchema();
+  await sql`DELETE FROM slug_redirects WHERE slug = ${slug}`;
+}
+
+// Where an old address points now: the business's current slug, if it still exists.
+export async function redirectedSlug(slug: string): Promise<{ slug: string; businessId: string } | null> {
+  await ensureSchema();
+  const rows = (await sql`SELECT b.slug, b.id FROM slug_redirects r JOIN businesses b ON b.id = r."businessId" WHERE r.slug = ${slug}`) as { slug: string; id: string }[];
+  return rows[0] ? { slug: rows[0].slug, businessId: rows[0].id } : null;
 }
 
 // ---------- Brain research runs ----------

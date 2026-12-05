@@ -31,7 +31,7 @@ import { chatGate, gateLimit, gateMessage, runForUser } from "@/lib/usage";
 import type { LimitInfo } from "@/lib/upgrade";
 import { getLang } from "@/lib/lang";
 import { getDict } from "@/lib/i18n";
-import { isPlaceholderName, renameProject } from "@/lib/projectName";
+import { changePageLink, isPlaceholderName, renameProject } from "@/lib/projectName";
 import { fillStoreFromPlan } from "@/lib/storeFill";
 
 async function requireBusiness(): Promise<BusinessRow> {
@@ -576,6 +576,19 @@ export async function agentSalesAction(): Promise<AgentSales> {
 
 // The link to show the draft page to someone before publishing (it only
 // opens this page; chat, orders and payments switch on when it's published).
+// The owner picks the page's link (sevrii.com/site/<link>). A published page's
+// old link keeps working: it redirects to the new one.
+export async function changePageLinkAction(link: string): Promise<{ ok: true; slug: string } | { ok: false; error: "invalid" | "taken" | "same" | "limit" }> {
+  const business = await requireBusiness();
+  if (!(await allow(`link:${business.id}`, 10, 60 * 60))) return { ok: false, error: "limit" };
+  const r = await changePageLink(business, String(link ?? "").slice(0, 80));
+  if (r.ok) {
+    refresh(r.slug);
+    revalidatePath(`/site/${business.slug}`);
+  }
+  return r;
+}
+
 export async function previewLinkAction(): Promise<string> {
   const business = await requireBusiness();
   const { previewKey } = await import("@/lib/preview");

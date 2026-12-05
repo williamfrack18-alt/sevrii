@@ -750,3 +750,56 @@
 .mt .safe-pay strong { display: block; font-size: 14px; font-weight: 700; margin-bottom: 2px; }
 .mt .safe-pay p { margin: 0; font-size: 13px; line-height: 1.5; color: #166534; }
 .mt .safe-pay a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+/* The closing section's title is white on its dark band (the general heading color above was hiding it). */
+.mt[data-design] .final-cta h2 { color: #fff; }
+
+/* Sections added below the fixed top (owner or Claude), in Sevrii's design. */
+.mt .cx .section-head .cx-intro { color: var(--ink-dim); font-size: 15.5px; margin: 0 0 10px; white-space: pre-line; }
+.mt .cx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.mt .cx-grid.n2, .mt .cx-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mt .cx-grid.n1 { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+.mt .cx-card { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; box-shadow: 0 10px 30px -22px rgba(0,0,0,0.4); position: relative; overflow: hidden; }
+.mt .cx-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--accent-grad); }
+.mt .cx-card h3 { font-size: 17px; margin: 0 0 6px; }
+.mt .cx-card p { color: var(--ink-dim); font-size: 14.5px; margin: 0; white-space: pre-line; }
+.mt .cx-check { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; max-width: 920px; }
+.mt .cx-check.small { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 4px auto 0; text-align: left; width: fit-content; max-width: 100%; }
+.mt .cx-check li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 15px; color: var(--ink-dim); }
+.mt .cx-check strong { color: var(--ink); font-weight: 600; }
+.mt .cx-tick { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-grad); color: var(--accent-on); font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.mt .cx-ps-list { display: grid; gap: 14px; max-width: 980px; }
+.mt .cx-ps-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.mt .cx-ps-pain, .mt .cx-ps-fix { border-radius: 16px; padding: 16px 20px; border: 1px solid var(--line); }
+.mt .cx-ps-pain { background: var(--bg); }
+.mt .cx-ps-pain p { color: var(--ink-dim); margin: 4px 0 0; font-size: 15px; }
+.mt .cx-ps-fix { background: var(--accent-bg); border-color: var(--accent-border); }
+.mt .cx-ps-fix p { color: var(--ink); margin: 4px 0 0; font-size: 15px; font-weight: 500; white-space: pre-line; }
+.mt .cx-ps-tag { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+.mt .cx-ps-fix .cx-ps-tag { background: var(--accent-text-grad); background-clip: text; -webkit-background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.mt .cx-ps-arrow { align-self: center; font-size: 20px; color: var(--ink-faint); }
+.mt .cx-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 18px; max-width: 920px; }
+.mt .cx-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.mt .cx-table th, .mt .cx-table td { padding: 14px 18px; text-align: left; border-top: 1px solid var(--line); vertical-align: top; }
+.mt .cx-table thead th { border-top: none; font-size: 13px; color: var(--ink-faint); font-weight: 600; }
+.mt .cx-table thead th.us { color: var(--accent-on); background: var(--accent-grad); font-size: 14px; }
+.mt .cx-table tbody th { font-weight: 600; color: var(--ink); width: 30%; }
+.mt .cx-table td { color: var(--ink-dim); white-space: pre-line; }
+.mt .cx-table td.us { background: var(--accent-bg); color: var(--ink); font-weight: 500; }
+.mt .cx-text .section-head { max-width: 68ch; }
+.mt .cx-text .section-head .cx-intro { font-size: 16.5px; line-height: 1.65; color: var(--ink); }
+.mt .cx-guarantee-box { max-width: 720px; margin-inline: auto; text-align: center; border: 1px solid var(--accent-border); background: var(--surface); border-radius: 22px; padding: 32px 30px; }
+.mt .cx-guarantee-box .section-head { margin: 0 auto 14px; }
+.mt .cx-shield { font-size: 34px; display: block; margin-bottom: 4px; }
+.mt .cx-banner-box { background: var(--accent-grad); color: var(--accent-on); border-radius: 22px; padding: 30px 32px; display: flex; align-items: center; justify-content: space-between; gap: 22px; flex-wrap: wrap; }
+.mt[data-design] .cx-banner-box h2 { color: var(--accent-on); font-size: clamp(22px, 2.6vw, 28px); margin: 0 0 6px; }
+.mt .cx-banner-box p { margin: 0; opacity: 0.9; max-width: 56ch; white-space: pre-line; }
+.mt .cx-banner-box .btn.light { background: #fff; color: #12130f; }
+.mt section.block.cx-banner { padding-block: 40px; }
+@media (max-width: 900px) { .mt .cx-grid, .mt .cx-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .mt .cx-grid, .mt .cx-grid.n2, .mt .cx-grid.n4, .mt .cx-check { grid-template-columns: minmax(0, 1fr); }
+  .mt .cx-ps-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .mt .cx-ps-arrow { transform: rotate(90deg); justify-self: center; }
+  .mt .cx-banner-box { padding: 24px 22px; }
+}

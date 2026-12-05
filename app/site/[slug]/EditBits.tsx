@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { moveSectionAction, saveSiteTextAction, toggleSectionAction, type EditField } from "@/app/siteEditActions";
+import { moveCustomSectionAction, moveSectionAction, saveSiteTextAction, toggleCustomSectionAction, toggleSectionAction, type EditField } from "@/app/siteEditActions";
 import type { Hideable, PageDesign, PageSection } from "@/lib/site";
 
 type Ui = "es" | "en";
@@ -208,6 +208,40 @@ export function SectionTools({ slug, section, peers, hidden, ui, fixed = false }
           </>
         )}
         <button type="button" disabled={pending} onClick={() => run(() => toggleSectionAction(slug, section, !hidden))}>
+          {hidden ? t.show : t.hide}
+        </button>
+      </span>
+    </div>
+  );
+}
+
+// Above each added section in edit mode: move it among its neighbours, hide it, show it.
+export function CustomTools({ slug, id, label, hidden, first, last, ui }: { slug: string; id: string; label: string; hidden: boolean; first: boolean; last: boolean; ui: Ui }) {
+  const t = TXT[ui];
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  function run(fn: () => Promise<{ ok: boolean }>) {
+    report("saving");
+    start(async () => {
+      const r = await fn().catch(() => ({ ok: false }));
+      report(r.ok ? "saved" : "error");
+      router.refresh();
+    });
+  }
+  return (
+    <div className="mt-sectools wrap">
+      <span className="mt-sectools-name">
+        {label}
+        {hidden && <em> · {t.hiddenTag}</em>}
+      </span>
+      <span className="mt-sectools-btns">
+        <button type="button" disabled={pending || first} onClick={() => run(() => moveCustomSectionAction(slug, id, -1))} aria-label={t.up} title={t.up}>
+          ↑
+        </button>
+        <button type="button" disabled={pending || last} onClick={() => run(() => moveCustomSectionAction(slug, id, 1))} aria-label={t.down} title={t.down}>
+          ↓
+        </button>
+        <button type="button" disabled={pending} onClick={() => run(() => toggleCustomSectionAction(slug, id, !hidden))}>
           {hidden ? t.show : t.hide}
         </button>
       </span>

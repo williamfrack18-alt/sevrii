@@ -25,6 +25,7 @@ import {
   listProjects,
   listServices,
   pageStats,
+  removeSitePhoto,
   updateConversation,
   updateService,
   type BusinessRow,
@@ -55,8 +56,8 @@ import {
 import { MAX_OPEN_IDEAS, addVideoIdea, countOpenIdeas, getAdVideo, getMarketingPlan, listAdVideos, saveMarketingPlan } from "@/lib/adVideos";
 import { emailVisitorReply } from "@/lib/notify";
 import { allow } from "@/lib/guard";
-import { LIMITS, PAGE_SECTIONS, type PageSection, type Point, type FaqItem } from "@/lib/site";
-import { isPlaceholderName, renameProject } from "@/lib/projectName";
+import { CUSTOM_LAYOUTS, LIMITS, PAGE_SECTIONS, ownsBlob, parseSections, type PageSection, type Point, type FaqItem } from "@/lib/site";
+import { isPlaceholderName, renameProject, changePageLink, cleanPageLink } from "@/lib/projectName";
 import { keywordCategory, publishBusiness } from "@/lib/marketplace";
 import { mediaPlan } from "@/lib/mediaAdvice";
 import { fetchRemoteImage } from "@/lib/remoteImage";
@@ -385,7 +386,7 @@ const TOOLS: Tool[] = [
     name: "get_page",
     title: "Read the page",
     description:
-      "Everything on the business's Sevrii page: the fixed top (name, title, description, key points, offer, packages, photos) and the sections below (trust badges, how it works, FAQ, final call to action, their order and which are hidden), plus whether it's created and published. Call before editing the page.",
+      "Everything on the business's Sevrii page: the fixed top (name, title, description, key points, offer, packages, photos), the standard sections below (trust badges, how it works, FAQ, final call to action, their order and which are hidden), the custom sections added below, the page link, and whether it's created and published. Call before editing the page.",
     inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (user, args) => {
@@ -396,6 +397,7 @@ const TOOLS: Tool[] = [
         {
           business: b.name,
           page: `${siteUrl()}/site/${b.slug}`,
+          page_link: b.slug,
           created: Boolean(site.start) || Boolean(b.published),
           published: Boolean(b.published),
           top_fixed: {
@@ -416,6 +418,8 @@ const TOOLS: Tool[] = [
             hidden: site.hidden.filter((h) => (PAGE_SECTIONS as readonly string[]).includes(h)),
             available_sections: { trust: "trust badges", offerBand: "offer band", services: "packages grid", photos: "photo gallery", steps: "how it works", faq: "FAQ", cta: "final call to action" },
           },
+          custom_sections: site.sections,
+          photo_list: { cover: site.coverUrl || null, gallery: site.gallery },
         },
         null,
         2
@@ -426,7 +430,7 @@ const TOOLS: Tool[] = [
     name: "set_page_top",
     title: "Write the page's fixed top",
     description:
-      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer (a real one the owner gave, or none). Packages are managed separately (the package tools). If the page isn't created yet and it has a title, a description and at least one package, this creates it (until the owner adds photos, the page shows Sevrii's green cards with their packages and prices). Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
+      "Fill or change the fixed top of the page (Sevrii's template, the same for every business): business name, title, description, up to 5 key points, and the offer. The offer is optional but always recommend one: it's one of the things that most gets customers to write or pay today, so suggest 1 or 2 concrete, real options for this business (a first-time discount, a free diagnosis, a bonus that removes an objection, with an end date) and save only the one the owner accepts; if they say no, save \"none\" and don't push again. Packages are managed separately (the package tools). If the page isn't created yet and it has a title, a description and at least one package, this creates it (until the owner adds photos, the page shows Sevrii's green cards with their packages and prices). Write persuasive but honest copy in the customers' language; never invent licenses, years, reviews or results.",
     inputSchema: {
       type: "object",
       properties: {
@@ -515,11 +519,13 @@ const TOOLS: Tool[] = [
     name: "update_business_info",
     title: "Change the business details",
     description:
-      "Change the business's own details shown on its page and used by the marketplace: type of business (category), city, where it works (in person in an area, or online for its country, one US state or the whole world), the short place text, WhatsApp, phone, hours and the owner's first name for the chat. Send only what changes, and only what the owner said.",
+      "Change the business's own details shown on its page and used by the marketplace: the business name, the page's link (sevrii.com/site/<link>; a published page's old link keeps working and redirects), type of business (category), city, where it works (in person in an area, or online for its country, one US state or the whole world), the short place text, WhatsApp, phone, hours and the owner's first name for the chat. Send only what changes, and only what the owner said.",
     inputSchema: {
       type: "object",
       properties: {
         ...projectProp,
+        business_name: { type: "string", maxLength: 80, description: "The business's name as customers see it. While the page is a draft, its link follows the new name." },
+        page_link: { type: "string", maxLength: 80, description: "The page's link, e.g. “arm-consulting” for sevrii.com/site/arm-consulting (lowercase letters, numbers and dashes)." },
         category: { type: "string", maxLength: 60, description: "Type of business, e.g. “Diseño web y tiendas Shopify”." },
         city: { type: "string", maxLength: 80, description: "The business's city, as the owner says it." },
         service: { type: "string", enum: ["in_person", "online"], description: "in_person = done at the customer's place or the owner's (needs service_city); online = delivered remotely." },
@@ -617,6 +623,25 @@ const TOOLS: Tool[] = [
           done.push("WhatsApp");
         }
       }
+      // The business name and the page's link (sevrii.com/site/<link>).
+      let cur = b;
+      const newName = str(args.business_name, LIMITS.name);
+      if (newName && newName !== b.name && !isPlaceholderName(newName)) {
+        await renameProject(b, newName);
+        cur = (await getBusinessById(b.id)) ?? b;
+        done.push(cur.slug !== b.slug ? `name (page link now ${siteUrl()}/site/${cur.slug})` : "name");
+      }
+      const wantLink = str(args.page_link, 80);
+      if (wantLink) {
+        const r = await changePageLink(cur, wantLink);
+        if (r.ok) {
+          done.push(`page link: ${siteUrl()}/site/${r.slug}${cur.published ? ` (the old link /site/${cur.slug} now redirects to it)` : ""}`);
+          cur = { ...cur, slug: r.slug };
+        } else if (r.error === "taken") notes.push(`page_link: "${cleanPageLink(wantLink)}" is already used by another page; suggest another one to the owner (e.g. with the city).`);
+        else if (r.error === "invalid") notes.push("page_link: use at least 3 letters or numbers.");
+        else if (!done.length) done.push("page link (it already was that)");
+      }
+      if (cur.slug !== b.slug) revalidatePath(`/site/${cur.slug}`);
       refresh(b);
       if (!done.length) throw new ToolError(notes.length ? notes.join(" ") : "Nothing to change.");
       return `Saved: ${done.join(", ")}.${notes.length ? ` Not saved: ${notes.join(" ")}` : ""} The owner sees it in Sevrii → Store.`;
@@ -697,6 +722,44 @@ const TOOLS: Tool[] = [
       }
       refresh(b);
       return `Added as the ${place === "cover" ? "main photo (cover)" : "gallery photo"}. The owner sees it in Sevrii → Store and on the page.`;
+    },
+  },
+  {
+    name: "remove_photo",
+    title: "Remove a photo",
+    description:
+      "Remove one photo from the page: the main photo (cover; the next gallery photo takes its place) or one gallery photo by its position (1 = first). Use it when a photo is wrong, old or shows another business name, and only after the owner confirms which one. get_page lists the photos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        which: { type: "string", enum: ["cover", "gallery"] },
+        position: { type: "number", minimum: 1, maximum: 8, description: "Gallery only: which photo, 1 = first (as listed in get_page → photo_list.gallery)." },
+      },
+      required: ["which"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
+      const which = args.which === "cover" ? "cover" : "gallery";
+      let url = "";
+      if (which === "cover") {
+        if (!b.site.coverUrl) throw new ToolError("The page has no main photo.");
+        url = b.site.coverUrl;
+      } else {
+        const pos = Math.round(Number(args.position));
+        if (!Number.isFinite(pos) || pos < 1 || pos > b.site.gallery.length) throw new ToolError(`Which gallery photo? There ${b.site.gallery.length === 1 ? "is 1" : `are ${b.site.gallery.length}`} (position 1 to ${b.site.gallery.length || 0}).`);
+        url = b.site.gallery[pos - 1];
+      }
+      const after = await removeSitePhoto(b.id, which, url);
+      if (!after) throw new ToolError("That photo is no longer on the page.");
+      const stillUsed = after.coverUrl === url || after.gallery.includes(url) || after.logoUrl === url;
+      if (!stillUsed && ownsBlob(url, b.id)) await del(url).catch(() => {});
+      refresh(b);
+      const n = [after.coverUrl, ...after.gallery].filter(Boolean).length;
+      return `Removed the ${which === "cover" ? "main photo" : "gallery photo"}. The page has ${n} photo${n === 1 ? "" : "s"} now${which === "cover" && after.coverUrl ? " (the next one is the main photo)" : ""}.`;
     },
   },
   {
@@ -789,6 +852,54 @@ const TOOLS: Tool[] = [
       await mergeBusinessSite(b.id, b.site, patch as never);
       refresh(b);
       return `Saved ${done.join(", ")} on ${b.name}'s page. The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "set_custom_sections",
+    title: "Design custom sections",
+    description:
+      "Create, change, reorder or remove the custom sections below the fixed top, in Sevrii's design and colors, to make the page sell according to the strategy: who it's for, benefits, problem → solution, what's included, comparison with the alternatives, about the owner, guarantee, a mid-page call to action. Send the FULL list each time (it replaces the current one; keep each section's id from get_page to keep it, leave one out to remove it). Layouts: cards (items: title + text), checklist (items: title + text), problem_solution (items: title = the customer's pain in their words, text = how this business solves it), compare (items: title = what is compared, text = this business, other = the usual alternative), text (intro = up to 1200 characters, e.g. about the owner), guarantee (title + intro + optional conditions as items), banner (title + intro + chat button). place = the standard section it goes right after (top = right under the first screen). Up to 8 sections, 8 items each. Only real facts: never invent reviews, testimonials, numbers, licenses or results.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...projectProp,
+        sections: {
+          type: "array",
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "Keep the id from get_page to change an existing section; omit for a new one." },
+              layout: { type: "string", enum: [...CUSTOM_LAYOUTS] },
+              place: { type: "string", enum: ["top", ...PAGE_SECTIONS], description: "Goes right after this section (top = right under the first screen)." },
+              eyebrow: { type: "string", maxLength: 40, description: "Small label above the title." },
+              title: { type: "string", maxLength: 120 },
+              intro: { type: "string", maxLength: 1200, description: "A short text under the title (up to 400 characters; up to 1200 for the text layout)." },
+              items: {
+                type: "array",
+                maxItems: 8,
+                items: { type: "object", properties: { title: { type: "string", maxLength: 80 }, text: { type: "string", maxLength: 360 }, other: { type: "string", maxLength: 200 } }, additionalProperties: false },
+              },
+              hidden: { type: "boolean" },
+            },
+            required: ["layout", "place"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["sections"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      if (!(await allow(`mcp:page:${b.id}`, 60, 60 * 60))) throw new ToolError("Too many changes right now. Try again later.");
+      if (!Array.isArray(args.sections)) throw new ToolError("Send the full list of sections (an empty list removes them all).");
+      const sections = parseSections(args.sections);
+      await mergeBusinessSite(b.id, b.site, { sections } as never);
+      refresh(b);
+      const removed = b.site.sections.filter((x) => !sections.some((y) => y.id === x.id)).length;
+      return `Saved ${sections.length} custom section${sections.length === 1 ? "" : "s"} on ${b.name}'s page${removed ? ` (${removed} removed)` : ""}: ${sections.map((x) => `${x.layout} "${x.title || x.eyebrow || "untitled"}" after ${x.place} [id ${x.id}]`).join("; ") || "none"}. The owner sees them in Sevrii → Store and can edit, move or hide them on the page.`;
     },
   },
   {

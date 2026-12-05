@@ -5,6 +5,22 @@
 export type FaqItem = { q: string; a: string };
 export type Point = { title: string; text: string };
 export type Offer = { label: string; oldPrice: string; newPrice: string; endsAt: string };
+// Sections the owner (or Claude, following the strategy) adds below the fixed
+// top, in Sevrii's design: each one picks a layout and sits right after one of
+// the standard sections ("top" = right under the first screen).
+export const CUSTOM_LAYOUTS = ["cards", "checklist", "problem_solution", "compare", "text", "guarantee", "banner"] as const;
+export type CustomLayout = (typeof CUSTOM_LAYOUTS)[number];
+export type CustomItem = { title: string; text: string; other: string };
+export type CustomSection = {
+  id: string;
+  layout: CustomLayout;
+  place: "top" | PageSection;
+  eyebrow: string;
+  title: string;
+  intro: string;
+  items: CustomItem[];
+  hidden: boolean;
+};
 
 export type SiteData = {
   headline: string;
@@ -66,6 +82,8 @@ export type SiteData = {
   // How the owner chose to start the page: Sevrii's ready-to-sell template,
   // one picked from the gallery, or a blank page ("" = not chosen yet).
   start: StartMode;
+  // Extra sections below the fixed top (see CustomSection).
+  sections: CustomSection[];
 };
 
 export const START_MODES = ["ready", "template", "blank"] as const;
@@ -158,6 +176,7 @@ export const EMPTY_SITE: SiteData = {
   design: "classic",
   declined: [],
   start: "",
+  sections: [],
 };
 
 export const LIMITS = {
@@ -190,6 +209,15 @@ export const LIMITS = {
   serviceName: 100,
   servicePrice: 80,
   serviceDescription: 600,
+  sections: 8,
+  sectionEyebrow: 40,
+  sectionTitle: 120,
+  sectionIntro: 400,
+  sectionText: 1200, // the intro of a "text" section (about the owner, the story)
+  sectionItems: 8,
+  itemTitle: 80,
+  itemText: 360,
+  itemOther: 200,
 };
 
 function str(v: unknown, max: number): string {
@@ -301,7 +329,40 @@ export function parseSite(raw: unknown): SiteData {
     design: (PAGE_DESIGNS as readonly string[]).includes(String(obj.design)) ? (obj.design as PageDesign) : "classic",
     declined: (Array.isArray(obj.declined) ? obj.declined : []).map((x) => str(x, 30)).filter(Boolean).slice(0, 20),
     start: (START_MODES as readonly string[]).includes(String(obj.start)) ? (obj.start as StartMode) : "",
+    sections: parseSections(obj.sections),
   };
+}
+
+export function parseSections(raw: unknown): CustomSection[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : [])
+    .map((x) => {
+      const o = (x ?? {}) as Record<string, unknown>;
+      const layout = (CUSTOM_LAYOUTS as readonly string[]).includes(String(o.layout)) ? (o.layout as CustomLayout) : "cards";
+      const place = o.place === "top" || (PAGE_SECTIONS as readonly string[]).includes(String(o.place)) ? (o.place as CustomSection["place"]) : "services";
+      let id = typeof o.id === "string" && /^[a-z0-9]{4,16}$/.test(o.id) && o.id !== "undefined" ? o.id : "";
+      if (!id || seen.has(id)) id = Math.random().toString(36).slice(2, 10);
+      seen.add(id);
+      const items = (Array.isArray(o.items) ? o.items : [])
+        .map((it) => {
+          const i = (it ?? {}) as Record<string, unknown>;
+          return { title: str(i.title, LIMITS.itemTitle), text: str(i.text, LIMITS.itemText), other: str(i.other, LIMITS.itemOther) };
+        })
+        .filter((i) => i.title || i.text)
+        .slice(0, LIMITS.sectionItems);
+      return {
+        id,
+        layout,
+        place,
+        eyebrow: str(o.eyebrow, LIMITS.sectionEyebrow),
+        title: str(o.title, LIMITS.sectionTitle),
+        intro: str(o.intro, layout === "text" ? LIMITS.sectionText : LIMITS.sectionIntro),
+        items,
+        hidden: Boolean(o.hidden),
+      };
+    })
+    .filter((x) => x.title || x.intro || x.items.length)
+    .slice(0, LIMITS.sections);
 }
 
 function parsePoints(raw: unknown, max: number): Point[] {

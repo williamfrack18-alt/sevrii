@@ -25,7 +25,7 @@ const done = (slug: string) => {
 };
 const fail = { ok: false as const };
 
-export type EditField = "headline" | "pitch" | "keyPoint" | "step" | "faq" | "ctaTitle" | "ctaText" | "service";
+export type EditField = "headline" | "pitch" | "keyPoint" | "step" | "faq" | "ctaTitle" | "ctaText" | "service" | "custom";
 
 export async function saveSiteTextAction(slug: string, field: EditField, value: string, opts: { index?: number; sub?: string; id?: string } = {}): Promise<{ ok: boolean }> {
   const b = await owned(slug);
@@ -73,6 +73,26 @@ export async function saveSiteTextAction(slug: string, field: EditField, value: 
       if (!v) return fail;
       const faq = site.faq.map((f, i) => (i === idx ? { ...f, [sub]: v } : f));
       await mergeBusinessSite(b.id, site, { faq });
+      return done(b.slug);
+    }
+    case "custom": {
+      // A section the owner (or Claude) added: its eyebrow, title, intro or one item's text.
+      const sec = site.sections.find((x) => x.id === opts.id);
+      if (!sec) return fail;
+      const sub = String(opts.sub || "");
+      let next = sec;
+      if (sub === "eyebrow" || sub === "title" || sub === "intro") {
+        const max = sub === "eyebrow" ? LIMITS.sectionEyebrow : sub === "title" ? LIMITS.sectionTitle : sec.layout === "text" ? LIMITS.sectionText : LIMITS.sectionIntro;
+        const v = clip(value, max);
+        if (!v && sub === "title" && !sec.intro && !sec.items.length) return fail;
+        next = { ...sec, [sub]: v };
+      } else if (sub === "item.title" || sub === "item.text" || sub === "item.other") {
+        if (idx < 0 || idx >= sec.items.length) return fail;
+        const key = sub.slice(5) as "title" | "text" | "other";
+        const v = clip(value, key === "title" ? LIMITS.itemTitle : key === "text" ? LIMITS.itemText : LIMITS.itemOther);
+        next = { ...sec, items: sec.items.map((it, i) => (i === idx ? { ...it, [key]: v } : it)) };
+      } else return fail;
+      await mergeBusinessSite(b.id, site, { sections: site.sections.map((x) => (x.id === sec.id ? next : x)) });
       return done(b.slug);
     }
     case "service": {
@@ -128,5 +148,29 @@ export async function setDesignAction(slug: string, design: string): Promise<{ o
   // One design for every page now (the fixed template).
   if (!b || design !== "classic") return fail;
   await mergeBusinessSite(b.id, b.site, { design: "classic" as PageDesign });
+  return done(b.slug);
+}
+
+// Hide or show one of the added sections.
+export async function toggleCustomSectionAction(slug: string, id: string, hide: boolean): Promise<{ ok: boolean }> {
+  const b = await owned(slug);
+  if (!b || !b.site.sections.some((x) => x.id === id)) return fail;
+  await mergeBusinessSite(b.id, b.site, { sections: b.site.sections.map((x) => (x.id === id ? { ...x, hidden: hide } : x)) });
+  return done(b.slug);
+}
+
+// Move an added section up or down among the ones in the same spot of the page.
+export async function moveCustomSectionAction(slug: string, id: string, dir: number): Promise<{ ok: boolean }> {
+  const b = await owned(slug);
+  if (!b || (dir !== -1 && dir !== 1)) return fail;
+  const list = [...b.site.sections];
+  const at = list.findIndex((x) => x.id === id);
+  if (at < 0) return fail;
+  const same = list.map((x, i) => ({ x, i })).filter(({ x }) => x.place === list[at].place);
+  const pos = same.findIndex(({ i }) => i === at);
+  const other = same[pos + dir];
+  if (!other) return fail;
+  [list[at], list[other.i]] = [list[other.i], list[at]];
+  await mergeBusinessSite(b.id, b.site, { sections: list });
   return done(b.slug);
 }

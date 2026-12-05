@@ -12,7 +12,7 @@ import { useT, useLang } from "@/components/LangProvider";
 import { STORE_TEXT } from "@/lib/storeI18n";
 import { PLANS_TEXT } from "@/lib/plansI18n";
 import { toClientBusiness, type ClientBusiness, type ClientService } from "./types";
-import { fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPublishedAction } from "@/app/storeActions";
+import { changePageLinkAction, fillStoreFromPlanAction, loadStoreAction, previewLinkAction, setPublishedAction } from "@/app/storeActions";
 import { pageMatchesPlan, planReadyForStore } from "@/lib/planToStore";
 import { cardsFor } from "@/lib/cards";
 import { type PublishGap } from "@/lib/site";
@@ -96,6 +96,7 @@ export default function StoreView({
   const [editMode, setEditMode] = useState(false);
   const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   const [menu, setMenu] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin === window.location.origin && e.data?.type === "sevrii-edit-done") {
@@ -350,6 +351,9 @@ export default function StoreView({
                           {business.published ? t.dashboard.openLive : st.viewDraft} ↗
                         </a>
                         {!business.published && <PreviewLinkButton lang={lang} />}
+                        <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinkOpen(true); }}>
+                          {es ? "Cambiar el link de la página" : "Change the page link"}
+                        </button>
                         {isAgent && onAgent && (
                           <button type="button" role="menuitem" onClick={() => { setMenu(false); onAgent(); }}>
                             {es ? "Tu agente" : "Your agent"} →
@@ -377,6 +381,20 @@ export default function StoreView({
               </div>
             </div>
 
+            {linkOpen && (
+              <PageLinkDialog
+                lang={lang}
+                slug={business.slug}
+                published={Boolean(business.published)}
+                onClose={() => setLinkOpen(false)}
+                onSaved={() => {
+                  setLinkOpen(false);
+                  loadStoreAction()
+                    .then((res) => onUpdated(toClientBusiness(res.business), res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))))
+                    .catch(() => {});
+                }}
+              />
+            )}
             {showStats && <PageStatsPanel businessId={business.id} lang={lang} onClose={() => setShowStats(false)} />}
             {showReviews && <ReviewsPanel businessId={business.id} lang={lang} onClose={() => setShowReviews(false)} />}
 
@@ -457,6 +475,71 @@ function BarIcon({ d, size = 16 }: { d: string; size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={d} />
     </svg>
+  );
+}
+
+// Change the page's address. The old one redirects when the page is already live.
+function PageLinkDialog({ lang, slug, published, onClose, onSaved }: { lang: "es" | "en"; slug: string; published: boolean; onClose: () => void; onSaved: () => void }) {
+  const es = lang === "es";
+  const [value, setValue] = useState(slug);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const clean = value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 60);
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await changePageLinkAction(clean);
+      if (r.ok) onSaved();
+      else
+        setError(
+          r.error === "taken"
+            ? es ? "Ese link ya lo usa otra página. Prueba con otro (por ejemplo, con tu ciudad)." : "Another page already uses that link. Try another one (for example, with your city)."
+            : r.error === "same"
+              ? es ? "Ese ya es tu link." : "That's already your link."
+              : r.error === "limit"
+                ? es ? "Cambiaste el link muchas veces. Inténtalo más tarde." : "You changed the link many times. Try again later."
+                : es ? "Usa al menos 3 letras o números." : "Use at least 3 letters or numbers."
+        );
+    } catch {
+      setError(es ? "No se pudo guardar. Inténtalo otra vez." : "Couldn't save. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-label={es ? "Cambiar el link" : "Change the link"} onClick={onClose}>
+      <div className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-[17px] font-semibold text-[#18181B]">{es ? "El link de tu página" : "Your page link"}</h3>
+        <p className="mt-1 text-[13.5px] text-[#52525B]">
+          {published
+            ? es ? "Quien tenga el link viejo llega igual a tu página: lo llevamos al nuevo." : "Anyone with the old link still reaches your page: we send them to the new one."
+            : es ? "Usa el nombre de tu negocio para que se vea profesional." : "Use your business name so it looks professional."}
+        </p>
+        <label className="mt-4 flex items-center rounded-xl border border-[#E4E4E7] px-3 py-2.5 text-[14px] focus-within:border-[#234f36]">
+          <span className="shrink-0 text-[#71717A]">sevrii.com/site/</span>
+          <input
+            autoFocus
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !busy) save(); if (e.key === "Escape") onClose(); }}
+            className="min-w-0 flex-1 bg-transparent outline-none text-[#18181B]"
+            maxLength={60}
+            spellCheck={false}
+          />
+        </label>
+        {clean && clean !== value && <p className="mt-1.5 text-[12.5px] text-[#71717A]">{es ? "Quedará así:" : "It will be:"} sevrii.com/site/{clean.replace(/-+$/, "")}</p>}
+        {error && <p className="mt-2 text-[13px] text-[#B42318]">{error}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-full px-4 py-2 text-[14px] text-[#3F3F46] hover:bg-[#F4F4F5]">
+            {es ? "Cancelar" : "Cancel"}
+          </button>
+          <button type="button" disabled={busy || clean.replace(/-+$/, "").length < 3} onClick={save} className="store-publish">
+            {busy ? (es ? "Guardando…" : "Saving…") : es ? "Guardar" : "Save"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

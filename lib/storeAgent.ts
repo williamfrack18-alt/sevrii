@@ -19,7 +19,7 @@ import {
 } from "./db";
 import { ownsBlob, LIMITS, PAGE_SECTIONS, missingForSales, normalizePhone, parseSite, publishGaps, safeUrl, sectionOrder, type Hideable, type PageSection, type SiteData } from "./site";
 import { publishBusiness } from "./marketplace";
-import { isPlaceholderName, renameProject } from "./projectName";
+import { changePageLink, cleanPageLink, isPlaceholderName, renameProject } from "./projectName";
 import { ownerPricedPackages, pageMatchesPlan, planFingerprint, planReadyForStore, refPriceUnconfirmed } from "./planToStore";
 import { AGENT_LIMITS, AGENT_MIN_CENTS, agentMissing, offerPriceLabel, offerTarget, parseServiceAgent, parseTask, taskMissing, welcomeLabel } from "./serviceAgentConfig";
 
@@ -43,6 +43,7 @@ const TOOLS: Tool[] = [
       type: "object",
       properties: {
         name: { type: "string", description: "Business name" },
+        pageLink: { type: "string", description: "The page's link: sevrii.com/site/<pageLink>, e.g. 'arm-consulting'. Only when the owner asks to change it; a live page's old link keeps redirecting." },
         category: { type: "string", description: "Type of business, e.g. 'HVAC repair'" },
         headline: { type: "string", description: "Main title of the page: what they sell, benefit-led, max 80 chars" },
         pitch: { type: "string", description: "2-3 sentences under the title, max 380 chars" },
@@ -390,6 +391,14 @@ async function runTool(
       const details: Partial<{ name: string; category: string; pitch: string; city: string | null }> = {};
       // The real name also gives the draft its real address (not "proyecto-1a2b…").
       if (typeof input.name === "string" && input.name.trim() && !isPlaceholderName(input.name)) await renameProject(b, clip(input.name, LIMITS.name));
+      const linkNotes: string[] = [];
+      if (typeof input.pageLink === "string" && input.pageLink.trim()) {
+        const cur = (await getBusinessById(b.id)) ?? b;
+        const r = await changePageLink(cur, clip(input.pageLink, 80));
+        if (r.ok) linkNotes.push(`Page link is now sevrii.com/site/${r.slug}${cur.published ? " (the old one redirects)" : ""}.`);
+        else if (r.error === "taken") linkNotes.push(`The link "${cleanPageLink(input.pageLink)}" is taken by another page; suggest another one.`);
+        else if (r.error === "invalid") linkNotes.push("The link needs at least 3 letters or numbers.");
+      }
       if (typeof input.category === "string" && input.category.trim()) details.category = clip(input.category, 60);
       if (typeof input.pitch === "string" && input.pitch.trim()) details.pitch = clip(input.pitch, LIMITS.pitch);
       if (typeof input.city === "string") details.city = clip(input.city, 80) || null;
@@ -484,7 +493,7 @@ async function runTool(
       if (dropped.length) notes.push(`FAQ not saved: ${dropped.map((q) => `"${q}"`).join(", ")} — it states a tax, fee, deposit, refund or other policy the owner never gave. Ask the owner first; only add it with their own words`);
       const problems = notes.filter((n) => !n.startsWith("the agent's"));
       const info = notes.filter((n) => n.startsWith("the agent's"));
-      return `${problems.length ? `saved, with problems: ${problems.join("; ")}` : "saved"}${info.length ? `; ${info.join("; ")}` : ""}`;
+      return `${problems.length ? `saved, with problems: ${problems.join("; ")}` : "saved"}${info.length ? `; ${info.join("; ")}` : ""}${linkNotes.length ? ` ${linkNotes.join(" ")}` : ""}`;
     }
     case "save_service": {
       const isUpdate = typeof input.id === "string" && Boolean(input.id);

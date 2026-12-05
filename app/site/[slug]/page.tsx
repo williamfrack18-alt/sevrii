@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { completeFrom } from "@/lib/planToStore";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { cache, Fragment } from "react";
-import { getBusinessBySlug, getUserById, listServices, listPaymentLinks, incrementPageViews, recordPageView, listBusinessReviews, addCampaignEvent, campaignBelongs, listAgentReviews, type BusinessRow, type VisitPlace } from "@/lib/db";
+import { getBusinessBySlug, getUserById, redirectedSlug, listServices, listPaymentLinks, incrementPageViews, recordPageView, listBusinessReviews, addCampaignEvent, campaignBelongs, listAgentReviews, type BusinessRow, type VisitPlace } from "@/lib/db";
 import { cleanCampaignId } from "@/lib/campaignLink";
 import { limitsFor } from "@/lib/billing";
 import { getCurrentUser } from "@/lib/session";
@@ -16,12 +16,12 @@ import { previewOk } from "@/lib/preview";
 import { allow, clientIp } from "@/lib/guard";
 import { JOB_SITE_TEXT, STORE_TEXT } from "@/lib/storeI18n";
 import { reachLabel, resolveReach } from "@/lib/reach";
-import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
+import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
 import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import { ChatJump } from "./ChatWidget";
-import { Ed, EditBar, SectionTools } from "./EditBits";
+import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
 import AgentPage from "./AgentPage";
 import AffRef from "./AffRef";
 import OwnerBack from "./OwnerBack";
@@ -126,7 +126,15 @@ export default async function PublicBusinessPage({
   const sp = await searchParams;
   const rawC = sp.c;
   const found = await businessBySlug(slug);
-  if (!found) notFound();
+  if (!found) {
+    // The owner changed the page's link: the old one keeps working.
+    const moved = await redirectedSlug(slug);
+    if (moved) {
+      const qs = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v === undefined ? [] : [[k, v]]))).toString();
+      permanentRedirect(`/site/${moved.slug}${qs ? `?${qs}` : ""}`);
+    }
+    notFound();
+  }
   // Still "Proyecto nuevo": the page shows what it sells, never that name.
   const unnamed = isPlaceholderName(found.name);
   const business: BusinessRow = unnamed ? { ...found, name: shownName(found) } : found;
@@ -624,6 +632,160 @@ export default async function PublicBusinessPage({
   const order = sectionOrder(site.order);
   const present = order.filter((k) => nodes[k]);
 
+  // Sections added below the fixed top (by the owner or by Claude following the
+  // strategy), in Sevrii's design. Each sits right after one standard section.
+  const ce = (c: CustomSection, sub: string, value: string, o: { index?: number; multiline?: boolean; ph?: string } = {}): React.ReactNode =>
+    editing ? <Ed slug={business.slug} field="custom" value={value} id={c.id} sub={sub} {...o} /> : value;
+  const paras = (c: CustomSection) =>
+    editing ? <p className="cx-intro">{ce(c, "intro", c.intro, { multiline: true, ph: es ? "Texto" : "Text" })}</p> : c.intro.split(/\n+/).filter(Boolean).map((line, n) => <p key={n} className="cx-intro">{line}</p>);
+  const customHead = (c: CustomSection, withIntro = true) =>
+    c.eyebrow || c.title || (withIntro && c.intro) || editing ? (
+      <div className="section-head">
+        {(c.eyebrow || editing) && <span className="eyebrow grad-text">{ce(c, "eyebrow", c.eyebrow, { ph: es ? "Etiqueta" : "Label" })}</span>}
+        {(c.title || editing) && <h2>{ce(c, "title", c.title, { ph: es ? "Título" : "Title" })}</h2>}
+        {withIntro && (c.intro || editing) && paras(c)}
+      </div>
+    ) : null;
+  const itemText = (c: CustomSection, n: number, key: "title" | "text" | "other", value: string, multiline = false) => ce(c, `item.${key}`, value, { index: n, multiline });
+  const customBody = (c: CustomSection): React.ReactNode => {
+    switch (c.layout) {
+      case "cards":
+        return (
+          <section className="block wrap cx cx-cards">
+            {customHead(c)}
+            <div className={`cx-grid n${Math.min(c.items.length, 4)}`}>
+              {c.items.map((it, n) => (
+                <div key={n} className="cx-card">
+                  {(it.title || editing) && <h3>{itemText(c, n, "title", it.title)}</h3>}
+                  {(it.text || editing) && <p>{itemText(c, n, "text", it.text, true)}</p>}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      case "checklist":
+        return (
+          <section className="block wrap cx cx-checklist">
+            {customHead(c)}
+            <ul className="cx-check">
+              {c.items.map((it, n) => (
+                <li key={n}>
+                  <span className="cx-tick" aria-hidden>✓</span>
+                  <span>
+                    {(it.title || editing) && <strong>{itemText(c, n, "title", it.title)}</strong>}
+                    {(it.text || editing) && <> {itemText(c, n, "text", it.text, true)}</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      case "problem_solution":
+        return (
+          <section className="block wrap cx cx-ps">
+            {customHead(c)}
+            <div className="cx-ps-list">
+              {c.items.map((it, n) => (
+                <div key={n} className="cx-ps-row">
+                  <div className="cx-ps-pain">
+                    <span className="cx-ps-tag">{es ? "Hoy" : "Today"}</span>
+                    <p>{itemText(c, n, "title", it.title)}</p>
+                  </div>
+                  <span className="cx-ps-arrow" aria-hidden>→</span>
+                  <div className="cx-ps-fix">
+                    <span className="cx-ps-tag">{es ? `Con ${business.name}` : `With ${business.name}`}</span>
+                    <p>{itemText(c, n, "text", it.text, true)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      case "compare":
+        return (
+          <section className="block wrap cx cx-compare">
+            {customHead(c)}
+            <div className="cx-table-wrap">
+              <table className="cx-table">
+                <thead>
+                  <tr>
+                    <th />
+                    <th className="us">{business.name}</th>
+                    <th>{es ? "Otras opciones" : "Other options"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.items.map((it, n) => (
+                    <tr key={n}>
+                      <th scope="row">{itemText(c, n, "title", it.title)}</th>
+                      <td className="us">{itemText(c, n, "text", it.text, true)}</td>
+                      <td>{itemText(c, n, "other", it.other, true)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      case "text":
+        return (
+          <section className="block wrap cx cx-text">
+            {customHead(c)}
+          </section>
+        );
+      case "guarantee":
+        return (
+          <section className="block wrap cx cx-guarantee">
+            <div className="cx-guarantee-box">
+              <span className="cx-shield" aria-hidden>🛡️</span>
+              {customHead(c)}
+              {c.items.length > 0 && (
+                <ul className="cx-check small">
+                  {c.items.map((it, n) => (
+                    <li key={n}>
+                      <span className="cx-tick" aria-hidden>✓</span>
+                      <span>
+                        {(it.title || editing) && <strong>{itemText(c, n, "title", it.title)}</strong>}
+                        {(it.text || editing) && <> {itemText(c, n, "text", it.text, true)}</>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        );
+      case "banner":
+        return (
+          <section className="block wrap cx cx-banner">
+            <div className="cx-banner-box">
+              <div>
+                {(c.title || editing) && <h2>{ce(c, "title", c.title, { ph: es ? "Título" : "Title" })}</h2>}
+                {(c.intro || editing) && <p>{ce(c, "intro", c.intro, { multiline: true, ph: es ? "Texto" : "Text" })}</p>}
+              </div>
+              {hasChat && chatLink("btn light", <><ChatIcon /> {chatLong}</>)}
+            </div>
+          </section>
+        );
+    }
+  };
+  const customsAt = (place: CustomSection["place"]): React.ReactNode[] => {
+    const here = site.sections.filter((c) => c.place === place);
+    return here
+      .filter((c) => editing || trying || !c.hidden)
+      .map((c) => {
+        const node = customBody(c);
+        if (!editing) return <Fragment key={`x-${c.id}`}>{node}</Fragment>;
+        const at = here.indexOf(c);
+        return (
+          <div key={`x-${c.id}`} className={`mt-sec${c.hidden ? " mt-ghost" : ""}`}>
+            <CustomTools slug={business.slug} id={c.id} label={c.title || c.eyebrow || (es ? "Sección" : "Section")} hidden={c.hidden} first={at === 0} last={at === here.length - 1} ui={ui} />
+            {node}
+          </div>
+        );
+      });
+  };
+
   return (
     <div className={`mt${editing ? " editing" : ""}`} data-design={design} lang={site.lang} style={storeTheme(SEVRII_GREEN) as React.CSSProperties}>
       {live && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson }} />}
@@ -871,6 +1033,7 @@ export default async function PublicBusinessPage({
           </section>
         )}
 
+        {customsAt("top")}
         {order.flatMap((k) => {
           const out: React.ReactNode[] = [];
           const node = nodes[k];
@@ -887,6 +1050,7 @@ export default async function PublicBusinessPage({
             );
           }
           if (k === "services" && payNode) out.push(<Fragment key="pay">{payNode}</Fragment>);
+          out.push(...customsAt(k));
           return out;
         })}
       </main>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { getBusinessBySlug, getUserById } from "@/lib/db";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getBusinessBySlug, getUserById, redirectedSlug } from "@/lib/db";
 import { limitsFor } from "@/lib/billing";
 import { getCurrentUser } from "@/lib/session";
 import ChatWidget from "../ChatWidget";
@@ -33,7 +33,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function AgentRoom({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { slug } = await params;
   const found = await load(slug);
-  if (!found) notFound();
+  if (!found) {
+    const moved = await redirectedSlug(slug);
+    if (moved) permanentRedirect(`/site/${moved.slug}/agente`);
+    notFound();
+  }
   const { b, live } = found;
   const agent = chatAgentFor(b);
   if (!agent) notFound();
