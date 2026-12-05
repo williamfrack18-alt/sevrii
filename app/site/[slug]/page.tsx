@@ -797,23 +797,31 @@ export default async function PublicBusinessPage({
       {editing && <EditBar slug={business.slug} design={site.design} ui={ui} exitHref={`/site/${business.slug}`} />}
 
       <header className="mt-header">
+        {/* Sevrii's own bar, like a marketplace: the logo back to all services,
+            a search across Sevrii, and the customer's account. */}
         <div className="wrap header-row">
-          <span className="brand">
-            {site.logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={site.logoUrl} alt="" />
-            ) : null}
-            <span className="brand-name">{site.logoUrl ? "" : "Sevrii"}</span>
-          </span>
-          <div className="header-title">{business.name}</div>
+          <a href={site.lang === "en" ? "/en" : "/"} className="brand" aria-label={site.lang === "en" ? "Sevrii · all services" : "Sevrii · todos los servicios"}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/sevrii-logo.png" alt="" className="brand-logo" />
+            <span className="brand-name">Sevrii</span>
+          </a>
+          <form action={site.lang === "en" ? "/en" : "/"} method="get" className="top-search" role="search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input name="q" type="search" maxLength={80} placeholder={site.lang === "en" ? "Search a service…" : "Busca un servicio…"} aria-label={site.lang === "en" ? "Search services on Sevrii" : "Buscar servicios en Sevrii"} />
+            <button type="submit">{site.lang === "en" ? "Search" : "Buscar"}</button>
+          </form>
           <div className="header-end">
-            <span className="header-badge" title={headerPlace}>{headerPlace}</span>
             {!isOwner && !editing && (
-              <a href="/perfil" className="header-me" aria-label={shopper ? (site.lang === "en" ? "My profile" : "Mi perfil") : site.lang === "en" ? "Sign in" : "Iniciar sesión"}>
+              <a href={site.lang === "en" ? "/en/ofrecerservicios" : "/ofrecerservicios"} className="header-offer">
+                {site.lang === "en" ? "Offer a service" : "Ofrecer un servicio"}
+              </a>
+            )}
+            {!isOwner && !editing && (
+              <a href="/perfil" className="header-me" aria-label={shopper ? (site.lang === "en" ? "My account" : "Mi cuenta") : site.lang === "en" ? "Sign in" : "Iniciar sesión"}>
                 {shopper ? (
                   <>
                     <span className="me-avatar">{(shopper.name || shopper.email).trim().charAt(0).toUpperCase()}</span>
-                    <span className="me-name">{(shopper.name || shopper.email).split(/[\s@]/)[0]}</span>
+                    <span className="me-name">{site.lang === "en" ? "My account" : "Mi cuenta"}</span>
                     {inCart > 0 && (
                       <span className="me-cart" title={site.lang === "en" ? "In your cart" : "En tu carrito"}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
@@ -822,7 +830,12 @@ export default async function PublicBusinessPage({
                     )}
                   </>
                 ) : (
-                  <span className="me-name">{site.lang === "en" ? "Sign in" : "Iniciar sesión"}</span>
+                  <>
+                    <span className="me-icon" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+                    </span>
+                    <span className="me-name">{site.lang === "en" ? "Sign in" : "Iniciar sesión"}</span>
+                  </>
                 )}
               </a>
             )}

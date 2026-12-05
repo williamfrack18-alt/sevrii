@@ -1181,6 +1181,15 @@ document.addEventListener('DOMContentLoaded', function(){
   if (input) input.addEventListener('keydown', function(e){
     if (e.key === 'Enter') { e.preventDefault(); applyFilters(); }
   });
+  // A search started from another Sevrii page (the bar on a service page sends ?q=…).
+  try {
+    var q0 = new URLSearchParams(location.search).get('q');
+    if (q0 && input) {
+      input.value = q0.slice(0, 80);
+      applyFilters();
+      setTimeout(function(){ var ex = document.getElementById('explorar'); if (ex) ex.scrollIntoView({ behavior: 'smooth' }); }, 350);
+    }
+  } catch (e) {}
 
   // Location controls
   function locMsg(text){
