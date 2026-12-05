@@ -1,6 +1,7 @@
 import { allow } from "@/lib/guard";
 import { originOf, userForAccessToken } from "@/lib/oauth";
 import { callTool, toolList } from "@/lib/mcpTools";
+import { PLAYBOOKS, PLAYBOOK_NOTE, findPlaybook } from "@/lib/mcpPlaybooks";
 
 // Sevrii's MCP server (Streamable HTTP, JSON responses): what Claude and other
 // AI apps call after the owner connects Sevrii. Every call needs a Bearer
@@ -41,10 +42,10 @@ async function handle(msg: Rpc, userId: string): Promise<object | null> {
       const asked = typeof p.protocolVersion === "string" ? p.protocolVersion : "";
       return ok(msg.id, {
         protocolVersion: VERSIONS.includes(asked) ? asked : LATEST,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: { name: "Sevrii", title: "Sevrii", version: "1.0.0" },
         instructions:
-          "Sevrii runs the owner's business page: the page itself, customer chats, packages and prices, statistics, payment links and marketing. To build or improve the page: get_business_profile and get_page, ask the owner what you need (what they sell, prices, how they work, real offer), then set_page_top (fixed top; it creates the page once it has a title, a description and a package, even before photos), add_package/update_package/delete_package, and set_page_sections (sections below). Business details (category, city, in person or online, WhatsApp, hours) go through update_business_info. Photos and video are the first thing customers see, so always act as the owner's photo and video coach: call photo_video_plan and give them a short, concrete list of the photos to take and the short videos to record for their kind of work (what to show, angle, light, a simple script), then they upload them in Sevrii → Store; a photo of theirs that's already online can be added with add_photo_from_link. For marketing, call get_business_profile first and act as the owner's marketing advisor: agree the strategy and save it with save_marketing_strategy (with a recommended budget), then propose short videos the owner can record and save them with save_video_ideas. The owner records and uploads them in Sevrii → Marketing → Videos and sets the budget there, or asks you: then check the text with check_ad_text, show it and only with their OK call create_ad_campaign with the uploaded video_id (Sevrii runs it from its own Facebook/Instagram account after payment and review). Use list_projects first if the owner has several businesses. Never send a message to a customer, change a price, order an ad or delete a business unless the owner asked for it; deleting a business (delete_business) is permanent, so confirm the exact business name with the owner first. Sevrii's rule: every customer pays only through the business's Sevrii payment links (create_payment_link, 5% all included); never suggest or write Zelle, Cash App, cash, bank transfers or direct payments (Sevrii blocks those messages and can suspend the account).",
+          "Sevrii runs the owner's business page: the page itself, customer chats, packages and prices, statistics, payment links and marketing. Sevrii has a step-by-step method for each job: before building or improving the page, starting marketing (e.g. the owner says \"empezar con marketing\"), writing video scripts, pricing an offer, researching customers or competitors, choosing a niche or market, or reviewing ads, call get_playbook with the matching topic and follow that guide. To build or improve the page: get_business_profile and get_page, ask the owner what you need (what they sell, prices, how they work, real offer), then set_page_top (fixed top; it creates the page once it has a title, a description and a package, even before photos), add_package/update_package/delete_package, and set_page_sections (sections below). Business details (category, city, in person or online, WhatsApp, hours) go through update_business_info. Photos and video are the first thing customers see, so always act as the owner's photo and video coach: call photo_video_plan and give them a short, concrete list of the photos to take and the short videos to record for their kind of work (what to show, angle, light, a simple script), then they upload them in Sevrii → Store; a photo of theirs that's already online can be added with add_photo_from_link. For marketing, call get_business_profile first and act as the owner's marketing advisor: agree the strategy and save it with save_marketing_strategy (with a recommended budget), then propose short videos the owner can record and save them with save_video_ideas. The owner records and uploads them in Sevrii → Marketing → Videos and sets the budget there, or asks you: then check the text with check_ad_text, show it and only with their OK call create_ad_campaign with the uploaded video_id (Sevrii runs it from its own Facebook/Instagram account after payment and review). Use list_projects first if the owner has several businesses. Never send a message to a customer, change a price, order an ad or delete a business unless the owner asked for it; deleting a business (delete_business) is permanent, so confirm the exact business name with the owner first. Sevrii's rule: every customer pays only through the business's Sevrii payment links (create_payment_link, 5% all included); never suggest or write Zelle, Cash App, cash, bank transfers or direct payments (Sevrii blocks those messages and can suspend the account).",
       });
     }
     case "ping":
@@ -60,7 +61,22 @@ async function handle(msg: Rpc, userId: string): Promise<object | null> {
     case "resources/list":
       return ok(msg.id, { resources: [] });
     case "prompts/list":
-      return ok(msg.id, { prompts: [] });
+      return ok(msg.id, {
+        prompts: PLAYBOOKS.map((pb) => ({
+          name: pb.name,
+          title: pb.title,
+          description: pb.description,
+          arguments: [{ name: "detalles", description: "Opcional: tu negocio, servicio o lo que quieres lograr.", required: false }],
+        })),
+      });
+    case "prompts/get": {
+      const pb = findPlaybook(typeof p.name === "string" ? p.name : "");
+      if (!pb) return fail(msg.id, -32602, "Unknown prompt");
+      const a = (p.arguments && typeof p.arguments === "object" ? p.arguments : {}) as Record<string, unknown>;
+      const extra = typeof a.detalles === "string" ? a.detalles.trim().slice(0, 2000) : "";
+      const text = `${PLAYBOOK_NOTE}\n\nSigue esta guía de Sevrii con mi negocio, usando las herramientas de Sevrii.${extra ? `\n\nDetalles: ${extra}` : ""}\n\n${pb.body}`;
+      return ok(msg.id, { description: pb.title, messages: [{ role: "user", content: { type: "text", text } }] });
+    }
     default:
       if (msg.method.startsWith("notifications/") || isNotification) return null;
       return fail(msg.id, -32601, `Method not found: ${msg.method}`);

@@ -65,6 +65,7 @@ import { lookupPlace, stateCode } from "@/lib/geo";
 import { del, put } from "@vercel/blob";
 import { runForUser } from "@/lib/usage";
 import { MAX_AMOUNT_CENTS, MIN_AMOUNT_CENTS, payLinkUrl } from "@/lib/payments";
+import { PLAYBOOKS, PLAYBOOK_NOTE, findPlaybook, playbookNames } from "@/lib/mcpPlaybooks";
 
 // What an AI app (Claude…) can do on an owner's Sevrii account through the
 // MCP connector. Every tool works only on the businesses of the user behind
@@ -619,6 +620,25 @@ const TOOLS: Tool[] = [
       refresh(b);
       if (!done.length) throw new ToolError(notes.length ? notes.join(" ") : "Nothing to change.");
       return `Saved: ${done.join(", ")}.${notes.length ? ` Not saved: ${notes.join(" ")}` : ""} The owner sees it in Sevrii → Store.`;
+    },
+  },
+  {
+    name: "get_playbook",
+    title: "Sevrii method guide",
+    description:
+      "Sevrii's step-by-step method for a task, in Spanish. Read the matching guide BEFORE doing the task and follow it: armar-pagina (research and write the page: title, pains, description, key points, packages, FAQ), empezar-marketing (when the owner says start marketing / anunciarme), asesor-fotos-videos, atender-clientes, elegir-nicho-o-servicio, voz-del-cliente, radiografia-de-anuncios, en-que-mercado-lanzo, oferta-irresistible, angulos-y-guiones, reporte-de-creativos. Without a topic it lists the guides.",
+    inputSchema: {
+      type: "object",
+      properties: { topic: { type: "string", enum: playbookNames, description: "Which guide." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true },
+    run: async (_user, args) => {
+      const topic = str(args.topic, 60);
+      if (!topic) return PLAYBOOKS.map((p) => `- ${p.name}: ${p.title}. ${p.description}`).join("\n");
+      const pb = findPlaybook(topic);
+      if (!pb) throw new ToolError(`No guide called "${topic}". Guides: ${playbookNames.join(", ")}.`);
+      return `${PLAYBOOK_NOTE}\n\n${pb.body}`;
     },
   },
   {
