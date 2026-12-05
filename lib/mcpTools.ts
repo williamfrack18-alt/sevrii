@@ -1,5 +1,5 @@
 import "server-only";
-import { blocks, detectOffPlatform, recordFlag } from "./offPlatform";
+import { blocks, detectOffPlatform, hasOpenClaim, recordFlag } from "./offPlatform";
 import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import {
@@ -14,6 +14,7 @@ import {
   deleteService,
   mergeBusinessSite,
   updateBusinessDetails,
+  deleteBusinessForUser,
   updateBusinessWhatsapp,
   appendGalleryPhoto,
   patchBusinessSite,
@@ -676,6 +677,39 @@ const TOOLS: Tool[] = [
       }
       refresh(b);
       return `Added as the ${place === "cover" ? "main photo (cover)" : "gallery photo"}. The owner sees it in Sevrii → Store and on the page.`;
+    },
+  },
+  {
+    name: "delete_business",
+    title: "Delete a business",
+    description:
+      "Permanently delete one of the owner's businesses (projects) on Sevrii: its page, packages, payment links, chats, photos and statistics. It can't be undone. Only when the owner clearly asks to delete that business: name it in project and repeat its exact name in confirm_name. Not possible while it has an ad in review or running, or an open Sevrii Guarantee claim.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "The business to delete: its name, slug or id." },
+        confirm_name: { type: "string", maxLength: 120, description: "The business's exact name, as the owner confirmed it." },
+      },
+      required: ["project", "confirm_name"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: true },
+    run: async (user, args) => {
+      if (!str(args.project, 120)) throw new ToolError("Say which business to delete.");
+      const b = await pickBusiness(user, args);
+      const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (norm(str(args.confirm_name, 120)) !== norm(b.name)) throw new ToolError(`Not deleted: confirm_name must be the business's exact name, "${b.name}". Ask the owner to confirm it.`);
+      if (!(await allow(`project:delete:${user.id}`, 20, 60 * 60))) throw new ToolError("Too many deletions right now. Try again later.");
+      const ads = await listAdOrders(b.id, 50).catch(() => []);
+      if (ads.some((o) => o.status === "in_review" || o.status === "active" || o.status === "paused")) throw new ToolError(`Not deleted: "${b.name}" has an ad in review or running. Stop it first, or write to sevrii@sevrii.com.`);
+      if (await hasOpenClaim(b.id)) throw new ToolError(`Not deleted: "${b.name}" has an open Sevrii Guarantee claim. Sevrii has to close it first (sevrii@sevrii.com).`);
+      const photos = await deleteBusinessForUser(user.id, b.id);
+      if (photos === null) throw new ToolError("Business not found.");
+      if (photos.length && process.env.BLOB_READ_WRITE_TOKEN) await del(photos).catch(() => {});
+      revalidatePath("/dashboard");
+      revalidatePath(`/site/${b.slug}`);
+      const left = await listProjects(user.id);
+      return `Deleted "${b.name}" for good.${left.length ? ` Businesses left: ${left.map((p) => p.name).join(", ")}.` : " The account has no businesses now; a new one can be created at sevrii.com."}`;
     },
   },
   {

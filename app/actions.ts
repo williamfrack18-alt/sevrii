@@ -1,7 +1,8 @@
 "use server";
 
 import { afterAuthPath, BUY_COOKIE, NEXT_COOKIE } from "@/lib/buyIntent";
-import { recordFlag } from "@/lib/offPlatform";
+import { hasOpenClaim, recordFlag } from "@/lib/offPlatform";
+import { listAdOrders } from "@/lib/sevriiAds";
 import { cookies } from "next/headers";
 import { after } from "next/server";
 import { sendWelcomeEmail } from "@/lib/notify";
@@ -267,6 +268,13 @@ export async function deleteProjectAction(projectId: string): Promise<{ error?: 
   if (!user) redirect("/login");
   if (typeof projectId !== "string" || projectId.length > 64) return { error: "invalid" };
   if (!(await allow(`project:delete:${user.id}`, 20, 60 * 60))) return { error: getDict(await getLang()).auth.errTooMany };
+  // Money in progress stays safe: no deleting with a running ad or an open claim.
+  const es = (await getLang()) !== "en";
+  const ads = await listAdOrders(projectId, 50).catch(() => []);
+  if (ads.some((o) => o.status === "in_review" || o.status === "active" || o.status === "paused"))
+    return { error: es ? "Este proyecto tiene un anuncio en revisión o activo. Detenlo primero o escríbenos a sevrii@sevrii.com." : "This project has an ad in review or running. Stop it first or write to sevrii@sevrii.com." };
+  if (await hasOpenClaim(projectId).catch(() => false))
+    return { error: es ? "Este proyecto tiene un reclamo de Garantía Sevrii abierto. Sevrii tiene que cerrarlo primero (sevrii@sevrii.com)." : "This project has an open Sevrii Guarantee claim. Sevrii has to close it first (sevrii@sevrii.com)." };
   const photos = await deleteBusinessForUser(user.id, projectId);
   if (photos === null) return { error: "invalid" };
   if (photos.length && process.env.BLOB_READ_WRITE_TOKEN) {

@@ -137,6 +137,13 @@ export async function refundClaim(claimId: string): Promise<{ ok: boolean; error
   }
 }
 
+// A business with a claim still under review can't be deleted.
+export async function hasOpenClaim(businessId: string): Promise<boolean> {
+  await ensure();
+  const rows = (await sql`SELECT 1 FROM purchase_claims WHERE "businessId" = ${businessId} AND status = 'open' LIMIT 1`) as unknown[];
+  return rows.length > 0;
+}
+
 export async function closeClaim(claimId: string): Promise<void> {
   await ensure();
   await sql`UPDATE purchase_claims SET status = 'closed', "closedAt" = now() WHERE id = ${claimId} AND status = 'open'`;
