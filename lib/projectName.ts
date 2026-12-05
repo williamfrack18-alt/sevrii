@@ -17,12 +17,16 @@ export async function renameProject(b: { id: string; name: string; slug: string;
     const base = slugify(clean) || "negocio";
     let slug = base;
     for (let n = 2; slug !== b.slug && ((await isSlugTaken(slug)) || (await redirectedSlug(slug))); n++) slug = `${base}-${n}`;
-    if (slug !== b.slug) await updateBusinessSlug(b.id, slug);
+    if (slug !== b.slug) {
+      await updateBusinessSlug(b.id, slug);
+      // A preview link the owner already shared keeps working.
+      if (!b.slug.startsWith("proyecto-")) await addSlugRedirect(b.slug, b.id);
+    }
   }
 }
 
-// The page's address (sevrii.com/site/<link>), chosen by the owner. A published
-// page keeps working at its old address: it redirects to the new one.
+// The page's address (sevrii.com/site/<link>), chosen by the owner. The old
+// address keeps working: it redirects to the new one.
 export function cleanPageLink(raw: string): string {
   return slugify(raw).slice(0, 60).replace(/-+$/, "");
 }
@@ -36,6 +40,7 @@ export async function changePageLink(b: { id: string; slug: string; published?: 
   if (!old && (await isSlugTaken(slug))) return { ok: false, error: "taken" };
   if (old) await dropSlugRedirect(slug); // taking back one of its own old addresses
   await updateBusinessSlug(b.id, slug);
-  if (b.published) await addSlugRedirect(b.slug, b.id);
+  // The old link keeps working (a live page, or a draft's preview link already shared).
+  await addSlugRedirect(b.slug, b.id);
   return { ok: true, slug };
 }

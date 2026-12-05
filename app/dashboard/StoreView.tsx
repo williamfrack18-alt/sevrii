@@ -498,9 +498,7 @@ function PageLinkDialog({ lang, slug, published, onClose, onSaved }: { lang: "es
       <div className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h3 className="text-[17px] font-semibold text-[#18181B]">{es ? "El link de tu página" : "Your page link"}</h3>
         <p className="mt-1 text-[13.5px] text-[#52525B]">
-          {published
-            ? es ? "Quien tenga el link viejo llega igual a tu página: lo llevamos al nuevo." : "Anyone with the old link still reaches your page: we send them to the new one."
-            : es ? "Usa el nombre de tu negocio para que se vea profesional." : "Use your business name so it looks professional."}
+          {es ? "Usa el nombre de tu negocio para que se vea profesional. Quien tenga el link viejo llega igual: lo llevamos al nuevo." : "Use your business name so it looks professional. Anyone with the old link still gets there: we send them to the new one."}
         </p>
         <label className="mt-4 flex items-center rounded-xl border border-[#E4E4E7] px-3 py-2.5 text-[14px] focus-within:border-[#234f36]">
           <span className="shrink-0 text-[#71717A]">sevrii.com/site/</span>

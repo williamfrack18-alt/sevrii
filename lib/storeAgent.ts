@@ -43,7 +43,7 @@ const TOOLS: Tool[] = [
       type: "object",
       properties: {
         name: { type: "string", description: "Business name" },
-        pageLink: { type: "string", description: "The page's link: sevrii.com/site/<pageLink>, e.g. 'arm-consulting'. Only when the owner asks to change it; a live page's old link keeps redirecting." },
+        pageLink: { type: "string", description: "The page's link: sevrii.com/site/<pageLink>, e.g. 'arm-consulting'. Only when the owner asks to change it; the old link keeps redirecting." },
         category: { type: "string", description: "Type of business, e.g. 'HVAC repair'" },
         headline: { type: "string", description: "Main title of the page: what they sell, benefit-led, max 80 chars" },
         pitch: { type: "string", description: "2-3 sentences under the title, max 380 chars" },
@@ -395,7 +395,7 @@ async function runTool(
       if (typeof input.pageLink === "string" && input.pageLink.trim()) {
         const cur = (await getBusinessById(b.id)) ?? b;
         const r = await changePageLink(cur, clip(input.pageLink, 80));
-        if (r.ok) linkNotes.push(`Page link is now sevrii.com/site/${r.slug}${cur.published ? " (the old one redirects)" : ""}.`);
+        if (r.ok) linkNotes.push(`Page link is now sevrii.com/site/${r.slug} (the old one redirects).`);
         else if (r.error === "taken") linkNotes.push(`The link "${cleanPageLink(input.pageLink)}" is taken by another page; suggest another one.`);
         else if (r.error === "invalid") linkNotes.push("The link needs at least 3 letters or numbers.");
       }

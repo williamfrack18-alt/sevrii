@@ -19,7 +19,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
 import AgentPage from "./AgentPage";
@@ -967,6 +967,9 @@ export default async function PublicBusinessPage({
             {onTop("intro") && (
               <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
                 {topTools("intro")}
+                {(() => {
+                  const intro = (
+                    <>
                 {!editing && menuItems(business.pitch) ? (
                   // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
                   <ul className="lede lede-menu">
@@ -989,6 +992,11 @@ export default async function PublicBusinessPage({
                     ))}
                   </ul>
                 )}
+                    </>
+                  );
+                  // While editing everything stays open; visitors see the first lines and "Leer más".
+                  return editing ? intro : <ReadMore lang={site.lang}>{intro}</ReadMore>;
+                })()}
               </div>
             )}
 

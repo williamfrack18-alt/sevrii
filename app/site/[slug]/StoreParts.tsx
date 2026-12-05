@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ChatWidget, { type ChatAgent } from "./ChatWidget";
 
 type Lang = "es" | "en";
@@ -191,11 +191,14 @@ export function BuyActions({
 }) {
   const [sel, setSel] = useState(0);
   const [picked, setPicked] = useState<string | undefined>();
-  const svc = chatOnly ? undefined : services[sel];
+  // Several packages are already shown under the photos, each with its price
+  // and button: repeating them here as a picker only pushed the chat down.
+  const many = services.length > 1;
+  const svc = chatOnly || many ? undefined : services[sel];
 
   return (
     <>
-      {!chatOnly && services.length > 1 && (
+      {!chatOnly && !many && services.length > 1 && (
         <div className="selector">
           <div className="selector-label">{labels.chooseLabel}</div>
           <div className="chip-row">
@@ -305,6 +308,37 @@ export function PriceCarousel({
           </article>
         ))}
       </div>
+    </div>
+  );
+}
+
+// A long description keeps the buy box the same size: it shows the first lines
+// and an arrow to read the rest.
+export function ReadMore({ lang, max = 240, children }: { lang: Lang; max?: number; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
+  useIso(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setLong(el.scrollHeight > max + 24);
+    check();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [max]);
+  return (
+    <div className={`readmore${long && !open ? " clamped" : ""}`}>
+      <div ref={ref} className="readmore-body" style={long && !open ? { maxHeight: max } : undefined}>
+        {children}
+      </div>
+      {long && (
+        <button type="button" className="readmore-btn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? (lang === "en" ? "Show less" : "Ver menos") : lang === "en" ? "Read more" : "Leer más"}
+          <span aria-hidden className={`readmore-arrow${open ? " up" : ""}`}>⌄</span>
+        </button>
+      )}
     </div>
   );
 }

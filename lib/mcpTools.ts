@@ -528,7 +528,7 @@ const TOOLS: Tool[] = [
     name: "update_business_info",
     title: "Change the business details",
     description:
-      "Change the business's own details shown on its page and used by the marketplace: the business name, the page's link (sevrii.com/site/<link>; a published page's old link keeps working and redirects), type of business (category), city, where it works (in person in an area, or online for its country, one US state or the whole world), the short place text, WhatsApp, phone, hours and the owner's first name for the chat. Send only what changes, and only what the owner said.",
+      "Change the business's own details shown on its page and used by the marketplace: the business name, the page's link (sevrii.com/site/<link>; the old link keeps working and redirects), type of business (category), city, where it works (in person in an area, or online for its country, one US state or the whole world), the short place text, WhatsApp, phone, hours and the owner's first name for the chat. Send only what changes, and only what the owner said.",
     inputSchema: {
       type: "object",
       properties: {
@@ -644,7 +644,7 @@ const TOOLS: Tool[] = [
       if (wantLink) {
         const r = await changePageLink(cur, wantLink);
         if (r.ok) {
-          done.push(`page link: ${siteUrl()}/site/${r.slug}${cur.published ? ` (the old link /site/${cur.slug} now redirects to it)` : ""}`);
+          done.push(`page link: ${siteUrl()}/site/${r.slug} (the old link /site/${cur.slug} now redirects to it)`);
           cur = { ...cur, slug: r.slug };
         } else if (r.error === "taken") notes.push(`page_link: "${cleanPageLink(wantLink)}" is already used by another page; suggest another one to the owner (e.g. with the city).`);
         else if (r.error === "invalid") notes.push("page_link: use at least 3 letters or numbers.");
