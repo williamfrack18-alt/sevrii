@@ -17,6 +17,13 @@ const nextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async redirects() {
+    return [
+      // The job-seeker page was renamed ("Ofrecer mi trabajo" → "Consigue trabajo").
+      { source: "/ofrecermitrabajo", destination: "/consiguetrabajo", permanent: true },
+      { source: "/en/ofrecermitrabajo", destination: "/en/consiguetrabajo", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/", destination: "/index.html" },
@@ -28,8 +35,8 @@ const nextConfig = {
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata" },
       { source: "/en", destination: "/en/index.html" },
       // Static marketing pages in public/ (don't rely only on Vercel's cleanUrls).
-      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|ofrecermitrabajo)", destination: "/:page.html" },
-      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|ofrecermitrabajo)", destination: "/en/:page.html" },
+      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|consiguetrabajo)", destination: "/:page.html" },
+      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|consiguetrabajo)", destination: "/en/:page.html" },
     ];
   },
 };

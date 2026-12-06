@@ -625,7 +625,7 @@ document.addEventListener('DOMContentLoaded', function(){
     </div>
     <div style="display:flex;gap:14px;align-items:center;">
       <a href="/login" class="btn btn-outline">Log in</a>
-      <a href="/en/ofrecermitrabajo" class="btn btn-primary">Offer my work</a>
+      <a href="/en/consiguetrabajo" class="btn btn-primary">Get a job</a>
     </div>
   </nav>
 </header>
@@ -717,12 +717,12 @@ document.addEventListener('DOMContentLoaded', function(){
 <section class="ax ox" id="ofrecer" aria-labelledby="ox-title">
   <div class="ax-in">
     <div>
-      <div class="ax-label sx-wide">Sevrii Work · Offer my work</div>
+      <div class="ax-label sx-wide">Sevrii Work · Get a job</div>
       <h2 class="ax-h sx-wide" id="ox-title">Looking for work? Let companies find you</h2>
       <p class="ax-p">Build your profile in minutes: what you do, your experience, your availability and your hourly rate. Companies message you in the Sevrii Work chat and book an interview with you.</p>
       <ol class="ax-steps"><li><span class="ax-n sx-wide">01</span><div><h3>Your profile, ready to get hired</h3><p>A professional page with your work, your photos and your hourly rate. Claude helps you write it.</p></div></li><li><span class="ax-n sx-wide">02</span><div><h3>Companies message you here</h3><p>The first contact is through the Sevrii Work chat. You get the alert on your phone and reply yourself or with Claude.</p></div></li><li><span class="ax-n sx-wide">03</span><div><h3>Don't wait: go find them</h3><p>With marketing campaigns that take your profile to the companies that need someone like you.</p></div></li></ol>
       <div class="ax-cta">
-        <a class="ax-btn" href="/en/ofrecermitrabajo">Offer my work <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></a>
+        <a class="ax-btn" href="/en/consiguetrabajo">Get a job <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></a>
         <a class="ax-link" href="/en/precios">See plans</a>
       </div>
       <p class="ax-note">Start free. To publish your profile you need the Starter plan.</p>
@@ -893,8 +893,8 @@ document.addEventListener('DOMContentLoaded', function(){
     one: 'person found', many: 'people found',
     miles: function(m){ return m < 1 ? 'Very close to you' : m + ' miles from you'; },
     online: 'Remote · works from anywhere',
-    noneNear: function(cat, where){ return ['There is no one ', cat ? ['in ', { b: cat }, ' '] : '', 'looking for work in ', { b: where }, ' yet. People who work remotely can still help you. ', { a: 'See the whole country', all: true }, ' · ', { a: 'Looking for work? Offer your work on Sevrii Work', href: '/en/ofrecermitrabajo' }]; },
-    none: ['No one matches your search yet. Looking for work? ', { a: 'Offer your work on Sevrii Work', href: '/en/ofrecermitrabajo' }, '.'],
+    noneNear: function(cat, where){ return ['There is no one ', cat ? ['in ', { b: cat }, ' '] : '', 'looking for work in ', { b: where }, ' yet. People who work remotely can still help you. ', { a: 'See the whole country', all: true }, ' · ', { a: 'Looking for work? Get hired with Sevrii Work', href: '/en/consiguetrabajo' }]; },
+    none: ['No one matches your search yet. Looking for work? ', { a: 'Get hired with Sevrii Work', href: '/en/consiguetrabajo' }, '.'],
     catName: function(c){ return CAT_EN[c] || c || ''; },
     lang: 'en'
   };

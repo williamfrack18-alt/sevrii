@@ -626,7 +626,7 @@ document.addEventListener('DOMContentLoaded', function(){
     </div>
     <div style="display:flex;gap:14px;align-items:center;">
       <a href="/login" class="btn btn-outline">Iniciar sesión</a>
-      <a href="/ofrecermitrabajo" class="btn btn-primary">Ofrecer mi trabajo</a>
+      <a href="/consiguetrabajo" class="btn btn-primary">Consigue trabajo</a>
     </div>
   </nav>
 </header>
@@ -718,12 +718,12 @@ document.addEventListener('DOMContentLoaded', function(){
 <section class="ax ox" id="ofrecer" aria-labelledby="ox-title">
   <div class="ax-in">
     <div>
-      <div class="ax-label sx-wide">Sevrii Work · Ofrecer mi trabajo</div>
+      <div class="ax-label sx-wide">Sevrii Work · Consigue trabajo</div>
       <h2 class="ax-h sx-wide" id="ox-title">¿Buscas trabajo? Que las empresas te encuentren a ti</h2>
       <p class="ax-p">Arma tu perfil en minutos: lo que sabes hacer, tu experiencia, tu disponibilidad y cuánto cobras por hora. Las empresas te escriben por el chat de Sevrii Work y agendan una entrevista contigo.</p>
       <ol class="ax-steps"><li><span class="ax-n sx-wide">01</span><div><h3>Tu perfil, listo para que te contraten</h3><p>Una página profesional con tu trabajo, tus fotos y tu pago por hora. Claude te ayuda a escribirla.</p></div></li><li><span class="ax-n sx-wide">02</span><div><h3>Las empresas te escriben aquí</h3><p>El primer contacto es por el chat de Sevrii Work. Te llega el aviso al celular y contestas tú o con Claude.</p></div></li><li><span class="ax-n sx-wide">03</span><div><h3>No esperes: búscalas tú</h3><p>Con campañas de marketing que llevan tu perfil a las empresas que necesitan a alguien como tú.</p></div></li></ol>
       <div class="ax-cta">
-        <a class="ax-btn" href="/ofrecermitrabajo">Ofrecer mi trabajo <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></a>
+        <a class="ax-btn" href="/consiguetrabajo">Consigue trabajo <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></a>
         <a class="ax-link" href="/precios">Ver planes</a>
       </div>
       <p class="ax-note">Empiezas gratis. Para publicar tu perfil necesitas el plan Starter.</p>
@@ -885,8 +885,8 @@ document.addEventListener('DOMContentLoaded', function(){
     one: 'persona encontrada', many: 'personas encontradas',
     miles: function(m){ return m < 1 ? 'Muy cerca de ti' : 'A ' + m + ' millas de ti'; },
     online: 'Trabajo remoto · desde donde esté',
-    noneNear: function(cat, where){ return ['Todavía no hay personas ', cat ? ['de ', { b: cat }, ' '] : '', 'buscando trabajo en ', { b: where }, '. Las que trabajan remoto sí te sirven. ', { a: 'Ver todo el país', all: true }, ' · ', { a: '¿Buscas trabajo? Ofrece tu trabajo en Sevrii Work', href: '/ofrecermitrabajo' }]; },
-    none: ['Todavía no hay personas que coincidan con tu búsqueda. ¿Buscas trabajo? ', { a: 'Ofrece tu trabajo en Sevrii Work', href: '/ofrecermitrabajo' }, '.'],
+    noneNear: function(cat, where){ return ['Todavía no hay personas ', cat ? ['de ', { b: cat }, ' '] : '', 'buscando trabajo en ', { b: where }, '. Las que trabajan remoto sí te sirven. ', { a: 'Ver todo el país', all: true }, ' · ', { a: '¿Buscas trabajo? Consigue trabajo con Sevrii Work', href: '/consiguetrabajo' }]; },
+    none: ['Todavía no hay personas que coincidan con tu búsqueda. ¿Buscas trabajo? ', { a: 'Consigue trabajo con Sevrii Work', href: '/consiguetrabajo' }, '.'],
     catName: function(c){ return c || ''; },
     lang: 'es'
   };
