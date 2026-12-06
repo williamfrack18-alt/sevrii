@@ -24,6 +24,8 @@ const T = {
     guarantee: "Garantía Sevrii",
     sell: "¿Ofreces servicios?",
     sellLink: "Publica tu página en Sevrii",
+    sellJob: "¿Buscas trabajo?",
+    sellJobLink: "Consigue trabajo con Sevrii Work",
     logout: "Cerrar sesión",
     ordersTop: "Mis",
     ordersBottom: "pedidos",
@@ -43,6 +45,8 @@ const T = {
     guarantee: "Sevrii Guarantee",
     sell: "Do you offer services?",
     sellLink: "Publish your page on Sevrii",
+    sellJob: "Looking for work?",
+    sellJobLink: "Get hired with Sevrii Work",
     logout: "Sign out",
     ordersTop: "My",
     ordersBottom: "orders",
@@ -50,7 +54,7 @@ const T = {
   },
 };
 
-export default function AccountMenu({ lang, shopper, inCart, offerHref }: { lang: Lang; shopper: { name: string; email: string } | null; inCart: number; offerHref: string }) {
+export default function AccountMenu({ lang, shopper, inCart, offerHref, job = false }: { lang: Lang; shopper: { name: string; email: string } | null; inCart: number; offerHref: string; job?: boolean }) {
   const t = T[lang];
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -133,7 +137,7 @@ export default function AccountMenu({ lang, shopper, inCart, offerHref }: { lang
               )}
             </div>
             <div className="acct-sell">
-              {t.sell} <a href={offerHref}>{t.sellLink}</a>
+              {job ? t.sellJob : t.sell} <a href={offerHref}>{job ? t.sellJobLink : t.sellLink}</a>
             </div>
           </div>
         )}

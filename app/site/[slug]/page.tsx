@@ -813,8 +813,9 @@ export default async function PublicBusinessPage({
             <button type="submit">{site.lang === "en" ? "Search" : "Buscar"}</button>
           </form>
           <div className="header-end">
-            {!isOwner && !editing && (
-              <AccountMenu lang={site.lang} shopper={shopper ? { name: shopper.name || "", email: shopper.email } : null} inCart={inCart} offerHref={site.lang === "en" ? "/en/ofrecerservicios" : "/ofrecerservicios"} />
+            {/* Shown to everyone (the owner too, to see the page as a customer does); hidden only while editing. */}
+            {!editing && (
+              <AccountMenu lang={site.lang} shopper={shopper ? { name: shopper.name || "", email: shopper.email } : null} inCart={inCart} offerHref={`${site.lang === "en" ? "/en" : ""}/${isJobPage ? "consiguetrabajo" : "ofrecerservicios"}`} job={isJobPage} />
             )}
           </div>
         </div>
