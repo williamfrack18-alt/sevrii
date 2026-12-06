@@ -28,8 +28,8 @@ const nextConfig = {
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata" },
       { source: "/en", destination: "/en/index.html" },
       // Static marketing pages in public/ (don't rely only on Vercel's cleanUrls).
-      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude)", destination: "/:page.html" },
-      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude)", destination: "/en/:page.html" },
+      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|ofrecermitrabajo)", destination: "/:page.html" },
+      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|ofrecermitrabajo)", destination: "/en/:page.html" },
     ];
   },
 };

@@ -856,3 +856,7 @@
   .mt .acct-btn, .mt .acct-cart { padding: 4px 6px; }
   .mt .acct-menu { position: fixed; left: 12px; right: 12px; top: 58px; width: auto; }
 }
+
+/* Sevrii Work: the employer signs in before writing (their reply then reaches their email). */
+.cw-signin { --accent: #15803d; padding: 14px 14px 16px; border-top: 1px solid rgba(18,19,15,0.08); background: #fff; display: flex; flex-direction: column; gap: 10px; }
+.cw-signin-why { margin: 0; font-size: 13.5px; line-height: 1.5; color: #3f3f46; }

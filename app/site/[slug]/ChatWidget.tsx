@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { advanceCaseAction, agentCheckoutAction, agentClaimAction, agentReviewAction, agentReviewStateAction, caseReplyAction, getCaseAction, visitorChatPhotoAction, visitorChatPollAction, visitorChatSendAction, type ChatMsg, type MyReview, type PublicCase } from "@/app/chatActions";
 import { prepareImage } from "@/lib/clientImage";
+import CustomerLogin from "@/components/CustomerLogin";
+import "@/app/pay/[id]/pay.css";
 
 // A photo the customer sent ("📷 <url>").
 const PHOTO = /^📷\s+(https:\/\/\S+)$/;
@@ -47,7 +49,8 @@ const TEXT = {
     talkingWith: (who: string) => `Hablas con ${who}`,
     ownerOf: (biz: string) => `Dueño de ${biz}`,
     online: "En línea ahora",
-    errors: { closed: "El chat no está disponible ahora.", rate: "Vas muy rápido. Espera un momento.", long: "El mensaje es muy largo.", empty: "", failed: "No se pudo enviar. Inténtalo de nuevo." },
+    signinWhy: (who: string) => `Para escribirle a ${who}, entra con Google o con tu correo. Así te llega su respuesta aunque cierres la página.`,
+    errors: { closed: "El chat no está disponible ahora.", rate: "Vas muy rápido. Espera un momento.", long: "El mensaje es muy largo.", empty: "", signin: "Entra con Google o con tu correo para escribir.", failed: "No se pudo enviar. Inténtalo de nuevo." },
     message: "Tu mensaje",
     typing: "Escribiendo…",
     agentStatus: (biz: string) => `Agente de IA de ${biz} · responde al instante`,
@@ -104,7 +107,8 @@ const TEXT = {
     talkingWith: (who: string) => `You're talking with ${who}`,
     ownerOf: (biz: string) => `Owner of ${biz}`,
     online: "Online now",
-    errors: { closed: "Chat isn't available right now.", rate: "You're going fast. Wait a moment.", long: "That message is too long.", empty: "", failed: "Couldn't send. Please try again." },
+    signinWhy: (who: string) => `To message ${who}, sign in with Google or your email. That way their reply reaches you even if you close the page.`,
+    errors: { closed: "Chat isn't available right now.", rate: "You're going fast. Wait a moment.", long: "That message is too long.", empty: "", signin: "Sign in with Google or your email to write.", failed: "Couldn't send. Please try again." },
     message: "Your message",
     typing: "Typing…",
     agentStatus: (biz: string) => `${biz}'s AI agent · replies instantly`,
@@ -214,7 +218,11 @@ export default function ChatWidget({
   agent,
   room = false,
   hello,
+  signin = null,
 }: {
+  // Sevrii Work: the employer signs in (Google or an email code) before writing,
+  // so the candidate's reply reaches their email if they leave the page.
+  signin?: { google: boolean } | null;
   hello?: string; // the greeting with the approved name, service and area
   room?: boolean; // the agent's own full-screen room (/site/<slug>/agente)
   agent?: ChatAgent | null;
@@ -582,6 +590,12 @@ export default function ChatWidget({
           {error && <div className="cw-error">{error}</div>}
           {listening && <div className="cw-wait">🎙 {t.listening}</div>}
           {uploading && <div className="cw-wait">{t.uploading} {t.photoTip}</div>}
+          {signin ? (
+            <div className="cw-signin">
+              <p className="cw-signin-why">{t.signinWhy(ownerName || businessName)}</p>
+              <CustomerLogin lang={lang} google={signin.google} next={`/site/${slug}?chat=1`} />
+            </div>
+          ) : (
           <form
             className="cw-form"
             onSubmit={(e) => {
@@ -634,6 +648,7 @@ export default function ChatWidget({
               </svg>
             </button>
           </form>
+          )}
           {ownerHere && <div className="cw-note">{`${t.talkingWith(ownerLabel)} · ${t.ownerOf(businessName)}`}</div>}
           {agent && token && <AgentReview slug={slug} token={token} name={agent.name} lang={lang} refreshKey={msgs.length} />}
       </div>

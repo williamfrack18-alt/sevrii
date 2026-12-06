@@ -185,7 +185,7 @@ export function BuyActions({
   chatOnly?: boolean;
   services: ChoiceService[];
   labels: { chooseLabel: string; selected: string; priceOnRequest: string; payNow: string };
-  chat: { slug: string; businessName: string; logoUrl: string; ownerName: string; ownerPhoto: string; lang: Lang; campaign?: string; agent?: ChatAgent | null; hello?: string } | null;
+  chat: { slug: string; businessName: string; logoUrl: string; ownerName: string; ownerPhoto: string; lang: Lang; campaign?: string; agent?: ChatAgent | null; hello?: string; signin?: { google: boolean } | null } | null;
   ctaNote: string;
   lang: Lang;
 }) {

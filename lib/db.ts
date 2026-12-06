@@ -1245,7 +1245,7 @@ export type MarketplaceRow = {
 };
 
 // Published pages for the marketplace, newest first, with their main service.
-export async function listMarketplaceRows(limit = 300): Promise<MarketplaceRow[]> {
+export async function listMarketplaceRows(limit = 300, jobs = false): Promise<MarketplaceRow[]> {
   await ensureSchema();
   const rows = (await sql`
     SELECT b.id, b.slug, b.name, b.city, b.site, jsonb_build_object('profile', b.plan->'profile') AS "businessPlan", b."marketCategory", b.category,
@@ -1264,8 +1264,8 @@ export async function listMarketplaceRows(limit = 300): Promise<MarketplaceRow[]
       SELECT name, price FROM services WHERE "businessId" = b.id
       ORDER BY featured DESC, "sortOrder" ASC LIMIT 1
     ) s ON true
-    -- Empleo pages (someone looking for a job) are shared by link, not listed with the services.
-    WHERE b.published = 1 AND COALESCE(b.site->>'kind', '') <> 'job'
+    -- Job profiles (someone looking for work) are listed in Sevrii Work only; services in the marketplace.
+    WHERE b.published = 1 AND (COALESCE(b.site->>'kind', '') = 'job') = ${jobs}
     ORDER BY b."createdAt" DESC
     LIMIT ${limit}
   `) as Record<string, unknown>[];

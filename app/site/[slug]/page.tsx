@@ -23,6 +23,7 @@ import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, Read
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
 import AccountMenu from "./AccountMenu";
+import { googleReady } from "@/lib/google";
 import AgentPage from "./AgentPage";
 import AffRef from "./AffRef";
 import OwnerBack from "./OwnerBack";
@@ -994,7 +995,7 @@ export default async function PublicBusinessPage({
                 const link = payFor(s.name);
                 return { id: s.id, name: s.name, price: s.price ?? "", payHref: link ? `/pay/${link.id}` : undefined };
               })}
-              chat={hasChat && !editing ? { slug: business.slug, businessName: business.name, logoUrl: site.logoUrl, ownerName: site.ownerName, ownerPhoto: site.ownerPhotoUrl, lang: site.lang, campaign: campaign || undefined, agent: chatAgent, hello } : null}
+              chat={hasChat && !editing ? { slug: business.slug, businessName: business.name, logoUrl: site.logoUrl, ownerName: site.ownerName, ownerPhoto: site.ownerPhotoUrl, lang: site.lang, campaign: campaign || undefined, agent: chatAgent, hello, signin: isJobPage && !shopper && !isOwner ? { google: googleReady() } : null } : null}
               ctaNote={site.ctaNote}
               lang={site.lang}
               chatOnly={!onTop("packages")}

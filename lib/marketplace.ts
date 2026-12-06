@@ -132,10 +132,12 @@ export type MarketListing = {
 };
 
 // The published pages change rarely; keep them a minute in memory.
-let cache: { at: number; rows: Awaited<ReturnType<typeof listMarketplaceRows>> } | null = null;
+const caches: Record<"services" | "work", { at: number; rows: Awaited<ReturnType<typeof listMarketplaceRows>> } | null> = { services: null, work: null };
 
-export async function marketplaceListings(visitor: Visitor | null = null, lang: "es" | "en" = "es"): Promise<MarketListing[]> {
-  if (!cache || Date.now() - cache.at > 60_000) cache = { at: Date.now(), rows: await listMarketplaceRows(2000) };
+// "work": Sevrii Work, the job board (profiles of people looking for work).
+export async function marketplaceListings(visitor: Visitor | null = null, lang: "es" | "en" = "es", board: "services" | "work" = "services"): Promise<MarketListing[]> {
+  const cached = caches[board];
+  const cache = !cached || Date.now() - cached.at > 60_000 ? (caches[board] = { at: Date.now(), rows: await listMarketplaceRows(2000, board === "work") }) : cached;
   const rows = cache.rows;
   const out: MarketListing[] = [];
   const saves: Promise<void>[] = [];

@@ -199,6 +199,8 @@ export default function DashboardTabs({
   // An AI-agent project has its own area right below Store: the agent itself.
   const currentLabel = projectLabel(currentBusiness.name, currentBusiness.plan.service);
   const isAgent = currentBusiness.plan.mode === "agent" || Boolean(currentBusiness.serviceAgent.name);
+  // A Sevrii Work profile: someone looking for work (no Payments, no Capital).
+  const isWork = currentBusiness.site.kind === "job";
   const agentLabel = lang === "es" ? "Agente" : "Agent";
   const homeLabel = lang === "es" ? "Inicio" : "Home";
   const items: { id: DashboardView; label: string; soon?: boolean; isNew?: boolean }[] = [
@@ -210,10 +212,11 @@ export default function DashboardTabs({
     { id: "store", label: t.dashboard.store },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
     // By importance: Claude, Home, Store, Payments, Marketing, Affiliates, Capital.
-    { id: "payments", label: "Payments" },
+    // A Sevrii Work profile (looking for work) doesn't charge: no Payments nor Capital.
+    ...(isWork ? [] : [{ id: "payments" as DashboardView, label: "Payments" }]),
     { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates", label: lang === "es" ? "Afiliados" : "Affiliates" },
-    { id: "capital", label: "Capital" },
+    ...(isWork ? [] : [{ id: "capital" as DashboardView, label: "Capital" }]),
   ];
 
   function NavIcon({ id }: { id: DashboardView }) {
@@ -255,7 +258,7 @@ export default function DashboardTabs({
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     { id: "chats", label: "Chats" },
-    { id: "payments", label: "Payments" },
+    ...(isWork ? [{ id: "marketing" as DashboardView, label: t.dashboard.marketing }] : [{ id: "payments" as DashboardView, label: "Payments" }]),
   ];
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
@@ -304,7 +307,7 @@ export default function DashboardTabs({
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
     { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
-    { id: "capital", label: "Capital" },
+    ...(isWork ? [] : [{ id: "capital" as DashboardView, label: "Capital" }]),
     {
       id: "plans",
       label: bt.nav,

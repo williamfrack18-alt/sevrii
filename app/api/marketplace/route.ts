@@ -90,7 +90,11 @@ export async function GET(req: Request) {
     // Two marketplaces: services done by people (sevrii.com) and AI agents
     // (/agentes-de-servicios). Without "kind", both (older pages).
     const kind = new URL(req.url).searchParams.get("kind");
-    const listings = (await marketplaceListings(visitor, lang)).filter((l) => (kind === "agents" ? l.agent : kind === "services" ? !l.agent : true));
+    // A third one, Sevrii Work (/work): people looking for work, for employers.
+    const listings =
+      kind === "work"
+        ? await marketplaceListings(visitor, lang, "work")
+        : (await marketplaceListings(visitor, lang)).filter((l) => (kind === "agents" ? l.agent : kind === "services" ? !l.agent : true));
     return Response.json(
       {
         listings,

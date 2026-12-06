@@ -33,7 +33,8 @@ export function newGoogleState(from: "login" | "signup" | "customer", next?: str
 // Where a customer may land after Google: their pay page or their profile.
 export function customerNext(raw: unknown): string {
   const n = String(raw ?? "");
-  return /^\/pay\/[a-z0-9]{6,40}$/.test(n) || n === "/perfil" ? n : "/perfil";
+  // A payment, the profile, or a Sevrii Work profile's chat (the employer signs in to write).
+  return /^\/pay\/[a-z0-9]{6,40}$/.test(n) || n === "/perfil" || /^\/site\/[a-z0-9-]{3,60}\?chat=1$/.test(n) ? n : "/perfil";
 }
 
 export function googleAuthUrl(s: GoogleState, origin: string): string {

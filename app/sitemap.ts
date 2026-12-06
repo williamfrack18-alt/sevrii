@@ -11,6 +11,8 @@ const PAGES: { path: string; priority: number }[] = [
   { path: "precios", priority: 0.8 },
   { path: "afiliados", priority: 0.8 },
   { path: "agentes-de-servicios", priority: 0.7 },
+  { path: "work", priority: 0.8 },
+  { path: "ofrecermitrabajo", priority: 0.8 },
   { path: "agentes", priority: 0.7 },
   { path: "claude", priority: 0.6 },
   { path: "sevriirobotics", priority: 0.4 },
@@ -34,7 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Every published business page whose owner's plan still publishes (the
   // same ones the marketplace lists). Job-seeker pages are shared by link only.
   try {
-    for (const r of await listMarketplaceRows(5000)) {
+    for (const r of [...(await listMarketplaceRows(5000)), ...(await listMarketplaceRows(5000, true))]) {
       const plan = effectivePlan({ email: r.email, plan: r.plan ?? undefined, planStatus: r.planStatus ?? undefined, googleSub: r.googleSub, emailVerifiedAt: r.emailVerifiedAt, planRenewsAt: r.planRenewsAt });
       if (!PLANS[plan].limits.canPublish) continue;
       out.push({ url: `${BASE}/site/${r.slug}`, changeFrequency: "weekly", priority: 0.6 });

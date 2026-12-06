@@ -66,6 +66,7 @@ import { normalizePhone, ownsBlob } from "@/lib/site";
 import { put } from "@vercel/blob";
 import { runVisitorAi } from "@/lib/visitorChat";
 import { VISITOR_AI_OFF } from "@/lib/visitorAiOff";
+import { currentCustomer } from "@/lib/customers";
 import { defang, emailVisitorReply, notifyChatOwner } from "@/lib/notify";
 import { pushPublicKey, pushToUser, pushToUserDetailed, type PushResult } from "@/lib/push";
 import { cleanCampaignId } from "@/lib/campaignLink";
@@ -87,9 +88,18 @@ const MAX_PHOTO_BYTES = 4 * 1024 * 1024; // server actions take up to 4.5 MB (ne
 
 // The customer attaches a photo (a ticket, a letter, a form) in the page chat.
 // It's stored in this business's own folder; the chat then sends it as a message.
+// Sevrii Work: an employer writes to a candidate signed in (Google or email
+// code), so the candidate's reply also reaches their email.
+async function workSigninNeeded(b: BusinessRow): Promise<{ id: string; email: string; name: string } | "signin" | null> {
+  if (b.site.kind !== "job" || agentLive(b)) return null;
+  const c = await currentCustomer().catch(() => null);
+  return c ? { id: c.id, email: c.email, name: c.name || "" } : "signin";
+}
+
 export async function visitorChatPhotoAction(form: FormData): Promise<{ ok: true; url: string } | { ok: false; error: "closed" | "rate" | "type" | "big" | "failed" }> {
   const b = await openBusiness(String(form.get("slug") ?? ""));
   if (!b) return { ok: false, error: "closed" };
+  if ((await workSigninNeeded(b)) === "signin") return { ok: false, error: "failed" };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "failed" };
   if (!PHOTO_TYPES.includes(file.type)) return { ok: false, error: "type" };
@@ -109,7 +119,7 @@ export async function visitorChatPhotoAction(form: FormData): Promise<{ ok: true
 
 export type VisitorChatResult =
   | { ok: true; token: string; messages: ChatMsg[]; waiting: boolean }
-  | { ok: false; error: "closed" | "rate" | "long" | "empty" };
+  | { ok: false; error: "closed" | "rate" | "long" | "empty" | "signin" };
 
 function hashToken(t: string): string {
   return createHash("sha256").update(`sevrii-chat:${t}`).digest("hex");
@@ -290,6 +300,8 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
   const photo = PHOTO_MSG.exec(text);
   if (text.startsWith("📷") && (!photo || !ownsBlob(photo[1], b.id))) return { ok: false, error: "empty" };
 
+  const employer = await workSigninNeeded(b);
+  if (employer === "signin") return { ok: false, error: "signin" };
   const ip = await clientIp();
   if (!(await allow(`vchat:msg:${ip}`, 25, 10 * 60)) || !(await allow(`vchat:biz:${b.id}`, 600, 24 * 60 * 60))) return { ok: false, error: "rate" };
 
@@ -331,6 +343,13 @@ export async function visitorChatSendAction(input: { slug: string; token?: strin
     } catch {
       // best-effort
     }
+  }
+
+  // The signed-in employer's name and (verified) email go on the chat.
+  if (employer && (conv.email !== employer.email || (!conv.name && employer.name))) {
+    const patch = { email: employer.email, name: conv.name || employer.name || undefined };
+    await updateConversation(conv.id, patch);
+    conv = { ...conv, email: patch.email, name: patch.name ?? conv.name };
   }
 
   // Sensitive data never stays in an agent's chat (cards, SSN, passwords).
