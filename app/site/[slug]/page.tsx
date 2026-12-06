@@ -22,6 +22,7 @@ import type { EditField } from "@/app/siteEditActions";
 import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
+import AccountMenu from "./AccountMenu";
 import AgentPage from "./AgentPage";
 import AffRef from "./AffRef";
 import OwnerBack from "./OwnerBack";
@@ -812,32 +813,7 @@ export default async function PublicBusinessPage({
           </form>
           <div className="header-end">
             {!isOwner && !editing && (
-              <a href={site.lang === "en" ? "/en/ofrecerservicios" : "/ofrecerservicios"} className="header-offer">
-                {site.lang === "en" ? "Offer a service" : "Ofrecer un servicio"}
-              </a>
-            )}
-            {!isOwner && !editing && (
-              <a href="/perfil" className="header-me" aria-label={shopper ? (site.lang === "en" ? "My account" : "Mi cuenta") : site.lang === "en" ? "Sign in" : "Iniciar sesión"}>
-                {shopper ? (
-                  <>
-                    <span className="me-avatar">{(shopper.name || shopper.email).trim().charAt(0).toUpperCase()}</span>
-                    <span className="me-name">{site.lang === "en" ? "My account" : "Mi cuenta"}</span>
-                    {inCart > 0 && (
-                      <span className="me-cart" title={site.lang === "en" ? "In your cart" : "En tu carrito"}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
-                        {inCart}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span className="me-icon" aria-hidden="true">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
-                    </span>
-                    <span className="me-name">{site.lang === "en" ? "Sign in" : "Iniciar sesión"}</span>
-                  </>
-                )}
-              </a>
+              <AccountMenu lang={site.lang} shopper={shopper ? { name: shopper.name || "", email: shopper.email } : null} inCart={inCart} offerHref={site.lang === "en" ? "/en/ofrecerservicios" : "/ofrecerservicios"} />
             )}
           </div>
         </div>

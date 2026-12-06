@@ -37,7 +37,7 @@
 .mt .tabular { font-variant-numeric: tabular-nums; }
 
 /* header */
-.mt .header-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding-block: 10px; gap: 18px; }
+.mt .header-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding-block: 8px; gap: 18px; max-width: 1380px; }
 .mt .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; min-width: 0; }
 .mt .brand-logo { height: 28px; width: auto; filter: drop-shadow(0 0 10px rgba(61,220,132,0.35)); }
 .mt .brand-name { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; color: #f4f5f3; }
@@ -824,3 +824,35 @@
 .mt .readmore-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mt .readmore-arrow { display: inline-block; font-size: 16px; line-height: 1; transform: translateY(-3px); transition: transform 0.2s ease; }
 .mt .readmore-arrow.up { transform: rotate(180deg) translateY(-1px); }
+
+/* The customer's corner of the top bar: account (with its menu), orders and cart. */
+.mt .acct { display: flex; align-items: center; gap: 6px; color: #f4f5f3; }
+.mt .acct-box { position: relative; }
+.mt .acct-btn, .mt .acct-orders, .mt .acct-cart { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.mt .acct-btn:hover, .mt .acct-box.open .acct-btn, .mt .acct-orders:hover, .mt .acct-cart:hover { border-color: rgba(255,255,255,0.45); }
+.mt .acct-icon { width: 28px; height: 28px; flex-shrink: 0; border-radius: 999px; display: grid; place-items: center; background: linear-gradient(135deg, #16A34A 0%, #052E16 100%); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 0 0 1px rgba(255,255,255,0.18); }
+.mt .acct-two, .mt .acct-orders { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left; }
+.mt .acct-two small, .mt .acct-orders small { font-size: 11.5px; color: rgba(244,245,243,0.75); }
+.mt .acct-two b, .mt .acct-orders b { font-size: 13.5px; font-weight: 700; }
+.mt .acct-caret { font-size: 10px; opacity: 0.8; }
+.mt .acct-cart { gap: 4px; align-items: flex-end; }
+.mt .acct-cart-icon { position: relative; display: inline-flex; }
+.mt .acct-cart-n { position: absolute; top: -6px; left: 50%; transform: translateX(-35%); min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #3ddc84; color: #052e16; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.mt .acct-cart-label { font-size: 13.5px; font-weight: 700; padding-bottom: 2px; }
+.mt .acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 300px; padding: 16px; border-radius: 16px; background: #fff; color: #12130f; box-shadow: 0 0 0 1px rgba(18,19,15,0.08), 0 24px 50px -18px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 14px; }
+.mt .acct-menu::before { content: ""; position: absolute; top: -12px; left: 0; right: 0; height: 12px; }
+.mt .acct-signin { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--ink-dim); }
+.mt .acct-signin a:not(.acct-cta) { color: #15803d; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.mt .acct-cta { width: 100%; height: 40px; border-radius: 999px; display: grid; place-items: center; background: var(--accent-grad); color: var(--accent-on); font-size: 14px; font-weight: 700; text-decoration: none; }
+.mt .acct-col { display: flex; flex-direction: column; gap: 2px; }
+.mt .acct-col strong { font-size: 14.5px; margin-bottom: 4px; }
+.mt .acct-col a, .mt .acct-col button { padding: 6px 0; border: none; background: none; text-align: left; font: inherit; font-size: 14px; color: #3f3f46; text-decoration: none; cursor: pointer; }
+.mt .acct-col a:hover, .mt .acct-col button:hover { color: #15803d; text-decoration: underline; text-underline-offset: 2px; }
+.mt .acct-sell { padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-dim); }
+.mt .acct-sell a { color: #15803d; font-weight: 600; }
+@media (max-width: 900px) { .mt .acct-orders { display: none; } }
+@media (max-width: 640px) {
+  .mt .acct-two, .mt .acct-cart-label { display: none; }
+  .mt .acct-btn, .mt .acct-cart { padding: 4px 6px; }
+  .mt .acct-menu { position: fixed; left: 12px; right: 12px; top: 58px; width: auto; }
+}

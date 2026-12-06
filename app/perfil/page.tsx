@@ -141,7 +141,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </section>
 
         {/* Every payment inside Sevrii: what it gives the customer. */}
-        <section className="pf-card pf-guarantee">
+        <section className="pf-card pf-guarantee" id="garantia">
           <h2>🛡️ {P.customerTitle}</h2>
           <ul className="pf-benefits">
             {P.customer.map(([b, d]) => (
@@ -188,7 +188,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           )}
         </section>
 
-        <section className="pf-card">
+        <section className="pf-card" id="pedidos">
           <h2>{t.purchases}</h2>
           {purchases.length === 0 ? (
             <p className="pf-empty">{t.noPurchases}</p>
