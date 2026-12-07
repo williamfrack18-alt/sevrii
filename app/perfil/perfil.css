@@ -76,3 +76,34 @@
 .pf-row:has(.pf-claim) { flex-wrap: wrap; }
 .pf-row:has(.pf-claim) .pf-row-end { width: 100%; padding-left: 62px; justify-content: flex-start; flex-wrap: wrap; }
 .pf-claim-msg.err { color: #B42318 !important; }
+
+/* Signed out: the same dark starry green as the sellers' log in (/login). */
+.pf.pf-night {
+  color: #fff;
+  background:
+    url(/assets/stars.png) repeat,
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(24, 110, 78, 0.45), transparent 70%),
+    linear-gradient(180deg, #04120d 0%, #020a07 55%, #010504 100%);
+}
+.pf-night .pf-brand { color: #fff; }
+.pf-night .pf-brand img { filter: none; }
+.pf-night .lang-toggle { border-color: rgba(255, 255, 255, 0.25); color: #fff; background: transparent; }
+.pf-night .lang-toggle:hover { background: rgba(255, 255, 255, 0.08); }
+.pf-night .lang-toggle .lt-opt.on { background: #fff; color: #000; }
+.pf-night .pay-card { background: transparent; box-shadow: none; padding: 0; max-width: 420px; }
+.pf-night .pay-account { gap: 14px; }
+.pf-night .pay-account-title { font-size: 40px; line-height: 1.08; font-weight: 500; letter-spacing: -0.02em; color: #fff; }
+.pf-night .pay-account-sub { font-size: 16px; color: rgba(255, 255, 255, 0.62); margin: 0 0 14px; }
+.pf-night .pay-google { height: 54px; background: rgba(0, 0, 0, 0.35); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); backdrop-filter: blur(6px); }
+.pf-night .pay-google:hover { background: rgba(255, 255, 255, 0.06); }
+.pf-night .pay-or { color: rgba(255, 255, 255, 0.5); letter-spacing: 0.18em; text-transform: uppercase; }
+.pf-night .pay-or::before, .pf-night .pay-or::after { background: rgba(255, 255, 255, 0.12); }
+.pf-night .pay-input { height: 54px; background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); color: #fff; backdrop-filter: blur(6px); }
+.pf-night .pay-input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.pf-night .pay-input:focus { outline: none; border-color: #3ddc84; }
+.pf-night .pay-btn { background: #fff; color: #0a0a0a; }
+.pf-night .pay-btn:disabled { opacity: 0.6; }
+.pf-night .pay-account-terms, .pf-night .pay-login-links button { color: rgba(255, 255, 255, 0.55); }
+.pf-night .pay-error { background: rgba(204, 12, 57, 0.15); color: #fca5a5; }
+.pf-night .pf-seller { margin-top: 26px; font-size: 14px; color: rgba(255, 255, 255, 0.6); }
+.pf-night .pf-seller a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }

@@ -89,7 +89,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
   if (!customer) {
     return (
-      <div className="pf" style={{ ["--accent" as string]: "#15803D" } as React.CSSProperties}>
+      <div className="pf pf-night" style={{ ["--accent" as string]: "#15803D" } as React.CSSProperties}>
         {header}
         <main className="pf-main pf-center">
           <div className="pay-card">
@@ -99,6 +99,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               next="/perfil"
               notice={sp.login ? (lang === "en" ? "Google sign-in didn't finish. Try again or use your email." : "No se pudo entrar con Google. Inténtalo de nuevo o usa tu correo.") : undefined}
             />
+            {/* The other door: sellers have their own log in. */}
+            <p className="pf-seller">
+              {lang === "en" ? "Do you offer services or are you looking for work?" : "¿Ofreces servicios o buscas trabajo?"}{" "}
+              <Link href="/login">{lang === "en" ? "Go to your panel" : "Entra a tu panel"}</Link>
+            </p>
           </div>
         </main>
       </div>
