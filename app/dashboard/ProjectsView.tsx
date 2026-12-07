@@ -304,7 +304,8 @@ export default function ProjectsView({
               );
             })}
 
-            {atLimit && projectLimit >= MAX_PROJECTS ? (
+            {/* Sevrii Work has one profile per person: no "new" card there. */}
+            {business.site.kind === "job" ? null : atLimit && projectLimit >= MAX_PROJECTS ? (
               <div className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex items-center justify-center text-center text-[15px] text-pmuted">{pt.limit}</div>
             ) : atLimit ? (
               <button type="button" onClick={() => onNavigate("plans")} className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex flex-col items-center justify-center gap-3 text-center">
@@ -319,7 +320,7 @@ export default function ProjectsView({
                 <span className="p-btn sm mt-1">{lk.seePlans}</span>
               </button>
             ) : (
-              <a href="/start?new=1" className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex flex-col items-center justify-center gap-3 text-center transition hover:-translate-y-0.5">
+              <a href="/start?new=1&path=existing" className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex flex-col items-center justify-center gap-3 text-center transition hover:-translate-y-0.5">
                 <span className="h-14 w-14 rounded-full bg-pfg text-white flex items-center justify-center text-[28px] leading-none">+</span>
                 <span className="text-[19px] font-medium text-pfg">{pt.newProject}</span>
                 <span className="text-[14px] text-pmuted px-2">{pt.newProjectSub}</span>

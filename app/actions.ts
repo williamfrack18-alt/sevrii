@@ -33,7 +33,8 @@ import {
   SESSION_COOKIE,
   LEGACY_SESSION_COOKIE,
 } from "@/lib/auth";
-import { deleteSessionRow } from "@/lib/db";
+import { deleteSessionRow, listProjects } from "@/lib/db";
+import { rememberSpace, spaceOfKind } from "@/lib/space";
 import { startSession } from "@/lib/startSession";
 import { allow, clear, clientIp, LIMITS } from "@/lib/guard";
 import { EMPTY_PLAN } from "@/lib/plan";
@@ -139,13 +140,14 @@ type NewProjectCheck = { userId: string; previous: BusinessRow | null; countDail
 const NEW_PROJECTS_PER_DAY = 8;
 const DAY_SECONDS = 24 * 60 * 60;
 
-async function checkNewProject(newProject: boolean | undefined): Promise<NewProjectCheck> {
+async function checkNewProject(newProject: boolean | undefined, work = false): Promise<NewProjectCheck> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.business && !newProject) redirect("/dashboard");
   // Each plan allows a number of projects (Free and Starter: 1, Pro: 3, Team: 10). Counted every time.
   const allowed = Math.min(MAX_PROJECTS, limitsFor(user).projects);
-  if ((await countProjects(user.id)) >= allowed) redirect("/dashboard?view=plans&need=projects");
+  // The Sevrii Work profile is outside the limit (one per person, every plan).
+  if (!work && (await countProjects(user.id)) >= allowed) redirect("/dashboard?view=plans&need=projects");
   const countDaily = Boolean(user.business) && !isAdmin(user);
   if (countDaily) {
     const w = await peekRateWindow(`project:new:${user.id}`).catch(() => ({ count: 0, endsAt: null }));
@@ -181,10 +183,19 @@ function carriedSite(prev: BusinessRow | null): Partial<SiteData> {
 export async function startProjectAction(mode: "existing" | "new" | "job" | "agent", newProject?: boolean): Promise<{ error: string } | void> {
   // AI agents are "coming soon": new agent projects can't be started yet.
   if (mode === "agent") return { error: (await getLang()) === "es" ? "Los agentes de IA llegan pronto. Por ahora puedes empezar con un servicio." : "AI agents are coming soon. For now you can start with a service." };
-  const check = await checkNewProject(newProject);
+  const check = await checkNewProject(newProject, mode === "job");
   if ("error" in check) return { error: check.error };
   const { userId, previous, countDaily } = check;
   const lang = await getLang();
+  // Sevrii Work: one profile per person (lib/space.ts). Already there → open it.
+  if (mode === "job") {
+    const work = (await listProjects(userId)).find((p) => p.kind === "job");
+    if (work) {
+      await setActiveProject(work.id);
+      await rememberSpace("work");
+      redirect("/dashboard");
+    }
+  }
   try {
     // Empleo ("job") runs the new-service road with the job track.
     const m = (mode === "new" || mode === "job" ? "new" : "existing") as "existing" | "new" | "agent";
@@ -221,6 +232,7 @@ export async function startProjectAction(mode: "existing" | "new" | "job" | "age
       },
     });
     await setActiveProject(business.id);
+    await rememberSpace(spaceOfKind(business.site.kind));
     // Counted once the project exists.
     if (countDaily) await allow(`project:new:${userId}`, NEW_PROJECTS_PER_DAY, DAY_SECONDS);
     (await cookies()).delete("sevrii_path");
@@ -255,8 +267,10 @@ export async function keepProjectAction(projectId: string): Promise<boolean> {
 export async function switchProjectAction(projectId: string) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (typeof projectId === "string" && projectId.length <= 64 && (await getBusinessForUser(user.id, projectId))) {
+  const target = typeof projectId === "string" && projectId.length <= 64 ? await getBusinessForUser(user.id, projectId) : undefined;
+  if (target) {
     await setActiveProject(projectId);
+    await rememberSpace(spaceOfKind(target.site.kind));
   }
   revalidatePath("/dashboard");
   redirect(BRAIN_OFF ? "/dashboard?view=store" : "/dashboard?view=plan");

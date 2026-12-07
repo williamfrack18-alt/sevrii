@@ -40,7 +40,7 @@ export default function PathPicker({ newProject = false, initial = null }: { new
     <div className="flex flex-col items-center gap-7">
       {/* From the choice to the dashboard: Sevrii's logo loading */}
       {pending && <SevriiLoader full label={es ? "Preparando tu proyecto…" : "Getting your project ready…"} />}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 w-full max-w-[1020px]">
+      <div className={`grid grid-cols-1 ${!newProject || initial === "job" ? "md:grid-cols-3" : "md:grid-cols-2"} gap-5 w-full max-w-[1020px]`}>
         <button type="button" onClick={() => setSelected("existing")} className={cardStyle(selected === "existing")}>
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#122118" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="7" width="18" height="13" rx="2" />
@@ -62,7 +62,9 @@ export default function PathPicker({ newProject = false, initial = null }: { new
             <p className="text-[14px] text-muted leading-relaxed">{BRAIN_OFF ? (newProject ? nb.newProjectNewText : nb.newText) : newProject ? t.start.newProjectNewText : t.start.newText}</p>
           </div>
         </button>
-        {/* Empleo: working for someone else, with the same help (research, profile, page). */}
+        {/* Empleo: working for someone else, with the same help (research, profile, page).
+            A new project from inside "Mis negocios" is a business: Sevrii Work is its own space. */}
+        {(!newProject || initial === "job") && (
         <button type="button" onClick={() => setSelected("job")} className={cardStyle(selected === "job")}>
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#122118" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="7.5" r="3.5" />
@@ -74,6 +76,7 @@ export default function PathPicker({ newProject = false, initial = null }: { new
             <p className="text-[14px] text-muted leading-relaxed">{BRAIN_OFF ? nb.jobText : t.start.jobText}</p>
           </div>
         </button>
+        )}
       </div>
 
       {/* Coming soon: shown, not usable yet */}

@@ -57,7 +57,9 @@ export default function DashboardTabs({
   marketingGreeting,
   plan,
   planNotice = null,
+  bothSpaces = false,
 }: {
+  bothSpaces?: boolean;
   initialView?: DashboardView;
   userEmail: string;
   business: ClientBusiness;
@@ -201,6 +203,12 @@ export default function DashboardTabs({
   const isAgent = currentBusiness.plan.mode === "agent" || Boolean(currentBusiness.serviceAgent.name);
   // A Sevrii Work profile: someone looking for work (no Payments, no Capital).
   const isWork = currentBusiness.site.kind === "job";
+  // Like switching Netflix profiles: to the other space (lib/space.ts).
+  const spaceSwitchLabel = bothSpaces
+    ? isWork
+      ? es ? "Ir a mis negocios" : "Go to my businesses"
+      : es ? "Ir a Sevrii Work" : "Go to Sevrii Work"
+    : es ? "Cambiar de espacio" : "Switch space";
   const agentLabel = lang === "es" ? "Agente" : "Agent";
   const homeLabel = lang === "es" ? "Inicio" : "Home";
   const items: { id: DashboardView; label: string; soon?: boolean; isNew?: boolean }[] = [
@@ -288,6 +296,11 @@ export default function DashboardTabs({
     <>
       <circle cx="12" cy="8.5" r="3.5" />
       <path d="M5 20a7 7 0 0 1 14 0" />
+    </>
+  );
+  const SPACES_ICON = (
+    <>
+      <path d="M7 7h11l-3-3M17 17H6l3 3" />
     </>
   );
   const LOGOUT_ICON = (
@@ -409,6 +422,11 @@ export default function DashboardTabs({
                 <span className="grow text-left">{lang === "es" ? "Mi cuenta" : "My account"}</span>
                 {CHEVRON}
               </a>
+              <a href="/espacios" className="dash-sheet-row">
+                <TabIcon d={SPACES_ICON} size={22} />
+                <span className="grow text-left">{spaceSwitchLabel}</span>
+                {CHEVRON}
+              </a>
               <form action={logoutAction}>
                 <button type="submit" className="dash-sheet-row w-full !text-red-600">
                   <TabIcon d={LOGOUT_ICON} size={22} />
@@ -427,10 +445,10 @@ export default function DashboardTabs({
       >
         <div className="min-w-0">
           <div className={`flex items-center ${railOpen ? "justify-between pl-2" : "flex-col gap-4"} mb-6 pt-1`}>
-            <a href="/dashboard" aria-label="Sevrii" className="flex items-center gap-2">
+            <a href="/dashboard" aria-label={isWork ? "Sevrii Work" : "Sevrii"} className="flex items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/assets/sevrii-logo.png" alt="" className="h-7 w-7 object-contain" />
-              {railOpen && <span className="text-[19px] font-medium tracking-[-0.02em] text-pfg">Sevrii</span>}
+              {railOpen && <span className="text-[19px] font-medium tracking-[-0.02em] text-pfg whitespace-nowrap">{isWork ? "Sevrii Work" : "Sevrii"}</span>}
             </a>
             <button
               type="button"
@@ -472,7 +490,7 @@ export default function DashboardTabs({
             </button>
             {switcherOpen && (
               <div role="menu" className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-[18px] bg-white p-1.5 flex flex-col max-h-[60vh] overflow-y-auto" style={{ boxShadow: "0 12px 40px -12px rgba(10,10,10,.35), 0 0 0 1px rgba(10,10,10,.08)" }}>
-                <span className="px-3 pt-2 pb-1.5 text-[11.5px] text-pmuted">{es ? "Tus proyectos" : "Your projects"}</span>
+                <span className="px-3 pt-2 pb-1.5 text-[11.5px] text-pmuted">{isWork ? (es ? "Tu perfil de trabajo" : "Your work profile") : es ? "Tus negocios" : "Your businesses"}</span>
                 {projects.map((p) => {
                   const here = p.id === currentBusiness.id;
                   return (
@@ -500,11 +518,19 @@ export default function DashboardTabs({
                   );
                 })}
                 <div className="h-px bg-black/[0.06] my-1 mx-2" />
-                <button type="button" role="menuitem" onClick={() => { setSwitcherOpen(false); setView("projects"); }} className="w-full text-left px-3 py-2 rounded-xl text-[13px] text-pfg hover:bg-psoft">
-                  {es ? "Ver todos mis proyectos" : "See all my projects"}
-                </button>
-                <a role="menuitem" href="/start?new=1" className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-psoft" style={{ color: "#16A34A" }}>
-                  + {es ? "Nuevo proyecto" : "New project"}
+                {!isWork && (
+                  <>
+                    <button type="button" role="menuitem" onClick={() => { setSwitcherOpen(false); setView("projects"); }} className="w-full text-left px-3 py-2 rounded-xl text-[13px] text-pfg hover:bg-psoft">
+                      {es ? "Ver todos mis negocios" : "See all my businesses"}
+                    </button>
+                    <a role="menuitem" href="/start?new=1&path=existing" className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-psoft" style={{ color: "#16A34A" }}>
+                      + {es ? "Nuevo negocio" : "New business"}
+                    </a>
+                  </>
+                )}
+                <div className="h-px bg-black/[0.06] my-1 mx-2" />
+                <a role="menuitem" href="/espacios" className="w-full text-left px-3 py-2 rounded-xl text-[13px] text-pfg hover:bg-psoft">
+                  ⇄ {spaceSwitchLabel}
                 </a>
               </div>
             )}
@@ -652,6 +678,9 @@ export default function DashboardTabs({
               <div className="flex items-center gap-4 px-1">
                 <a href="/account" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
                   {lang === "es" ? "Mi cuenta" : "My account"}
+                </a>
+                <a href="/espacios" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
+                  {lang === "es" ? "Espacios" : "Spaces"}
                 </a>
                 <form action={logoutAction}>
                   <button type="submit" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">

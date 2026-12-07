@@ -538,7 +538,6 @@ const TOOLS: Tool[] = [
         ...projectProp,
         business_name: { type: "string", maxLength: 80, description: "The business's name as customers see it. While the page is a draft, its link follows the new name." },
         page_link: { type: "string", maxLength: 80, description: "The page's link, e.g. “arm-consulting” for sevrii.com/site/arm-consulting (lowercase letters, numbers and dashes)." },
-        page_type: { type: "string", enum: ["service", "job"], description: "service = a business or freelancer selling services (listed in Sevrii's marketplace, takes payments); job = a job-seeker's profile for employers (shared by link, not listed). Change it only when the owner confirms which one they are." },
         category: { type: "string", maxLength: 60, description: "Type of business, e.g. “Diseño web y tiendas Shopify”." },
         city: { type: "string", maxLength: 80, description: "The business's city, as the owner says it." },
         service: { type: "string", enum: ["in_person", "online"], description: "in_person = done at the customer's place or the owner's (needs service_city); online = delivered remotely." },
@@ -635,15 +634,6 @@ const TOOLS: Tool[] = [
           await updateBusinessWhatsapp(b.id, n || "");
           done.push("WhatsApp");
         }
-      }
-      // Services page (listed in the marketplace) or job-seeker profile (shared by link).
-      if (args.page_type === "service" || args.page_type === "job") {
-        const kind = args.page_type === "job" ? "job" : "";
-        if (b.site.kind !== kind) {
-          await mergeBusinessSite(b.id, b.site, { kind } as never);
-          if (!kind) await setBusinessMarketCategory(b.id, keywordCategory([b.name, b.category, b.site.headline].filter(Boolean).join(" "))).catch(() => {});
-          done.push(kind ? "page type: job profile (shared by link, not listed in the marketplace)" : `page type: services${b.published ? " (it now shows in Sevrii's marketplace within a minute)" : " (it will show in Sevrii's marketplace once published)"}`);
-        } else done.push(`page type (it already was ${kind ? "a job profile" : "a services page"})`);
       }
       // The business name and the page's link (sevrii.com/site/<link>).
       let cur = b;

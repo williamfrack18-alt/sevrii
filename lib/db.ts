@@ -992,6 +992,7 @@ export type ProjectSummary = {
   createdAt: string;
   coverUrl: string; // the page's main photo ("" when none)
   ownerName: string;
+  kind: "" | "job"; // "job": the person's Sevrii Work profile (lib/space.ts)
 };
 
 export async function listProjects(userId: string): Promise<ProjectSummary[]> {
@@ -1001,6 +1002,7 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
            b."callClicks", b."textClicks", b."whatsappClicks", b.plan, b."createdAt",
            COALESCE(NULLIF(b.site->>'coverUrl', ''), b.site->'gallery'->>0, '') AS "coverUrl",
            COALESCE(b.site->>'ownerName', '') AS "ownerName",
+           COALESCE(b.site->>'kind', '') AS kind,
            (SELECT count(*) FROM services s WHERE s."businessId" = b.id) AS services,
            (SELECT count(*) FROM campaigns c WHERE c."businessId" = b.id AND c.spec IS NOT NULL) AS campaigns
     FROM businesses b WHERE b."userId" = ${userId}
@@ -1025,13 +1027,16 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
       createdAt: String(r.createdAt),
       coverUrl: String(r.coverUrl ?? ""),
       ownerName: String(r.ownerName ?? ""),
+      kind: r.kind === "job" ? ("job" as const) : ("" as const),
     };
   });
 }
 
+// The businesses a plan's project limit counts. The Sevrii Work profile (one
+// per person, its own space) is included in every plan and doesn't count.
 export async function countProjects(userId: string): Promise<number> {
   await ensureSchema();
-  const rows = (await sql`SELECT count(*) AS n FROM businesses WHERE "userId" = ${userId}`) as { n: string | number }[];
+  const rows = (await sql`SELECT count(*) AS n FROM businesses WHERE "userId" = ${userId} AND COALESCE(site->>'kind', '') <> 'job'`) as { n: string | number }[];
   return Number(rows[0]?.n ?? 0);
 }
 

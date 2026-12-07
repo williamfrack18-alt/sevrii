@@ -34,7 +34,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
   const remembered = sp.path || (await cookies()).get("sevrii_path")?.value;
   const initial = isStartPath(remembered) ? remembered : null;
   if (user.business && !isNew) redirect("/dashboard");
-  if (isNew && (await countProjects(user.id)) >= limitsFor(user).projects) redirect("/dashboard?view=plans&need=projects");
+  if (isNew && initial !== "job" && (await countProjects(user.id)) >= limitsFor(user).projects) redirect("/dashboard?view=plans&need=projects");
   // First time inside (no project yet): the panel itself, with Inicio showing
   // what to create and "Conectar Claude" blinking first.
   if (!isNew) return <FirstPanel email={user.email} initial={initial} />;

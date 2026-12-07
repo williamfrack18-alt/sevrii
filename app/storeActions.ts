@@ -665,22 +665,6 @@ export async function changePageLinkAction(link: string): Promise<{ ok: true; sl
   return r;
 }
 
-// A services page (listed in the marketplace, takes payments) or a job
-// seeker's profile for employers (shared by link, not listed).
-export async function setPageKindAction(kind: "service" | "job"): Promise<{ ok: boolean; business?: BusinessRow }> {
-  const business = await requireBusiness();
-  if (kind !== "service" && kind !== "job") return { ok: false };
-  if (!(await allow(`pagekind:${business.id}`, 10, 60 * 60))) return { ok: false };
-  const next = kind === "job" ? "job" : "";
-  if (business.site.kind !== next) {
-    await mergeBusinessSite(business.id, business.site, { kind: next } as Partial<SiteData>);
-    if (!next) await setBusinessMarketCategory(business.id, keywordCategory([business.name, business.category, business.site.headline].filter(Boolean).join(" "))).catch(() => {});
-  }
-  const fresh = (await getBusinessById(business.id))!;
-  refresh(fresh.slug);
-  return { ok: true, business: fresh };
-}
-
 export async function previewLinkAction(): Promise<string> {
   const business = await requireBusiness();
   const { previewKey } = await import("@/lib/preview");
