@@ -19,7 +19,8 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { BuyActions, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { ChatIcon, ChatLink, Countdown, Gallery, PackagesCard, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
 import AccountMenu from "./AccountMenu";
@@ -531,10 +532,11 @@ export default async function PublicBusinessPage({
 
     faq:
       on("faq") && site.faq.length > 0 ? (
-        <section className="block wrap">
+        <section className="block wrap faq-split">
           <div className="section-head">
             <span className="eyebrow grad-text">{t.faqEyebrow}</span>
             <h2>{t.faqTitle}</h2>
+            {hasChat && <p className="faq-more">{site.lang === "en" ? "Don't see your question? Write to me and I'll answer right here." : "¿No ves tu duda? Escríbeme y te respondo aquí mismo."}</p>}
           </div>
           <div className="faq-list">
             {site.faq.map((f, n) =>
@@ -683,24 +685,28 @@ export default async function PublicBusinessPage({
           </section>
         );
       case "problem_solution":
+        // A carousel: the customer's problem in their words, then the solution.
         return (
-          <section className="block wrap cx cx-ps">
-            {customHead(c)}
-            <div className="cx-ps-list">
+          <section className="block wrap cx cx-pains">
+            <ScrollRow head={customHead(c)} labels={{ prev: es ? "Anterior" : "Previous", next: es ? "Siguiente" : "Next" }}>
               {c.items.map((it, n) => (
-                <div key={n} className="cx-ps-row">
-                  <div className="cx-ps-pain">
-                    <span className="cx-ps-tag">{es ? "Hoy" : "Today"}</span>
-                    <p>{itemText(c, n, "title", it.title)}</p>
+                <article key={n} className="pain-card">
+                  <div className="pain-top">
+                    <span className="pain-tag">
+                      <span className="pain-mark" aria-hidden>!</span>
+                      {es ? "El problema" : "The problem"}
+                    </span>
+                    <p className="pain-q">“{itemText(c, n, "title", it.title)}”</p>
                   </div>
-                  <span className="cx-ps-arrow" aria-hidden>→</span>
-                  <div className="cx-ps-fix">
-                    <span className="cx-ps-tag">{es ? `Con ${business.name}` : `With ${business.name}`}</span>
-                    <p>{itemText(c, n, "text", it.text, true)}</p>
+                  <div className="pain-fix">
+                    <span className="pain-check" aria-hidden>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+                    </span>
+                    <span>{itemText(c, n, "text", it.text, true)}</span>
                   </div>
-                </div>
+                </article>
               ))}
-            </div>
+            </ScrollRow>
           </section>
         );
       case "compare":
@@ -730,6 +736,29 @@ export default async function PublicBusinessPage({
           </section>
         );
       case "text":
+        if (!isJobPage && slotOf.get("about") === c) {
+          const photo = site.ownerPhotoUrl || site.coverUrl || images[0] || "";
+          return (
+            <section className="block wrap cx cx-about">
+              <div className={`cx-about-photo${photo ? "" : " empty"}`} style={photo ? { backgroundImage: `url("${photo}"), var(--accent-grad)` } : undefined} aria-hidden="true">
+                {photo ? null : (site.ownerName || business.name).trim().charAt(0).toUpperCase()}
+              </div>
+              <div className="cx-about-body">
+                {customHead(c)}
+                {c.items.length > 0 && (
+                  <dl className="cx-facts">
+                    {c.items.map((it, n) => (
+                      <div key={n} className="cx-fact">
+                        <dt>{itemText(c, n, "title", it.title)}</dt>
+                        <dd>{itemText(c, n, "text", it.text)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            </section>
+          );
+        }
         return (
           <section className="block wrap cx cx-text">
             {customHead(c)}
@@ -810,7 +839,7 @@ export default async function PublicBusinessPage({
   const inSlot = new Set([...slotOf.values()].map((c) => c.id));
   const BLUEPRINT: readonly string[] = isJobPage
     ? ["card:skills", "card:experience", "photos", "card:howwork", "card:education", "card:references", "faq", "cta"]
-    : ["offerBand", "card:pains", "card:forwho", "card:includes", "photos", "steps", "card:compare", "card:about", "card:guarantee", "pay", "faq", "cta"];
+    : ["card:pains", "card:forwho", "card:includes", "photos", "steps", "card:compare", "card:about", "card:guarantee", "pay", "faq", "cta"];
   const customNode = (c: CustomSection, fixedSlot: boolean, first = true, last = true) => {
     const node = customBody(c);
     if (!editing) return <Fragment key={`x-${c.id}`}>{node}</Fragment>;
@@ -836,7 +865,7 @@ export default async function PublicBusinessPage({
         const key = slot.slice(5);
         const c = slotOf.get(key);
         if (c && (editing || trying || !c.hidden)) out.push(customNode(c, true));
-        if (key === (isJobPage ? "experience" : "includes")) out.push(...extrasAt(isJobPage ? ["trust", "services", "offerBand", "steps"] : ["trust", "services"]));
+        if (key === (isJobPage ? "experience" : "includes")) out.push(...extrasAt(isJobPage ? ["trust", "services", "offerBand", "steps"] : ["trust", "services", "offerBand"]));
         return out;
       }
       const k = slot as PageSection;
@@ -918,129 +947,63 @@ export default async function PublicBusinessPage({
           )}
         </div>
 
-        <section className="product wrap">
-          {onTop("media") && (
-          <div className={`gallery-col${ghostTop("media") ? " mt-ghost" : ""}`}>
-            {topTools("media")}
-            <div className="gallery-title">{business.name}</div>
-            <Gallery
-              items={media}
-              alt={t.photoAlt(business.name)}
-              lang={site.lang}
-              empty={
-                <div className="stage-empty">
-                  {(business.category || area) && <span className="stage-kicker">{[business.category, area].filter(Boolean).join(" · ")}</span>}
-                  <div className="stage-title">{mainTitle}</div>
+        {/* The fixed top (like a Fiverr page): on the left the title, who it is,
+            the photos and the description; on the right, sticky, the offer, the
+            packages with their prices and the chat. */}
+        <section className="pc-top wrap">
+          <div className="pc-main">
+            <div className="pc-hero">
+              <h1>{edit("headline", mainTitle)}</h1>
+              <div className="pc-owner">
+                <span className="pc-avatar" aria-hidden="true" style={site.ownerPhotoUrl || site.logoUrl ? { backgroundImage: `url("${site.ownerPhotoUrl || site.logoUrl}"), var(--accent-grad)` } : undefined}>
+                  {site.ownerPhotoUrl || site.logoUrl ? "" : (site.ownerName || business.name).trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="pc-who">
+                  <strong>{site.ownerName || business.name}</strong>
+                  {business.category ? <span> · {capFirst(completeFrom(business.category, business.plan))}</span> : null}
+                  <br />
+                  {reviews.count > 0 && reviews.avg !== null ? (
+                    <a className="rv-inline" href="#resenas">
+                      <span className="rv-inline-stars" aria-hidden="true">
+                        {"★★★★★".slice(0, Math.round(reviews.avg))}
+                        <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
+                      </span>
+                      <strong>{reviews.avg.toFixed(1)}</strong>
+                      <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
+                    </a>
+                  ) : (
+                    area && <span className="pc-area">{area}</span>
+                  )}
+                </span>
+              </div>
+              {onTop("intro") && (site.licenseNumber || site.insured || site.spanish) && (
+                <div className={`badge-row${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                  {site.licenseNumber && <span className="badge">✓ {t.license} #{site.licenseNumber}</span>}
+                  {site.insured && <span className="badge soft">{t.insured}</span>}
+                  {site.spanish && <span className="badge soft">{langBadge}</span>}
                 </div>
-              }
-            />
-          </div>
-          )}
-
-          {(area || site.hours || site.googleReviewsUrl || reviewsNode || ordered.length > 0) && (
-          <div className="below-gallery">
-            {/* Reviews sit under the photos, like a product page. */}
-            {reviewsNode}
-              {(area || site.hours || site.googleReviewsUrl) && (
-              <div className="info-card">
-                <div className="eyebrow grad-text">{t.infoTitle}</div>
-                {area && (
-                  <div className="info-row">
-                    <span className="k">{t.serviceArea}</span>
-                    <span className="v">{area}</span>
-                  </div>
-                )}
-                {site.hours && (
-                  <div className="info-row">
-                    <span className="k">{t.hours}</span>
-                    <span className="v">{site.hours}</span>
-                  </div>
-                )}
-                {site.googleReviewsUrl && (
-                  <a className="btn ghost" href={site.googleReviewsUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ width: "fit-content" }}>
-                    ★ {t.googleReviews}
-                  </a>
-                )}
-              </div>
               )}
-            {/* Prices: one card per service or package, with its photo. */}
-            {ordered.length > 0 && (
-              <PriceCarousel
-                title={ordered.length > 1 ? t.packagesTitle : site.lang === "en" ? "Price" : "Precio"}
-                chat={hasChat && !editing}
-                items={ordered.map((sv, n) => {
-                  const pay = payFor(sv.name);
-                  return {
-                    id: sv.id,
-                    name: sv.name,
-                    price: sv.price || "",
-                    description: sv.description || "",
-                    // Its own photo, else one of the page's photos.
-                    img: sv.imageUrl || (images.length ? images[(n + 1) % images.length] : ""),
-                    payHref: pay && !editing ? `/pay/${pay.id}` : undefined,
-                  };
-                })}
-                labels={{
-                  priceOnRequest: t.priceOnRequest,
-                  pay: payText.button,
-                  ask: t.packagesAsk,
-                  prev: site.lang === "en" ? "Previous" : "Anterior",
-                  next: site.lang === "en" ? "Next" : "Siguiente",
-                }}
-              />
-            )}
-          </div>
-          )}
+            </div>
 
-          <div className="buybox">
-            {onTop("intro") && (site.licenseNumber || site.insured || site.spanish) && (
-              <div className={`badge-row${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                {site.licenseNumber && <span className="badge">✓ {t.license} #{site.licenseNumber}</span>}
-                {site.insured && <span className="badge soft">{t.insured}</span>}
-                {site.spanish && <span className="badge soft">{langBadge}</span>}
+            {onTop("media") && (
+              <div className={`pc-gallery${ghostTop("media") ? " mt-ghost" : ""}`}>
+                {topTools("media")}
+                <Gallery
+                  items={media}
+                  alt={t.photoAlt(business.name)}
+                  lang={site.lang}
+                  empty={
+                    <div className="stage-empty">
+                      {(business.category || area) && <span className="stage-kicker">{[business.category, area].filter(Boolean).join(" · ")}</span>}
+                      <div className="stage-title">{mainTitle}</div>
+                    </div>
+                  }
+                />
               </div>
             )}
 
-
-            {reviews.count > 0 && reviews.avg !== null && (
-              <a className="rv-inline" href="#resenas">
-                <span className="rv-inline-stars" aria-hidden="true">
-                  {"★★★★★".slice(0, Math.round(reviews.avg))}
-                  <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
-                </span>
-                <strong>{reviews.avg.toFixed(1)}</strong>
-                <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
-              </a>
-            )}
-            {onTop("intro") && offer && (
-              <UntilOfferEnds endsAt={offer.endsAt}>
-              <div className={`deal${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                <span className="deal-dot" />
-                <span>
-                  <strong>{t.offer}</strong> · {offer.label}
-                </span>
-                {offer.oldPrice && (
-                  <span>
-                    {" "}
-                    · {t.before} <span className="deal-old">{offer.oldPrice}</span>
-                  </span>
-                )}
-                {offer.newPrice && (
-                  <span>
-                    {" "}
-                    {t.now} <span className="deal-new">{offer.newPrice}</span>
-                  </span>
-                )}
-                {offer.endsAt && (
-                  <span>
-                    {" "}
-                    — {t.endsIn} <Countdown endsAt={offer.endsAt} />
-                  </span>
-                )}
-              </div>
-              </UntilOfferEnds>
-            )}
-            <h1>{edit("headline", mainTitle)}</h1>
+            <div className="pc-about">
+              <h2>{isJobPage ? (site.lang === "en" ? "About me" : "Sobre mí") : site.lang === "en" ? "About this service" : "Sobre este servicio"}</h2>
             {onTop("intro") && (
               <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
                 {topTools("intro")}
@@ -1076,38 +1039,130 @@ export default async function PublicBusinessPage({
                 })()}
               </div>
             )}
+            </div>
 
-            <BuyActions
-              services={(onTop("packages") ? ordered : []).map((s) => {
-                const link = payFor(s.name);
-                return { id: s.id, name: s.name, price: s.price ?? "", payHref: link ? `/pay/${link.id}` : undefined };
-              })}
-              chat={hasChat && !editing ? { slug: business.slug, businessName: business.name, logoUrl: site.logoUrl, ownerName: site.ownerName, ownerPhoto: site.ownerPhotoUrl, lang: site.lang, campaign: campaign || undefined, agent: chatAgent, hello, signin: isJobPage && !shopper && !isOwner ? { google: googleReady() } : null } : null}
-              ctaNote={site.ctaNote}
-              lang={site.lang}
-              chatOnly={!onTop("packages")}
-              labels={{ chooseLabel: t.chooseLabel, selected: t.selected, priceOnRequest: t.priceOnRequest, payNow: t.payNow }}
-            />
-            {/* Every payment inside Sevrii: why it protects the customer. */}
-            {payLinks.length > 0 && !editing && (
-              <div className="safe-pay">
-                <span className="safe-pay-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
-                </span>
-                <div>
-                  <strong>{PAY_INSIDE[site.lang].customerBadge}</strong>
-                  <p>
-                    {site.lang === "en"
-                      ? "Pay only here: Sevrii Guarantee, your receipt and a verified review. Asked to pay by Zelle, cash or transfer? "
-                      : "Paga solo aquí: Garantía Sevrii, tu recibo y tu reseña verificada. ¿Te piden pagar por Zelle, efectivo o transferencia? "}
-                    <a href={`/report/${business.slug}?motivo=pago`}>{site.lang === "en" ? "Report it" : "Repórtalo"}</a>
-                  </p>
-                </div>
+            {reviewsNode}
+            {(area || site.hours || site.googleReviewsUrl) && (
+              <div className="info-card">
+                <div className="eyebrow grad-text">{t.infoTitle}</div>
+                {area && (
+                  <div className="info-row">
+                    <span className="k">{t.serviceArea}</span>
+                    <span className="v">{area}</span>
+                  </div>
+                )}
+                {site.hours && (
+                  <div className="info-row">
+                    <span className="k">{t.hours}</span>
+                    <span className="v">{site.hours}</span>
+                  </div>
+                )}
+                {site.googleReviewsUrl && (
+                  <a className="btn ghost" href={site.googleReviewsUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ width: "fit-content" }}>
+                    ★ {t.googleReviews}
+                  </a>
+                )}
               </div>
             )}
           </div>
 
+          <aside className="pc-aside">
+            {onTop("intro") && offer && (
+              <UntilOfferEnds endsAt={offer.endsAt}>
+                <div className={`pc-offer${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                  <div className="pc-offer-top">
+                    <span className="pc-offer-tag">{t.offer}</span>
+                    {(offer.oldPrice || offer.newPrice) && (
+                      <span className="pc-offer-price">
+                        {offer.oldPrice && <s>{offer.oldPrice}</s>} {offer.newPrice && <strong>{offer.newPrice}</strong>}
+                      </span>
+                    )}
+                  </div>
+                  <strong className="pc-offer-label">{offer.label}</strong>
+                  {offer.endsAt && (
+                    <span className="pc-offer-ends">
+                      {t.endsIn} <Countdown endsAt={offer.endsAt} />
+                    </span>
+                  )}
+                </div>
+              </UntilOfferEnds>
+            )}
+            {onTop("packages") && ordered.length > 0 && (
+              <PackagesCard
+                items={ordered.map((sv) => {
+                  const pay = payFor(sv.name);
+                  return { id: sv.id, name: sv.name, price: sv.price || "", description: sv.description || "", payHref: pay && !editing ? `/pay/${pay.id}` : undefined };
+                })}
+                lang={site.lang}
+                chat={hasChat && !editing}
+                labels={{
+                  priceOnRequest: t.priceOnRequest,
+                  continue: site.lang === "en" ? "Continue" : "Continuar",
+                  ask: isJobPage ? (site.lang === "en" ? "Message me" : "Escríbeme") : t.packagesAsk,
+                  safe: payLinks.length > 0 ? (site.lang === "en" ? "Secure payment with Sevrii · Sevrii Guarantee" : "Pago seguro con Sevrii · Garantía Sevrii") : site.lang === "en" ? "Ask in the chat before you decide" : "Pregunta por el chat antes de decidir",
+                }}
+              />
+            )}
+            {/* Every payment inside Sevrii: why it protects the customer. */}
+              {payLinks.length > 0 && !editing && (
+                <div className="safe-pay">
+                  <span className="safe-pay-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>
+                  </span>
+                  <div>
+                    <strong>{PAY_INSIDE[site.lang].customerBadge}</strong>
+                    <p>
+                      {site.lang === "en"
+                        ? "Pay only here: Sevrii Guarantee, your receipt and a verified review. Asked to pay by Zelle, cash or transfer? "
+                        : "Paga solo aquí: Garantía Sevrii, tu recibo y tu reseña verificada. ¿Te piden pagar por Zelle, efectivo o transferencia? "}
+                      <a href={`/report/${business.slug}?motivo=pago`}>{site.lang === "en" ? "Report it" : "Repórtalo"}</a>
+                    </p>
+                  </div>
+                </div>
+              )}
+            {hasChat && !editing && (
+              <div id="chat" className="pc-chat">
+                <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} />
+              </div>
+            )}
+            {site.ctaNote && (
+              <div className="micro">
+                <span className="dot" /> {site.ctaNote}
+              </div>
+            )}
+          </aside>
         </section>
+
+        {/* Every package again, big, in a carousel (what the owner set up in Store). */}
+        {onTop("packages") && ordered.length > 0 && (
+          <section className="pc-pkgs">
+            <div className="wrap">
+              <span className="eyebrow grad-text">{isJobPage ? (site.lang === "en" ? "Pay" : "Pago") : site.lang === "en" ? "Packages and prices" : "Paquetes y precios"}</span>
+              <PriceCarousel
+                title={isJobPage ? (site.lang === "en" ? "How I work and charge" : "Cómo trabajo y cobro") : site.lang === "en" ? "Everything I offer" : "Todo lo que te ofrezco"}
+                chat={hasChat && !editing}
+                items={ordered.map((sv, n) => {
+                  const pay = payFor(sv.name);
+                  return {
+                    id: sv.id,
+                    name: sv.name,
+                    price: sv.price || "",
+                    description: sv.description || "",
+                    img: sv.imageUrl || (images.length ? images[(n + 1) % images.length] : ""),
+                    payHref: pay && !editing ? `/pay/${pay.id}` : undefined,
+                  };
+                })}
+                labels={{
+                  priceOnRequest: t.priceOnRequest,
+                  pay: payText.button,
+                  ask: t.packagesAsk,
+                  prev: site.lang === "en" ? "Previous" : "Anterior",
+                  next: site.lang === "en" ? "Next" : "Siguiente",
+                }}
+              />
+            </div>
+          </section>
+        )}
 
         {blankHint && (
           <section className="wrap mt-blank">

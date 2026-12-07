@@ -865,3 +865,106 @@
 /* Sevrii Work: the employer signs in before writing (their reply then reaches their email). */
 .cw-signin { --accent: #15803d; padding: 14px 14px 16px; border-top: 1px solid rgba(18,19,15,0.08); background: #fff; display: flex; flex-direction: column; gap: 10px; }
 .cw-signin-why { margin: 0; font-size: 13.5px; line-height: 1.5; color: #3f3f46; }
+
+/* ===== The page's fixed top, Fiverr-style ("C"): content on the left, the
+   offer, packages and chat on the right (sticky). ===== */
+.mt .pc-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 44px; align-items: start; padding-top: 8px; padding-bottom: 72px; }
+.mt .pc-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.mt .pc-main > *, .mt .pc-top > * { min-width: 0; max-width: 100%; }
+.mt .pc-gallery, .mt .thumbs-row { min-width: 0; width: 100%; }
+.mt .pc-hero { display: flex; flex-direction: column; gap: 14px; }
+.mt .pc-hero h1 { font-size: clamp(30px, 3.4vw, 40px); line-height: 1.12; font-weight: 800; letter-spacing: -0.025em; color: #0a0a0a; }
+.mt .pc-owner { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #3f3f46; }
+.mt .pc-owner strong { color: #0a0a0a; }
+.mt .pc-avatar { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; background: var(--accent-grad) center / cover; }
+.mt .pc-who { min-width: 0; line-height: 1.5; }
+.mt .pc-area { color: #52525b; }
+.mt[data-design] .pc-gallery .gallery { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.mt[data-design] .pc-gallery .gallery .stage { width: 100%; }
+.mt[data-design] .pc-gallery .gallery .stage { order: 0; aspect-ratio: 16 / 10; border-radius: 22px; }
+.mt .thumbs-row { display: flex; align-items: center; gap: 10px; }
+.mt .thumbs-nav { width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; border: 0; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.18); background: #fff; color: #0a0a0a; font-size: 20px; line-height: 1; cursor: pointer; font-family: inherit; }
+.mt .thumbs-nav:hover { box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.5); }
+.mt[data-design] .pc-gallery .gallery .thumbs, .mt .thumbs-row .thumbs { order: 0; flex: 1; min-width: 0; display: flex; flex-direction: row; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.mt .thumbs-row .thumbs::-webkit-scrollbar { display: none; }
+.mt[data-design] .pc-gallery .gallery .thumb { width: 96px; height: 72px; aspect-ratio: auto; flex-shrink: 0; }
+.mt .pc-about { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.mt .pc-about h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; color: #0a0a0a; }
+.mt .pc-about .lede { font-size: 16px; line-height: 1.7; color: #27272a; }
+.mt .pc-aside { position: sticky; top: 20px; margin-top: 96px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mt .pc-offer { border-radius: 20px; padding: 18px 20px; color: #fff; background: linear-gradient(135deg, #b4122f 0%, #e11d48 100%); box-shadow: 0 18px 40px -18px rgba(225, 29, 72, 0.7); display: flex; flex-direction: column; gap: 6px; }
+.mt .pc-offer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mt .pc-offer-tag { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255, 255, 255, 0.2); padding: 5px 10px; border-radius: 999px; }
+.mt .pc-offer-price s { opacity: 0.75; }
+.mt .pc-offer-price strong { font-size: 26px; font-weight: 800; }
+.mt .pc-offer-label { font-size: 16px; line-height: 1.35; font-weight: 700; }
+.mt .pc-offer-ends { font-size: 13px; opacity: 0.9; }
+.mt .pk-card { border-radius: 22px; background: #fff; overflow: hidden; box-shadow: 0 0 0 1px #e5e7eb, 0 20px 50px -24px rgba(0, 0, 0, 0.25); }
+.mt .pk-tabs { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #ececea; }
+.mt .pk-tabs::-webkit-scrollbar { display: none; }
+.mt .pk-tabs button { flex: 1 0 auto; max-width: 180px; padding: 14px 14px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #6b7280; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt .pk-tabs button.on { color: #0a0a0a; box-shadow: inset 0 -3px 0 #15803d; }
+.mt .pk-body { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.mt .pk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.mt .pk-name { font-size: 17px; font-weight: 700; color: #0a0a0a; min-width: 0; overflow-wrap: anywhere; }
+.mt .pk-price { font-size: 26px; font-weight: 800; color: #0a0a0a; white-space: nowrap; }
+.mt .pk-desc { margin: 0; font-size: 14px; line-height: 1.55; color: #3f3f46; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.mt .pk-btn { display: block; text-align: center; padding: 15px; border-radius: 999px; border: 0; background: #0f3d26; color: #fff; font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; }
+.mt .pk-btn:hover { filter: brightness(1.12); }
+.mt .pk-safe { font-size: 12px; color: #6b7280; text-align: center; }
+.mt .pc-aside .safe-pay { margin: 0; }
+.mt .pc-chat { border-radius: 22px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.45); }
+.mt .pc-chat .cw-panel { height: 420px; }
+/* Every package again, big, under the top */
+.mt .pc-pkgs { background: #f6f7f5; padding: 76px 0; }
+.mt .pc-pkgs .pc { gap: 26px; margin-top: 10px; }
+.mt .pc-pkgs .pc-title { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; }
+.mt .pc-pkgs .pc-arrows button { width: 48px; height: 48px; font-size: 22px; }
+.mt .pc-pkgs .pc-arrows button:last-child { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+.mt .pc-pkgs .pc-card { flex: 0 0 min(340px, 82%); border-radius: 24px; }
+.mt .pc-pkgs .pc-name { font-size: 19px; }
+.mt .pc-pkgs .pc-desc { -webkit-line-clamp: 4; font-size: 14.5px; }
+/* Bigger section titles below (the sections are full sections, not sub-parts) */
+.mt .cx-pains .section-head h2, .mt .cx-about .section-head h2, .mt .faq-split .section-head h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; }
+/* ¿Te pasa esto?: a carousel of problem → solution cards */
+.mt .sr { display: flex; flex-direction: column; gap: 28px; }
+.mt .sr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.mt .sr-head .section-head { margin-bottom: 0; }
+.mt .sr-arrows { display: flex; gap: 10px; flex-shrink: 0; }
+.mt .sr-arrows button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(10, 10, 10, 0.15); background: #fff; color: #0a0a0a; font-size: 22px; line-height: 1; cursor: pointer; }
+.mt .sr-arrows button:last-child { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+.mt .sr-arrows button:disabled { opacity: 0.35; cursor: default; }
+.mt .sr-track { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 10px; }
+.mt .sr-track::-webkit-scrollbar { display: none; }
+.mt .pain-card { flex: 0 0 min(400px, 86%); scroll-snap-align: start; border-radius: 28px; overflow: hidden; box-shadow: 0 0 0 1px #ececea; display: flex; flex-direction: column; background: #fff; }
+.mt .pain-top { background: #fdf2f2; padding: 26px 26px 24px; display: flex; flex-direction: column; gap: 14px; }
+.mt .pain-tag { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #b42318; }
+.mt .pain-mark { width: 26px; height: 26px; border-radius: 50%; background: #b42318; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; letter-spacing: 0; }
+.mt .pain-q { margin: 0; font-size: 23px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; color: #2b0b0b; overflow-wrap: anywhere; }
+.mt .pain-fix { background: #06180f; color: #fff; padding: 22px 26px; display: flex; align-items: center; gap: 14px; flex: 1; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.mt .pain-check { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; background: #3ddc84; color: #04140a; display: inline-flex; align-items: center; justify-content: center; }
+/* Sobre mí: photo beside the text and the facts */
+.mt .cx-about { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+.mt .cx-about-photo { aspect-ratio: 1 / 1; max-height: 460px; width: 100%; border-radius: 32px; background: var(--accent-grad) center / cover; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 72px; font-weight: 800; }
+.mt .cx-about-body .section-head { max-width: none; margin-bottom: 0; }
+.mt .cx-about-body .cx-intro { font-size: 18px; line-height: 1.65; }
+/* Preguntas: heading on the left, questions on the right */
+.mt .faq-split { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 56px; align-items: start; }
+.mt .faq-split .section-head { margin-bottom: 0; }
+.mt .faq-more { margin-top: 6px !important; }
+@media (max-width: 960px) {
+  /* On a phone: title, photos, then the offer, packages and chat, then the rest. */
+  .mt .pc-top { display: flex; flex-direction: column; gap: 22px; }
+  .mt .pc-main { display: contents; }
+  .mt .pc-hero { order: 1; }
+  .mt .pc-gallery { order: 2; }
+  .mt .pc-aside { order: 3; position: static; margin-top: 0; }
+  .mt .pc-about { order: 4; }
+  .mt .pc-main > .rv, .mt .pc-main > section, .mt .pc-main > .info-card { order: 5; }
+  .mt .cx-about, .mt .faq-split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .mt .cx-about-photo { max-height: 340px; }
+}
+@media (max-width: 640px) {
+  .mt .sr-head { flex-direction: column; align-items: flex-start; }
+  .mt[data-design] .pc-gallery .gallery .thumb { width: 72px; height: 56px; }
+}

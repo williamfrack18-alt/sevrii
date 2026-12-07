@@ -76,6 +76,8 @@ export function Gallery({ items, alt, empty, lang }: { items: MediaItem[]; alt: 
         )}
       </div>
       {items.length > 1 && (
+        <div className="thumbs-row">
+        <button type="button" className="thumbs-nav" aria-label={ui.prev} onClick={() => go(-1)}><span aria-hidden>‹</span></button>
         <div className="thumbs">
           {items.map((m, n) => (
             <button
@@ -90,6 +92,8 @@ export function Gallery({ items, alt, empty, lang }: { items: MediaItem[]; alt: 
               {m.kind === "video" ? <span className="thumb-play" aria-hidden>▶</span> : m.kind === "slide" ? <span className="thumb-price" aria-hidden>{m.tone === "offer" ? "%" : shortPrice(m.price, lang, true) || "•"}</span> : null}
             </button>
           ))}
+        </div>
+        <button type="button" className="thumbs-nav" aria-label={ui.next} onClick={() => go(1)}><span aria-hidden>›</span></button>
         </div>
       )}
     </div>
@@ -339,6 +343,95 @@ export function ReadMore({ lang, max = 240, children }: { lang: Lang; max?: numb
           <span aria-hidden className={`readmore-arrow${open ? " up" : ""}`}>⌄</span>
         </button>
       )}
+    </div>
+  );
+}
+
+// The packages card on the right of the page: one tab per package, its price,
+// what it includes and the button (pay with Sevrii, or ask in the chat).
+export type PackageItem = { id: string; name: string; price: string; description: string; payHref?: string };
+export function PackagesCard({
+  items,
+  lang,
+  chat,
+  labels,
+}: {
+  items: PackageItem[];
+  lang: Lang;
+  chat: boolean;
+  labels: { priceOnRequest: string; continue: string; ask: string; safe: string };
+}) {
+  const [sel, setSel] = useState(0);
+  if (!items.length) return null;
+  const cur = items[Math.min(sel, items.length - 1)];
+  const price = cur.price ? shortPrice(cur.price, lang) : "";
+  return (
+    <div className="pk-card">
+      {items.length > 1 && (
+        <div className="pk-tabs" role="tablist">
+          {items.map((it, n) => (
+            <button key={it.id} type="button" role="tab" aria-selected={n === sel} className={n === sel ? "on" : ""} onClick={() => setSel(n)}>
+              {it.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="pk-body">
+        <div className="pk-top">
+          <strong className="pk-name">{cur.name}</strong>
+          <span className="pk-price">{cur.price || labels.priceOnRequest}</span>
+        </div>
+        {cur.description && <p className="pk-desc">{cur.description}</p>}
+        {cur.payHref ? (
+          <a href={cur.payHref} className="pk-btn">
+            {labels.continue}
+            {price ? ` · ${price}` : ""}
+          </a>
+        ) : chat ? (
+          <ChatLink service={cur.name} className="pk-btn">
+            {labels.ask}
+          </ChatLink>
+        ) : null}
+        <span className="pk-safe">{labels.safe}</span>
+      </div>
+    </div>
+  );
+}
+
+// A row of cards that slides sideways with arrows next to its heading.
+export function ScrollRow({ head, children, labels, className = "" }: { head: React.ReactNode; children: React.ReactNode; labels: { prev: string; next: string }; className?: string }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  useEffect(() => {
+    if (!el) return;
+    const on = () => setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8 });
+    on();
+    el.addEventListener("scroll", on, { passive: true });
+    window.addEventListener("resize", on);
+    return () => {
+      el.removeEventListener("scroll", on);
+      window.removeEventListener("resize", on);
+    };
+  }, [el]);
+  const go = (dir: number) => {
+    if (!el) return;
+    const card = el.firstElementChild as HTMLElement | null;
+    el.scrollBy({ left: dir * ((card?.offsetWidth ?? 360) + 20), behavior: "smooth" });
+  };
+  return (
+    <div className={`sr ${className}`}>
+      <div className="sr-head">
+        {head}
+        {!(edge.start && edge.end) && (
+          <span className="sr-arrows">
+            <button type="button" onClick={() => go(-1)} disabled={edge.start} aria-label={labels.prev}>‹</button>
+            <button type="button" onClick={() => go(1)} disabled={edge.end} aria-label={labels.next}>›</button>
+          </span>
+        )}
+      </div>
+      <div className="sr-track" ref={setEl}>
+        {children}
+      </div>
     </div>
   );
 }
