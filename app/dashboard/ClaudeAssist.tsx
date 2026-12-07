@@ -45,11 +45,11 @@ const T = {
   },
 };
 
-export default function ClaudeAssist({ lang, variant, onRefresh, onConnect }: { lang: "es" | "en"; variant: "create" | "store"; onRefresh?: () => void; onConnect?: () => void }) {
+export default function ClaudeAssist({ lang, variant, onRefresh, onConnect, startOpen = false, onClose }: { lang: "es" | "en"; variant: "create" | "store"; onRefresh?: () => void; onConnect?: () => void; startOpen?: boolean; onClose?: () => void }) {
   const t = T[lang];
   const v = t[variant];
   const { connected: claudeOn } = useClaudeStatus();
-  const [open, setOpen] = useState(variant === "create");
+  const [open, setOpen] = useState(variant === "create" || startOpen);
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -83,8 +83,8 @@ export default function ClaudeAssist({ lang, variant, onRefresh, onConnect }: { 
           <p className="text-[13.5px] leading-relaxed mt-1" style={{ color: "rgba(255,255,255,.72)" }}>{v.text}</p>
         </div>
         {variant === "store" && (
-          <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="shrink-0 opacity-60 hover:opacity-100 text-[14px]">
-            ▴
+          <button type="button" onClick={() => (onClose ? onClose() : setOpen(false))} aria-label={lang === "es" ? "Cerrar" : "Close"} className="shrink-0 opacity-60 hover:opacity-100 text-[14px]">
+            {onClose ? "✕" : "▴"}
           </button>
         )}
       </div>

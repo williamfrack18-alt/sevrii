@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import StoreChat from "./StoreChat";
 import CreatePage from "./CreatePage";
 import ClaudeAssist from "./ClaudeAssist";
-import PageStatsPanel from "./PageStatsPanel";
 import ReviewsPanel from "./ReviewsPanel";
 import type { ChatChip } from "./ChatPanel";
 import { useT, useLang } from "@/components/LangProvider";
@@ -67,7 +66,7 @@ export default function StoreView({
   // Phones: the chat or the preview, one at a time.
   const [pane, setPane] = useState<"chat" | "preview">("chat");
   // The page's numbers (visits, chats, "Pedir" clicks, payments) and its Meta pixel.
-  const [showStats, setShowStats] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
   // Verified reviews: answer them or report one.
   const [showReviews, setShowReviews] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -256,59 +255,31 @@ export default function StoreView({
         <section className="flex flex-1 min-w-0 min-h-0 flex-col gap-2 px-2 md:px-4 pt-2 md:pt-4 pb-2 md:pb-4" aria-label={es ? "Vista previa de tu página" : "Preview of your page"}>
           {/* The whole page, as customers see it. Its content is edited with
               the form (no AI), in place («Editar»), or with the owner's Claude. */}
-          <div className="shrink-0 flex flex-col md:flex-row md:items-start gap-2">
-            <button type="button" onClick={() => setFormOpen(true)} className="store-publish shrink-0 h-[42px] px-5">
-              {es ? "✎ Editar contenido" : "✎ Edit content"}
-            </button>
-            <div className="flex-1 min-w-0">
-              <ClaudeAssist lang={lang} variant="store" onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
-            </div>
-          </div>
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[24px] bg-white" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.04), 0 30px 60px -30px rgba(0,0,0,0.85)" }}>
-            {/* Toolbar: view/edit on the left, the page's address in the
-                middle, tools and the main action on the right. */}
-            <div className="store-bar shrink-0 px-2.5 md:px-3 py-2 flex items-center gap-2" style={{ borderBottom: "1px solid rgba(10,10,10,0.07)" }}>
-              <div className="store-seg shrink-0" role="tablist" aria-label={es ? "Ver o editar tu página" : "View or edit your page"}>
-                {([false, true] as const).map((ed) => (
-                  <button
-                    key={String(ed)}
-                    type="button"
-                    role="tab"
-                    aria-selected={editMode === ed}
-                    onClick={() => {
-                      if (editMode === ed) return;
-                      setEditMode(ed);
-                      bump();
-                    }}
-                    className={editMode === ed ? "on" : ""}
-                  >
-                    {ed ? <BarIcon d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" /> : <BarIcon d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" />}
-                    <span className="hidden sm:inline">{ed ? (es ? "Editar" : "Edit") : es ? "Vista previa" : "Preview"}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* The address, like a browser: status, link, open */}
+            {/* One simple bar: where the page stands on the left; Claude, Edit
+                and Publish on the right; everything else in "⋯". */}
+            <div className="store-bar shrink-0 px-2.5 md:px-3 py-2 flex items-center gap-1.5 md:gap-2" style={{ borderBottom: "1px solid rgba(10,10,10,0.07)" }}>
               <a
                 href={liveUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={business.published ? t.dashboard.openLive : st.viewDraft}
-                className="store-url min-w-0 flex-1 max-w-[460px] mx-auto"
+                className="store-url min-w-0 shrink"
               >
                 <span className={`store-dot ${business.published ? "on" : ""}`} aria-hidden="true" />
                 <span className="font-semibold shrink-0" style={{ color: business.published ? ACCENT : "#52525B" }}>
                   {business.published ? (es ? "Publicada" : "Live") : es ? "Borrador" : "Draft"}
                 </span>
                 <span className="truncate text-[#71717A] hidden lg:inline">sevrii.com/site/{business.slug}</span>
-                {category && <span className="truncate text-[#A1A1AA] hidden xl:inline">· {category}</span>}
-                <span className="ml-auto shrink-0 text-[#71717A]" aria-hidden="true">
+                {category && <span className="truncate text-[#A1A1AA] hidden 2xl:inline">· {category}</span>}
+                <span className="shrink-0 text-[#71717A] hidden sm:inline" aria-hidden="true">
                   <BarIcon d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" size={14} />
                 </span>
               </a>
 
-              <div className="shrink-0 flex items-center gap-1">
-                <div className="hidden lg:block">
+              <span className="grow" />
+
+              <div className="hidden lg:block shrink-0">
                 <div className="store-seg" role="group" aria-label={es ? "Tamaño de la vista" : "Preview size"}>
                   {(["desktop", "phone"] as const).map((d) => (
                     <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={`icon ${device === d ? "on" : ""}`} title={d === "desktop" ? (es ? "Computadora" : "Desktop") : es ? "Celular" : "Phone"}>
@@ -316,56 +287,87 @@ export default function StoreView({
                     </button>
                   ))}
                 </div>
-                </div>
-                <button type="button" onClick={() => setShowStats((v) => !v)} aria-expanded={showStats} className={`store-tool ${showStats ? "on" : ""}`} title={es ? "Estadísticas" : "Stats"}>
-                  <BarIcon d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-                  <span className="hidden 2xl:inline">{es ? "Estadísticas" : "Stats"}</span>
-                </button>
-                <button type="button" onClick={() => setShowReviews((v) => !v)} aria-expanded={showReviews} className={`store-tool ${showReviews ? "on" : ""}`} title={es ? "Reseñas" : "Reviews"}>
-                  <BarIcon d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
-                  <span className="hidden 2xl:inline">{es ? "Reseñas" : "Reviews"}</span>
-                </button>
-                <div className="relative">
-                  <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu" className={`store-tool ${menu ? "on" : ""}`} title={es ? "Más opciones" : "More options"}>
-                    <BarIcon d="M5 12h.01M12 12h.01M19 12h.01" size={18} />
+              </div>
+
+              <button type="button" onClick={() => setClaudeOpen((v) => !v)} aria-expanded={claudeOpen} className={`store-tool shrink-0 ${claudeOpen ? "on" : ""}`} title={es ? "Hazlo con Claude" : "Do it with Claude"}>
+                <BarIcon d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />
+                <span className="hidden md:inline">Claude</span>
+              </button>
+
+              <button type="button" onClick={() => setFormOpen(true)} className="store-edit shrink-0">
+                <BarIcon d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" size={15} />
+                {es ? "Editar" : "Edit"}
+              </button>
+
+              {!business.published &&
+                (canPublish ? (
+                  <button type="button" disabled={busy} onClick={() => publish(true)} className="store-publish shrink-0">
+                    {busy ? st.publishing : es ? "Publicar" : "Publish"}
                   </button>
-                  {menu && (
-                    <>
-                      <button type="button" aria-label={st.close} className="fixed inset-0 z-[30] cursor-default" onClick={() => setMenu(false)} />
-                      <div role="menu" className="store-menu">
-                        <a role="menuitem" href={liveUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}>
-                          {business.published ? t.dashboard.openLive : st.viewDraft} ↗
-                        </a>
-                        {!business.published && <PreviewLinkButton lang={lang} />}
-                        <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinkOpen(true); }}>
-                          {es ? "Cambiar el link de la página" : "Change the page link"}
+                ) : (
+                  <button type="button" onClick={onPlans} className="store-publish soft shrink-0">
+                    {es ? "Publicar" : "Publish"} →
+                  </button>
+                ))}
+
+              <div className="relative shrink-0">
+                <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu" className={`store-tool ${menu ? "on" : ""}`} title={es ? "Más opciones" : "More options"}>
+                  <BarIcon d="M5 12h.01M12 12h.01M19 12h.01" size={18} />
+                </button>
+                {menu && (
+                  <>
+                    <button type="button" aria-label={st.close} className="fixed inset-0 z-[30] cursor-default" onClick={() => setMenu(false)} />
+                    <div role="menu" className="store-menu">
+                      <a role="menuitem" href={liveUrl} target="_blank" rel="noopener noreferrer" onClick={() => setMenu(false)}>
+                        {business.published ? t.dashboard.openLive : st.viewDraft} ↗
+                      </a>
+                      {!business.published && <PreviewLinkButton lang={lang} />}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenu(false);
+                          setEditMode((v) => !v);
+                          bump();
+                        }}
+                      >
+                        {editMode ? (es ? "Terminar de editar sobre la página" : "Stop editing on the page") : es ? "Editar textos sobre la página" : "Edit text on the page"}
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setMenu(false); setShowReviews(true); }}>
+                        {es ? "Reseñas" : "Reviews"}
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinkOpen(true); }}>
+                        {es ? "Cambiar el link de la página" : "Change the page link"}
+                      </button>
+                      {isAgent && onAgent && (
+                        <button type="button" role="menuitem" onClick={() => { setMenu(false); onAgent(); }}>
+                          {es ? "Tu agente" : "Your agent"} →
                         </button>
-                        {isAgent && onAgent && (
-                          <button type="button" role="menuitem" onClick={() => { setMenu(false); onAgent(); }}>
-                            {es ? "Tu agente" : "Your agent"} →
-                          </button>
-                        )}
-                        {business.published && (
-                          <button type="button" role="menuitem" disabled={busy} onClick={() => { setMenu(false); publish(false); }} className="muted">
-                            {st.unpublish}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-                {!business.published &&
-                  (canPublish ? (
-                    <button type="button" disabled={busy} onClick={() => publish(true)} className="store-publish ml-1">
-                      {busy ? st.publishing : st.publish}
-                    </button>
-                  ) : (
-                    <button type="button" onClick={onPlans} className="store-publish soft ml-1">
-                      {lk.publishChip} →
-                    </button>
-                  ))}
+                      )}
+                      {business.published && (
+                        <button type="button" role="menuitem" disabled={busy} onClick={() => { setMenu(false); publish(false); }} className="muted">
+                          {st.unpublish}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
+
+            {claudeOpen && (
+              <div className="shrink-0 p-2.5 md:p-3" style={{ background: "#0b0f0c" }}>
+                <ClaudeAssist lang={lang} variant="store" startOpen onClose={() => setClaudeOpen(false)} onRefresh={() => window.location.assign("/dashboard?view=store")} onConnect={onClaude} />
+              </div>
+            )}
+            {editMode && (
+              <div className="shrink-0 px-4 py-2 flex items-center justify-between gap-3 text-[13px]" style={{ background: "#F2F7F4", borderBottom: "1px solid rgba(10,10,10,0.06)" }}>
+                <span className="text-[#27272A]">{es ? "Toca un texto de la página para cambiarlo." : "Tap any text on the page to change it."}</span>
+                <button type="button" onClick={() => { setEditMode(false); bump(); }} className="shrink-0 font-semibold" style={{ color: "#15803D" }}>
+                  {es ? "Listo" : "Done"}
+                </button>
+              </div>
+            )}
 
             {linkOpen && (
               <PageLinkDialog
@@ -381,7 +383,6 @@ export default function StoreView({
                 }}
               />
             )}
-            {showStats && <PageStatsPanel businessId={business.id} lang={lang} onClose={() => setShowStats(false)} />}
             {showReviews && <ReviewsPanel businessId={business.id} lang={lang} onClose={() => setShowReviews(false)} />}
 
             {planPending && (
@@ -440,7 +441,7 @@ export default function StoreView({
               <iframe
                 ref={frameRef}
                 key={`${business.slug}-${previewKey}-${editMode ? "e" : "v"}`}
-                src={editMode ? `${liveUrl}?editar=1` : liveUrl}
+                src={`${liveUrl}?${editMode ? "editar=1" : "panel=1"}`}
                 onLoad={onFrameLoad}
                 title={business.published ? t.dashboard.livePageTitle : es ? "Vista previa de tu página (borrador)" : "Preview of your page (draft)"}
                 className={`border-0 block ${device === "phone" ? "store-phone" : "w-full flex-1 min-h-0"}`}

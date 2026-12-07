@@ -795,7 +795,8 @@ export default async function PublicBusinessPage({
       {pixel}
       {visitor && <PageTracking slug={business.slug} pixel={Boolean(pixel)} />}
       {isOwner && !editing && <OwnerBack es={(await getLang()) === "es"} />}
-      {!live && !editing && !trying && <div className="draft-bar">{preview ? t.previewBanner : t.draftBanner}</div>}
+      {/* Not inside the panel's preview (?panel=1): the panel already says it's a draft. */}
+      {!live && !editing && !trying && sp.panel !== "1" && <div className="draft-bar">{preview ? t.previewBanner : t.draftBanner}</div>}
       {editing && <EditBar slug={business.slug} design={site.design} ui={ui} exitHref={`/site/${business.slug}`} />}
 
       <header className="mt-header">
