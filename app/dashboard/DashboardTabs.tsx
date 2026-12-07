@@ -168,7 +168,7 @@ export default function DashboardTabs({
       movingTimers.current = [setTimeout(() => setMoving("leaving"), 260), setTimeout(() => setMoving(""), 460)];
     }
     setViewState(next);
-    if (next === "store" || next === "chats" || next === "stats" || next === "customers") setStoreOpen(true);
+    if (next === "store" || next === "editpage" || next === "chats" || next === "stats" || next === "customers") setStoreOpen(true);
     // Keep the URL in sync so a refresh or a shared link opens the same section.
     window.history.replaceState(null, "", next === "projects" ? "/dashboard" : `/dashboard?view=${next}`);
     // On a computer the section scrolls inside its frame; on a phone, the page.
@@ -356,7 +356,7 @@ export default function DashboardTabs({
       {/* Mobile bottom tab bar */}
       <nav className="dash-tabbar md:hidden" aria-label="Sevrii">
         {tabs.map((tb) => {
-          const on = view === tb.id;
+          const on = view === tb.id || (tb.id === "store" && view === "editpage");
           return (
             <button key={tb.id} type="button" onClick={() => go(tb.id)} aria-current={on ? "page" : undefined} className={`dash-tab ${on ? "on" : ""}`}>
               <span className="relative">
@@ -481,14 +481,14 @@ export default function DashboardTabs({
                 {!railOpen && (i === 1 || i === 2) && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
                 <button
                   type="button"
-                  onClick={() => (it.id === "store" && view === "store" && railOpen ? setStoreOpen((o) => !o) : setView(it.id))}
+                  onClick={() => (it.id === "store" && (view === "store" || view === "editpage") && railOpen ? setStoreOpen((o) => !o) : setView(it.id))}
                   onMouseEnter={() => warm(it.id)}
                   onFocus={() => warm(it.id)}
                   title={railOpen ? undefined : it.label}
                   aria-label={it.label}
                   aria-current={view === it.id ? "page" : undefined}
                   aria-expanded={it.id === "store" ? storeOpen : undefined}
-                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${view === it.id ? "on" : ""} ${it.id === "claude" && claudeOn === false ? "dash-nav-cta dash-blink" : ""}`}
+                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${(it.id === "store" ? railOpen && !storeOpen && (view === "store" || view === "editpage") : view === it.id) ? "on" : ""} ${it.id === "claude" && claudeOn === false ? "dash-nav-cta dash-blink" : ""}`}
                 >
                   <NavIcon id={it.id} />
                   {!railOpen && <span className="rail-tip">{it.label}</span>}
@@ -522,6 +522,34 @@ export default function DashboardTabs({
                       className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === id ? "on" : ""}`}
                     >
                       <NavIcon id={id} />
+                      {!railOpen && <span className="rail-tip">{label}</span>}
+                      {railOpen && <span className="grow text-left whitespace-nowrap truncate">{label}</span>}
+                    </button>
+                  ))}
+                {/* Store's two tabs: edit the page, see it as customers do */}
+                {it.id === "store" &&
+                  (storeOpen || !railOpen) &&
+                  ([
+                    ["editpage", lang === "es" ? "Editar" : "Edit"],
+                    ["store", lang === "es" ? "Vista previa" : "Preview"],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={`sub-${id}`}
+                      type="button"
+                      onClick={() => setView(id)}
+                      title={railOpen ? undefined : label}
+                      aria-label={label}
+                      aria-current={view === id ? "page" : undefined}
+                      className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === id ? "on" : ""}`}
+                    >
+                      {id === "store" ? (
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
+                          <circle cx="12" cy="12" r="2.5" />
+                        </svg>
+                      ) : (
+                        <NavIcon id={id} />
+                      )}
                       {!railOpen && <span className="rail-tip">{label}</span>}
                       {railOpen && <span className="grow text-left whitespace-nowrap truncate">{label}</span>}
                     </button>
@@ -675,8 +703,10 @@ export default function DashboardTabs({
             }}
           />
         )}
-        {view === "store" && (
+        {(view === "store" || view === "editpage") && (
           <StoreView
+            tab={view === "editpage" ? "edit" : "preview"}
+            onTab={(k) => setView(k === "edit" ? "editpage" : "store")}
             onChats={() => setView("chats")}
             onPayments={() => setView("payments")}
             onBrain={() => setView("plan")}

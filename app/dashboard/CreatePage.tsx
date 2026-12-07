@@ -477,9 +477,12 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
           )}
           {err && <p className="text-[14px]" style={{ color: "#B42318" }}>{err}</p>}
 
-          <button type="button" onClick={create} disabled={busy !== ""} className="cp-create">
-            {busy === "create" ? (editing ? t.saving : t.creating) : editing ? t.save : t.create}
-          </button>
+          {/* Editing: "Guardar cambios" stays in view at the bottom while scrolling. */}
+          <div className={editing ? "cp-savebar" : "flex flex-col"}>
+            <button type="button" onClick={create} disabled={busy !== ""} className="cp-create w-full">
+              {busy === "create" ? (editing ? t.saving : t.creating) : editing ? t.save : t.create}
+            </button>
+          </div>
         </div>
       </div>
     </div>

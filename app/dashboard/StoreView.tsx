@@ -38,7 +38,11 @@ export default function StoreView({
   onAgent,
   onMarketing,
   onClaude,
+  tab = "preview",
+  onTab,
 }: {
+  tab?: "edit" | "preview";
+  onTab?: (tab: "edit" | "preview") => void;
   onMarketing?: () => void;
   onClaude?: () => void;
   onAgent?: () => void;
@@ -222,24 +226,44 @@ export default function StoreView({
       />
     );
 
-  if (formOpen)
+  // Store has two tabs: "Editar" (every field, then Guardar) and "Vista previa"
+  // (the page as customers see it). Without onTab (older callers) the form
+  // opens in place.
+  const editing = onTab ? tab === "edit" : formOpen;
+  const openEdit = () => (onTab ? onTab("edit") : setFormOpen(true));
+  const closeEdit = () => (onTab ? onTab("preview") : setFormOpen(false));
+  const tabs = onTab ? (
+    <div className="store-tabs" role="tablist" aria-label={es ? "Tu página" : "Your page"}>
+      {(["edit", "preview"] as const).map((k) => (
+        <button key={k} type="button" role="tab" aria-selected={(k === "edit") === editing} className={(k === "edit") === editing ? "on" : ""} onClick={() => ((k === "edit") !== editing ? (k === "edit" ? openEdit() : closeEdit()) : undefined)}>
+          {k === "edit" ? <BarIcon d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" size={15} /> : <BarIcon d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" size={15} />}
+          {k === "edit" ? (es ? "Editar" : "Edit") : es ? "Vista previa" : "Preview"}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  if (editing)
     return (
-      <CreatePage
-        mode="edit"
-        business={business}
-        services={services}
-        lang={lang}
-        onCancel={() => setFormOpen(false)}
-        onDone={(res) => {
-          onUpdated(
-            toClientBusiness(res.business),
-            res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))
-          );
-          setFormOpen(false);
-          setPane("preview");
-          bump();
-        }}
-      />
+      <div className="flex flex-col min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
+        {tabs && <div className="store-tabs-bar">{tabs}</div>}
+        <CreatePage
+          mode="edit"
+          business={business}
+          services={services}
+          lang={lang}
+          onCancel={onTab ? undefined : closeEdit}
+          onDone={(res) => {
+            onUpdated(
+              toClientBusiness(res.business),
+              res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))
+            );
+            closeEdit();
+            setPane("preview");
+            bump();
+          }}
+        />
+      </div>
     );
 
   const isAgent = business.plan.mode === "agent" || Boolean(business.serviceAgent.name);
@@ -255,6 +279,7 @@ export default function StoreView({
         <section className="flex flex-1 min-w-0 min-h-0 flex-col gap-2 px-2 md:px-4 pt-2 md:pt-4 pb-2 md:pb-4" aria-label={es ? "Vista previa de tu página" : "Preview of your page"}>
           {/* The whole page, as customers see it. Its content is edited with
               the form (no AI), in place («Editar»), or with the owner's Claude. */}
+          {tabs && <div className="shrink-0">{tabs}</div>}
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden rounded-[24px] bg-white" style={{ boxShadow: "0 0 0 1px rgba(255,255,255,0.04), 0 30px 60px -30px rgba(0,0,0,0.85)" }}>
             {/* One simple bar: where the page stands on the left; Claude, Edit
                 and Publish on the right; everything else in "⋯". */}
@@ -294,10 +319,10 @@ export default function StoreView({
                 <span className="hidden md:inline">Claude</span>
               </button>
 
-              <button type="button" onClick={() => setFormOpen(true)} className="store-edit shrink-0">
+              {!onTab && <button type="button" onClick={openEdit} className="store-edit shrink-0">
                 <BarIcon d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" size={15} />
                 {es ? "Editar" : "Edit"}
-              </button>
+              </button>}
 
               {!business.published &&
                 (canPublish ? (

@@ -72,6 +72,6 @@ export type ClientMsg = { id: string; role: string; content: string };
 
 export type ClientProject = ProjectSummary;
 
-export type DashboardView = "projects" | "plan" | "store" | "chats" | "stats" | "customers" | "agent" | "marketing" | "mkvideos" | "mkagent" | "payments" | "affiliates" | "capital" | "plans" | "claude";
-export const DASHBOARD_VIEWS: DashboardView[] = ["projects", "plan", "store", "chats", "stats", "customers", "agent", "marketing", "mkvideos", "mkagent", "payments", "affiliates", "capital", "plans", "claude"];
+export type DashboardView = "projects" | "plan" | "store" | "editpage" | "chats" | "stats" | "customers" | "agent" | "marketing" | "mkvideos" | "mkagent" | "payments" | "affiliates" | "capital" | "plans" | "claude";
+export const DASHBOARD_VIEWS: DashboardView[] = ["projects", "plan", "store", "editpage", "chats", "stats", "customers", "agent", "marketing", "mkvideos", "mkagent", "payments", "affiliates", "capital", "plans", "claude"];
 
