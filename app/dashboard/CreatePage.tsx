@@ -150,10 +150,54 @@ const T = {
   },
 };
 
+const JOB_T = {
+  es: {
+    mediaHelp: "Tu foto de perfil va primero: de frente, con buena luz y ropa de trabajo. Agrega fotos de tu trabajo y, si tienes, un video corto presentándote.",
+    name: "Tu nombre",
+    namePh: "Ej. Ana López",
+    headline: "Tu puesto",
+    headlineHelp: "El trabajo que buscas, claro, como lo buscaría una empresa.",
+    headlinePh: "Ej. Ayudante de Shopify por horas, remoto",
+    pitch: "Resumen",
+    pitchHelp: "En 2 o 3 frases: qué sabes hacer, tu experiencia y tu disponibilidad.",
+    pitchPh: "Ej. Llevo 3 años manejando tiendas Shopify. Puedo trabajar 20 horas por semana, remoto y en español.",
+    packages: "Pago esperado",
+    packagesHelp: "Cuánto esperas ganar (por hora, por día o por mes) y, si quieres, tu disponibilidad. Mínimo uno.",
+    pkgName: "Modalidad",
+    pkgNamePh: "Ej. Por hora · 20 h por semana",
+    pkgPrice: "Pago",
+    pkgPricePh: "Ej. $20/hora",
+    pkgDesc: "Detalles (opcional)",
+    pkgDescPh: "Ej. Lunes a viernes, por la mañana",
+    addPkg: "+ Agregar otra modalidad",
+  },
+  en: {
+    mediaHelp: "Your profile photo goes first: facing the camera, good light, work clothes. Add photos of your work and, if you have one, a short intro video.",
+    name: "Your name",
+    namePh: "e.g. Ana Lopez",
+    headline: "Your role",
+    headlineHelp: "The job you're looking for, clearly, the way a company would search for it.",
+    headlinePh: "e.g. Part-time remote Shopify assistant",
+    pitch: "Summary",
+    pitchHelp: "In 2 or 3 sentences: what you can do, your experience and your availability.",
+    pitchPh: "e.g. I've run Shopify stores for 3 years. I can work 20 hours a week, remotely, in Spanish and English.",
+    packages: "Expected pay",
+    packagesHelp: "What you expect to earn (per hour, day or month) and, if you like, your availability. At least one.",
+    pkgName: "Arrangement",
+    pkgNamePh: "e.g. Hourly · 20 h a week",
+    pkgPrice: "Pay",
+    pkgPricePh: "e.g. $20/hour",
+    pkgDesc: "Details (optional)",
+    pkgDescPh: "e.g. Monday to Friday, mornings",
+    addPkg: "+ Add another arrangement",
+  },
+};
+
 export default function CreatePage({ business, services = [], lang, onDone, onClaude, mode = "create", onCancel }: { business: ClientBusiness; services?: { id?: string; name: string; price: string | null; description: string | null }[]; lang: "es" | "en"; onDone: (res: Done) => void; onClaude?: () => void; mode?: "create" | "edit"; onCancel?: () => void }) {
-  const t = T[lang];
+  // A Sevrii Work profile: the same form, in the words of a job search.
+  const t = business.site.kind === "job" ? { ...T[lang], ...JOB_T[lang] } : T[lang];
   const editing = mode === "edit";
-  const [cards, setCards] = useState<CardsState>(() => initCards(business.site, lang, business.site.ownerName));
+  const [cards, setCards] = useState<CardsState>(() => initCards(business.site, lang, business.site.ownerName, business.site.kind === "job"));
   const [photos, setPhotos] = useState<string[]>([business.site.coverUrl, ...business.site.gallery].filter(Boolean));
   const [main, setMain] = useState<string>(business.site.gallery[0] || business.site.coverUrl || "");
   const [video, setVideo] = useState<string>(business.site.videoUrl || "");
@@ -165,7 +209,9 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
     services.length ? services.slice(0, 12).map((x) => ({ id: x.id, name: x.name, price: x.price ?? "", description: x.description ?? "", imageUrl: "" })) : [{ name: "", price: "", description: "", imageUrl: "" }]
   );
   const [pkgBusy, setPkgBusy] = useState<number | null>(null);
-  const [hasOffer, setHasOffer] = useState<boolean | null>(business.site.offer ? true : editing || business.site.declined.includes("offer") ? false : null);
+  // A Sevrii Work profile has no offer (the person is hired, not a package sold).
+  const isJob = business.site.kind === "job";
+  const [hasOffer, setHasOffer] = useState<boolean | null>(isJob ? false : business.site.offer ? true : editing || business.site.declined.includes("offer") ? false : null);
   const [offer, setOffer] = useState({ label: business.site.offer?.label ?? "", oldPrice: business.site.offer?.oldPrice ?? "", newPrice: business.site.offer?.newPrice ?? "", endsAt: (business.site.offer?.endsAt ?? "").slice(0, 10) });
   const [busy, setBusy] = useState<"" | "photo" | "video" | "create">("");
   const [err, setErr] = useState("");
@@ -260,7 +306,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
         mainPhoto: main,
         packages: pkgs,
         offer: hasOffer ? offer : null,
-        sections: cardsPayload(cards),
+        sections: cardsPayload(cards, lang),
       });
       if (res.ok) onDone(res);
       else if (res.missing.length) setMissing(res.missing);
@@ -386,7 +432,8 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
             </div>
           </section>
 
-          {/* Offer */}
+          {/* Offer (not on a Sevrii Work profile) */}
+          {!isJob && (
           <section className={`cp-sec ${bad("offer") ? "bad" : ""}`}>
             <Head title={t.offer} req={t.required} help={t.offerHelp} />
             <div className="flex flex-wrap gap-2">
@@ -417,8 +464,9 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
               </div>
             )}
           </section>
+          )}
 
-          <PageCards value={cards} onChange={setCards} lang={lang} />
+          <PageCards value={cards} onChange={setCards} lang={lang} job={business.site.kind === "job"} />
 
           {missing.length > 0 && (
             <ul className="cp-missing">

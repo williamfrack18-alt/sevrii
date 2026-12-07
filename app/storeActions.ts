@@ -487,7 +487,14 @@ const FORM_CARDS = [
   { key: "compare", layout: "compare", place: "photos" },
   { key: "guarantee", layout: "guarantee", place: "steps" },
   { key: "about", layout: "text", place: "faq" },
+  // Sevrii Work profiles (matched by their own id only: several share a layout).
+  { key: "skills", layout: "cards", place: "top" },
+  { key: "experience", layout: "cards", place: "top" },
+  { key: "howwork", layout: "checklist", place: "photos" },
+  { key: "education", layout: "checklist", place: "photos" },
+  { key: "references", layout: "cards", place: "photos" },
 ] as const;
+const ID_ONLY = new Set<string>(["skills", "experience", "howwork", "education", "references"]);
 
 // Merges the form's cards into the page's sections: a card keeps its place in
 // the list (or takes over a section of the same layout Claude made), an empty
@@ -498,7 +505,7 @@ function mergeFormCards(current: CustomSection[], cards: PageCardsInput["cards"]
     const card = cards.find((c) => c?.key === spec.key);
     if (!card) continue;
     const at = list.findIndex((x) => x.id === spec.key);
-    const adopt = at >= 0 ? at : list.findIndex((x) => x.layout === spec.layout && !FORM_CARDS.some((f) => f.key === x.id));
+    const adopt = at >= 0 ? at : ID_ONLY.has(spec.key) ? -1 : list.findIndex((x) => x.layout === spec.layout && !FORM_CARDS.some((f) => f.key === x.id));
     const items = (Array.isArray(card.items) ? card.items : [])
       .map((it) => ({ title: clip(it?.title, LIMITS.itemTitle), text: clip(it?.text, LIMITS.itemText), other: clip(it?.other, LIMITS.itemOther) }))
       .filter((it) => it.title || it.text)

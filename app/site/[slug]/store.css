@@ -801,6 +801,11 @@
 .mt .cx-table td.us { background: var(--accent-bg); color: var(--ink); font-weight: 500; }
 .mt .cx-text .section-head { max-width: 68ch; }
 .mt .cx-text .section-head .cx-intro { font-size: 16.5px; line-height: 1.65; color: var(--ink); }
+/* "Sobre mí": short facts (years, languages, licenses) under the text. */
+.mt .cx-facts { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 0; max-width: 68ch; }
+.mt .cx-fact { flex: 1 1 180px; padding: 14px 16px; border-radius: 16px; background: #F2F7F4; box-shadow: inset 0 0 0 1px rgba(21, 128, 61, 0.12); }
+.mt .cx-fact dt { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #15803D; }
+.mt .cx-fact dd { margin: 4px 0 0; font-size: 15.5px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .mt .cx-guarantee-box { max-width: 720px; margin-inline: auto; text-align: center; border: 1px solid var(--accent-border); background: var(--surface); border-radius: 22px; padding: 32px 30px; }
 .mt .cx-guarantee-box .section-head { margin: 0 auto 14px; }
 .mt .cx-shield { font-size: 34px; display: block; margin-bottom: 4px; }

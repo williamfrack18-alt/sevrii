@@ -493,7 +493,7 @@ export default async function PublicBusinessPage({
       ) : null,
 
     photos:
-      on("photos") && images.length >= 2 ? (
+      on("photos") && images.length >= (isJobPage ? 2 : 3) ? (
         <section className="block wrap">
           <div className="section-head">
             <span className="eyebrow grad-text">{t.workEyebrow}</span>
@@ -733,6 +733,17 @@ export default async function PublicBusinessPage({
         return (
           <section className="block wrap cx cx-text">
             {customHead(c)}
+            {/* Short facts (years, languages, licenses), when there are any. */}
+            {c.items.length > 0 && (
+              <dl className="cx-facts">
+                {c.items.map((it, n) => (
+                  <div key={n} className="cx-fact">
+                    <dt>{itemText(c, n, "title", it.title)}</dt>
+                    <dd>{itemText(c, n, "text", it.text)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
           </section>
         );
       case "guarantee":
@@ -771,8 +782,82 @@ export default async function PublicBusinessPage({
         );
     }
   };
+  // Services pages: the sections below the fixed top follow one order, the
+  // order of a customer's doubts before buying (is it for me → what do I get →
+  // does it work → how → why you → what if it goes wrong → last doubts → act).
+  // Each one shows only when it has content. The trust badges and the second
+  // packages grid repeat the top, so they're not used here.
+  const FORM_LAYOUT: Record<string, CustomSection["layout"]> = { pains: "problem_solution", forwho: "checklist", includes: "cards", compare: "compare", about: "text", guarantee: "guarantee" };
+  // Sevrii Work profiles: what a company checks before hiring (skills →
+  // experience → work → how they work → education → references → doubts → interview).
+  const JOB_SLOTS = ["skills", "experience", "howwork", "education", "references"];
+  const slotOf = new Map<string, CustomSection>();
+  if (isJobPage) {
+    for (const key of JOB_SLOTS) {
+      const sec = site.sections.find((x) => x.id === key);
+      if (sec) slotOf.set(key, sec);
+    }
+  } else {
+    const taken = new Set<string>();
+    for (const key of Object.keys(FORM_LAYOUT)) {
+      const sec = site.sections.find((x) => x.id === key) ?? site.sections.find((x) => x.layout === FORM_LAYOUT[key] && !(x.id in FORM_LAYOUT) && !taken.has(x.id));
+      if (sec) {
+        slotOf.set(key, sec);
+        taken.add(sec.id);
+      }
+    }
+  }
+  const inSlot = new Set([...slotOf.values()].map((c) => c.id));
+  const BLUEPRINT: readonly string[] = isJobPage
+    ? ["card:skills", "card:experience", "photos", "card:howwork", "card:education", "card:references", "faq", "cta"]
+    : ["offerBand", "card:pains", "card:forwho", "card:includes", "photos", "steps", "card:compare", "card:about", "card:guarantee", "pay", "faq", "cta"];
+  const customNode = (c: CustomSection, fixedSlot: boolean, first = true, last = true) => {
+    const node = customBody(c);
+    if (!editing) return <Fragment key={`x-${c.id}`}>{node}</Fragment>;
+    return (
+      <div key={`x-${c.id}`} className={`mt-sec${c.hidden ? " mt-ghost" : ""}`}>
+        <CustomTools slug={business.slug} id={c.id} label={c.title || c.eyebrow || (es ? "Sección" : "Section")} hidden={c.hidden} first={fixedSlot || first} last={fixedSlot || last} ui={ui} />
+        {node}
+      </div>
+    );
+  };
+  // Other sections (made by Claude) after the slot they were placed at; the
+  // ones placed at the badges or the packages grid go after "Lo que recibes".
+  const extrasAt = (places: CustomSection["place"][]) =>
+    site.sections.filter((c) => places.includes(c.place) && !inSlot.has(c.id) && (editing || trying || !c.hidden)).map((c) => customNode(c, false));
+  const blueprintBelow = (): React.ReactNode[] =>
+    BLUEPRINT.flatMap((slot) => {
+      const out: React.ReactNode[] = [];
+      if (slot === "pay") {
+        if (payNode) out.push(<Fragment key="pay">{payNode}</Fragment>);
+        return out;
+      }
+      if (slot.startsWith("card:")) {
+        const key = slot.slice(5);
+        const c = slotOf.get(key);
+        if (c && (editing || trying || !c.hidden)) out.push(customNode(c, true));
+        if (key === (isJobPage ? "experience" : "includes")) out.push(...extrasAt(isJobPage ? ["trust", "services", "offerBand", "steps"] : ["trust", "services"]));
+        return out;
+      }
+      const k = slot as PageSection;
+      const node = nodes[k];
+      if (node)
+        out.push(
+          editing ? (
+            <div key={k} className={`mt-sec${site.hidden.includes(k) ? " mt-ghost" : ""}`}>
+              <SectionTools slug={business.slug} section={k} peers={[k]} hidden={site.hidden.includes(k)} ui={ui} />
+              {node}
+            </div>
+          ) : (
+            <Fragment key={k}>{node}</Fragment>
+          )
+        );
+      out.push(...extrasAt([k]));
+      return out;
+    });
+
   const customsAt = (place: CustomSection["place"]): React.ReactNode[] => {
-    const here = site.sections.filter((c) => c.place === place);
+    const here = site.sections.filter((c) => c.place === place && !inSlot.has(c.id));
     return here
       .filter((c) => editing || trying || !c.hidden)
       .map((c) => {
@@ -1034,25 +1119,7 @@ export default async function PublicBusinessPage({
         )}
 
         {customsAt("top")}
-        {order.flatMap((k) => {
-          const out: React.ReactNode[] = [];
-          const node = nodes[k];
-          if (node) {
-            out.push(
-              editing ? (
-                <div key={k} className={`mt-sec${site.hidden.includes(k) ? " mt-ghost" : ""}`}>
-                  <SectionTools slug={business.slug} section={k} peers={present} hidden={site.hidden.includes(k)} ui={ui} />
-                  {node}
-                </div>
-              ) : (
-                <Fragment key={k}>{node}</Fragment>
-              )
-            );
-          }
-          if (k === "services" && payNode) out.push(<Fragment key="pay">{payNode}</Fragment>);
-          out.push(...customsAt(k));
-          return out;
-        })}
+        {blueprintBelow()}
       </main>
 
       <footer>

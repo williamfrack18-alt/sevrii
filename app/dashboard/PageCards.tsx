@@ -12,8 +12,15 @@ type Item = { title: string; text: string; other: string };
 type Card = { key: CardKey; eyebrow: string; title: string; intro: string; items: Item[] };
 export type CardsState = { features: string[]; steps: { title: string; text: string }[]; faq: { q: string; a: string }[]; cards: Card[] };
 
-const LAYOUT: Record<CardKey, string> = { pains: "problem_solution", forwho: "checklist", includes: "cards", compare: "compare", guarantee: "guarantee", about: "text" };
-const ROWS: Record<CardKey, number> = { pains: 3, forwho: 5, includes: 6, compare: 4, guarantee: 3, about: 0 };
+const LAYOUT: Record<CardKey, string> = { pains: "problem_solution", forwho: "checklist", includes: "cards", compare: "compare", guarantee: "guarantee", about: "text", skills: "cards", experience: "cards", howwork: "checklist", education: "checklist", references: "cards" };
+const ROWS: Record<CardKey, number> = { pains: 3, forwho: 5, includes: 6, compare: 4, guarantee: 3, about: 3, skills: 6, experience: 5, howwork: 5, education: 4, references: 3 };
+// Services pages and Sevrii Work profiles have their own cards (same order as the page).
+const SERVICE_KEYS: CardKey[] = ["pains", "forwho", "includes", "compare", "guarantee", "about"];
+const JOB_KEYS: CardKey[] = ["skills", "experience", "howwork", "education", "references"];
+// "Lo que recibes" keeps what's NOT included in its intro, after this label.
+const NOT_INCLUDED = { es: "No incluye: ", en: "Not included: " };
+// "Sobre mí" keeps three facts as items, in this order.
+const ABOUT_FACTS = { es: ["Experiencia", "Idiomas", "Licencias o certificados"], en: ["Experience", "Languages", "Licenses or certificates"] };
 
 const T = {
   es: {
@@ -32,6 +39,16 @@ const T = {
     compare: { title: "¿Por qué conmigo?", why: "Compárate de forma honesta con lo que el cliente haría si no te contrata (hacerlo solo, la opción de siempre). No nombres a otros negocios.", eyebrow: "Compara", col: ["Tema", "Conmigo", "Otras opciones"], phT: ["Ej. Precio", "Ej. Tiempo", "Ej. Atención"], phX: ["Ej. Fijo, antes de empezar", "Ej. Listo en 3 días", "Ej. En español, por chat"], phO: ["Ej. Se sabe al final", "Ej. Semanas", "Ej. Cuando pueden"] },
     guarantee: { title: "Si no quedas contento, lo arreglamos", why: "Qué pasa si algo sale mal. Quitarle el riesgo al cliente es de lo que más ayuda a que pague hoy. Pon condiciones reales.", intro: "Explicación", introPh: "Ej. Avísame en los primeros 7 días y lo corrijo sin costo.", cond: "Condiciones (opcional)", phT: ["Ej. Sin letra pequeña", "Ej. Por escrito"], phX: ["Ej. solo avísame por el chat.", "Ej. te lo confirmo antes de empezar."] },
     about: { title: "Sobre ti", why: "Quién está detrás del servicio. La gente le compra a personas: cuenta quién eres, cómo trabajas y por qué lo haces (solo hechos reales).", eyebrow: "Sobre mí", introPh: "Ej. Soy Ana. Limpio casas en Houston desde 2019. Trabajo con productos seguros para niños y mascotas, y siempre llego a la hora." },
+    notIncluded: { label: "Qué NO incluye (opcional)", ph: "Ej. El dominio y las apps de pago van por tu cuenta." },
+    facts: { label: "Datos que dan confianza (opcional)", ph: ["Ej. 6 años", "Ej. Español e inglés", "Ej. Licencia de Texas #12345"] },
+    skills: { title: "Lo que sé hacer", why: "Tus habilidades, una por tarjeta, con un detalle concreto. Es lo primero que busca una empresa.", eyebrow: "Habilidades", phT: ["Ej. Tiendas Shopify", "Ej. Atención al cliente", "Ej. Excel"], phX: ["Ej. Monto temas, subo productos y configuro envíos.", "Ej. Respondo por chat y teléfono, en español e inglés.", "Ej. Inventarios y reportes semanales."] },
+    experience: { title: "Dónde he trabajado", why: "Puesto, lugar, años y un logro real. Da confianza ver que ya lo hiciste antes.", eyebrow: "Experiencia", phT: ["Ej. Ayudante de tienda · Tienda Lola", "Ej. Cajera · Café Brisa"], phX: ["Ej. 2021–2024. Subí más de 300 productos y bajé las devoluciones.", "Ej. 2019–2021. Abría y cerraba caja sola."] },
+    howwork: { title: "Cómo trabajo", why: "Tu horario, cómo te comunicas y qué herramientas usas. Quita la duda de cómo será trabajar contigo.", eyebrow: "Cómo trabajo", phT: ["Ej. Horario", "Ej. Comunicación", "Ej. Herramientas"], phX: ["Ej. Lunes a viernes, de 9 a 1.", "Ej. Respondo el mismo día por chat.", "Ej. Shopify, Canva, Google Sheets."] },
+    education: { title: "Estudios y certificados", why: "Lo que estudiaste o los cursos y certificados que tienes (solo reales).", eyebrow: "Estudios", phT: ["Ej. Curso de Shopify", "Ej. Bachillerato"], phX: ["Ej. Shopify Academy, 2023", "Ej. Colegio Central, 2015"] },
+    references: { title: "Lo que dicen de mí", why: "Referencias reales de jefes o clientes anteriores, con su permiso. Nunca inventes una.", eyebrow: "Referencias", phT: ["Ej. Lola Pérez · dueña de Tienda Lola"], phX: ["Ej. «Siempre puntual y muy ordenado con los productos.»"] },
+    jobHead: "Tu perfil de trabajo (abajo de tu página)",
+    jobHelp: "Llena lo que aplique. Es lo que una empresa revisa antes de escribirte. Lo que dejes vacío no sale en tu perfil.",
+    jobGroups: { me: "Lo que ofreces", trust: "Lo que da confianza" },
     faq: { title: "Preguntas frecuentes", why: "Las dudas que te hacen siempre, con respuestas honestas: cuánto tarda, qué no incluye, cómo se paga.", q: "Pregunta", a: "Respuesta", phQ: ["Ej. ¿Cuánto tarda?", "Ej. ¿Qué no incluye?", "Ej. ¿Cómo pago?"], phA: ["Ej. Entre 2 y 3 días.", "Ej. Los materiales especiales se cotizan aparte.", "Ej. Con el link de pago seguro de Sevrii."] },
   },
   en: {
@@ -50,6 +67,16 @@ const T = {
     compare: { title: "Why me?", why: "Compare yourself honestly with what the customer would do without you (do it themselves, the usual option). Don't name other businesses.", eyebrow: "Compare", col: ["Topic", "With me", "Other options"], phT: ["e.g. Price", "e.g. Time", "e.g. Service"], phX: ["e.g. Fixed, before we start", "e.g. Ready in 3 days", "e.g. By chat, in your language"], phO: ["e.g. Known at the end", "e.g. Weeks", "e.g. When they can"] },
     guarantee: { title: "Not happy? We fix it", why: "What happens if something goes wrong. Taking the risk off the customer is one of the things that most gets them to pay today. Use real conditions.", intro: "Explanation", introPh: "e.g. Tell me within 7 days and I'll fix it at no cost.", cond: "Conditions (optional)", phT: ["e.g. No fine print", "e.g. In writing"], phX: ["e.g. just tell me in the chat.", "e.g. I confirm it before we start."] },
     about: { title: "About you", why: "Who's behind the service. People buy from people: say who you are, how you work and why you do it (only real facts).", eyebrow: "About me", introPh: "e.g. I'm Ana. I've cleaned homes in Houston since 2019. I use products that are safe for kids and pets, and I'm always on time." },
+    notIncluded: { label: "What's NOT included (optional)", ph: "e.g. The domain and paid apps are on you." },
+    facts: { label: "Facts that build trust (optional)", ph: ["e.g. 6 years", "e.g. Spanish and English", "e.g. Texas license #12345"] },
+    skills: { title: "What I can do", why: "Your skills, one per card, with a concrete detail. It's the first thing a company looks for.", eyebrow: "Skills", phT: ["e.g. Shopify stores", "e.g. Customer service", "e.g. Excel"], phX: ["e.g. I set up themes, upload products and configure shipping.", "e.g. I answer chat and phone, in Spanish and English.", "e.g. Weekly inventory and reports."] },
+    experience: { title: "Where I've worked", why: "Role, place, years and one real achievement. It builds trust to see you've done it before.", eyebrow: "Experience", phT: ["e.g. Store assistant · Lola's Shop", "e.g. Cashier · Café Brisa"], phX: ["e.g. 2021–2024. Uploaded 300+ products and cut returns.", "e.g. 2019–2021. Opened and closed the register on my own."] },
+    howwork: { title: "How I work", why: "Your schedule, how you communicate and what tools you use. It answers what working with you is like.", eyebrow: "How I work", phT: ["e.g. Schedule", "e.g. Communication", "e.g. Tools"], phX: ["e.g. Monday to Friday, 9 to 1.", "e.g. I reply the same day by chat.", "e.g. Shopify, Canva, Google Sheets."] },
+    education: { title: "Education and certificates", why: "What you studied or the courses and certificates you have (real ones only).", eyebrow: "Education", phT: ["e.g. Shopify course", "e.g. High school"], phX: ["e.g. Shopify Academy, 2023", "e.g. Central High, 2015"] },
+    references: { title: "What people say about me", why: "Real references from former bosses or clients, with their permission. Never make one up.", eyebrow: "References", phT: ["e.g. Lola Perez · owner of Lola's Shop"], phX: ["e.g. “Always on time and very organized.”"] },
+    jobHead: "Your work profile (lower part of your page)",
+    jobHelp: "Fill in what applies. It's what a company checks before messaging you. Whatever you leave empty doesn't show on your profile.",
+    jobGroups: { me: "What you offer", trust: "What builds trust" },
     faq: { title: "FAQ", why: "The questions you always get, with honest answers: how long it takes, what's not included, how to pay.", q: "Question", a: "Answer", phQ: ["e.g. How long does it take?", "e.g. What's not included?", "e.g. How do I pay?"], phA: ["e.g. 2 to 3 days.", "e.g. Special materials are quoted separately.", "e.g. With Sevrii's secure payment link."] },
   },
 };
@@ -57,19 +84,32 @@ const T = {
 const emptyItem = (): Item => ({ title: "", text: "", other: "" });
 
 // The form's starting point: what the page already has, or empty cards.
-export function initCards(site: SiteData, lang: "es" | "en", ownerName: string): CardsState {
+export function initCards(site: SiteData, lang: "es" | "en", ownerName: string, job = false): CardsState {
   const t = T[lang];
   const taken = new Set<string>();
-  const cards = (Object.keys(LAYOUT) as CardKey[]).map((key) => {
-    const sec = site.sections.find((x) => x.id === key) ?? site.sections.find((x) => x.layout === LAYOUT[key] && !(Object.keys(LAYOUT) as string[]).includes(x.id) && !taken.has(x.id));
+  const cards = (job ? JOB_KEYS : SERVICE_KEYS).map((key) => {
+    // Work cards share layouts, so they're matched by their own id only.
+    const sec = site.sections.find((x) => x.id === key) ?? (job ? undefined : site.sections.find((x) => x.layout === LAYOUT[key] && !(Object.keys(LAYOUT) as string[]).includes(x.id) && !taken.has(x.id)));
     if (sec) taken.add(sec.id);
     const d = t[key] as { title: string; eyebrow?: string };
     // "About me" starts with the owner's name, or empty (never "Hola, soy …" on the page).
     const title = key === "about" ? (ownerName ? (lang === "es" ? `Hola, soy ${ownerName}` : `Hi, I'm ${ownerName}`) : "") : d.title;
-    const items = sec ? sec.items.map((i) => ({ title: i.title, text: i.text, other: i.other })) : [];
-    const min = key === "about" ? 0 : key === "guarantee" ? 0 : 3;
+    let items = sec ? sec.items.map((i) => ({ title: i.title, text: i.text, other: i.other })) : [];
+    let intro = sec?.intro ?? "";
+    if (key === "about") {
+      // Three facts in a fixed order (found by their label in either language).
+      items = ABOUT_FACTS[lang].map((label, n) => {
+        const hit = items.find((i) => i.title === label || i.title === ABOUT_FACTS.es[n] || i.title === ABOUT_FACTS.en[n]);
+        return { title: label, text: hit?.text ?? "", other: "" };
+      });
+    }
+    if (key === "includes") {
+      const lead = [NOT_INCLUDED.es, NOT_INCLUDED.en].find((x) => intro.startsWith(x));
+      intro = lead ? intro.slice(lead.length) : "";
+    }
+    const min = key === "about" || key === "guarantee" ? 0 : key === "references" ? 1 : 3;
     while (items.length < min) items.push(emptyItem());
-    return { key, eyebrow: sec?.eyebrow ?? d.eyebrow ?? "", title: sec?.title || title, intro: sec?.intro ?? "", items };
+    return { key, eyebrow: sec?.eyebrow ?? d.eyebrow ?? "", title: sec?.title || title, intro, items };
   });
   const features = [...site.features];
   while (features.length < 5) features.push("");
@@ -80,16 +120,21 @@ export function initCards(site: SiteData, lang: "es" | "en", ownerName: string):
   return { features, steps, faq, cards };
 }
 
-export function cardsPayload(s: CardsState): PageCardsInput {
+export function cardsPayload(s: CardsState, lang: "es" | "en" = "es"): PageCardsInput {
   return {
     features: s.features.map((x) => x.trim()).filter(Boolean),
     steps: s.steps.filter((x) => x.title.trim() || x.text.trim()),
     faq: s.faq.filter((x) => x.q.trim() && x.a.trim()),
-    cards: s.cards.map((c) => ({ ...c, items: c.items.filter((i) => i.title.trim() || i.text.trim()) })),
+    cards: s.cards.map((c) => ({
+      ...c,
+      // What's not included is saved after its label; the facts only when filled.
+      intro: c.key === "includes" ? (c.intro.trim() ? NOT_INCLUDED[lang] + c.intro.trim() : "") : c.intro,
+      items: c.key === "about" ? c.items.filter((i) => i.text.trim()) : c.items.filter((i) => i.title.trim() || i.text.trim()),
+    })),
   };
 }
 
-export default function PageCards({ value, onChange, lang }: { value: CardsState; onChange: (v: CardsState) => void; lang: "es" | "en" }) {
+export default function PageCards({ value, onChange, lang, job = false }: { value: CardsState; onChange: (v: CardsState) => void; lang: "es" | "en"; job?: boolean }) {
   const t = T[lang];
   const card = (key: CardKey) => value.cards.find((c) => c.key === key)!;
   const setCard = (key: CardKey, patch: Partial<Card>) => onChange({ ...value, cards: value.cards.map((c) => (c.key === key ? { ...c, ...patch } : c)) });
@@ -130,6 +175,65 @@ export default function PageCards({ value, onChange, lang }: { value: CardsState
     );
   };
 
+  const faqSec = (
+    <Sec title={t.faq.title} why={t.faq.why} tag={t.optional}>
+      <div className="flex flex-col gap-2">
+        {value.faq.map((f, i) => (
+          <div key={i} className="cp-pkg">
+            <input value={f.q} onChange={(e) => onChange({ ...value, faq: value.faq.map((x, j) => (j === i ? { ...x, q: e.target.value.slice(0, 240) } : x)) })} placeholder={t.faq.phQ[i] ?? t.faq.q} aria-label={t.faq.q} className="cp-input font-semibold" />
+            <textarea value={f.a} onChange={(e) => onChange({ ...value, faq: value.faq.map((x, j) => (j === i ? { ...x, a: e.target.value.slice(0, 900) } : x)) })} placeholder={t.faq.phA[i] ?? t.faq.a} aria-label={t.faq.a} rows={2} className="cp-input py-3 resize-y" />
+            {value.faq.length > 1 && (
+              <button type="button" onClick={() => onChange({ ...value, faq: value.faq.filter((_, j) => j !== i) })} className="cp-link self-end text-[13px]">
+                {t.remove}
+              </button>
+            )}
+          </div>
+        ))}
+        {value.faq.length < 8 && (
+          <button type="button" onClick={() => onChange({ ...value, faq: [...value.faq, { q: "", a: "" }] })} className="cp-link self-start">
+            {t.addRow}
+          </button>
+        )}
+      </div>
+    </Sec>
+  );
+
+  // Sevrii Work: the profile's own cards, in the order of the profile.
+  if (job)
+    return (
+      <>
+        <section className="cp-sec">
+          <div className="flex flex-col gap-1">
+            <span className="text-[19px] font-bold text-[#0A0A0A]">{t.jobHead}</span>
+            <span className="text-[13.5px] text-[#52525B] leading-relaxed">{t.jobHelp}</span>
+          </div>
+        </section>
+        <Group title={t.jobGroups.me} />
+        <Sec title={t.skills.title} why={t.skills.why} tag={t.optional}>
+          {titleInput("skills")}
+          {rows("skills", t.skills.phT, t.skills.phX)}
+        </Sec>
+        <Sec title={t.experience.title} why={t.experience.why} tag={t.optional}>
+          {titleInput("experience")}
+          {rows("experience", t.experience.phT, t.experience.phX)}
+        </Sec>
+        <Sec title={t.howwork.title} why={t.howwork.why} tag={t.optional}>
+          {titleInput("howwork")}
+          {rows("howwork", t.howwork.phT, t.howwork.phX)}
+        </Sec>
+        <Group title={t.jobGroups.trust} />
+        <Sec title={t.education.title} why={t.education.why} tag={t.optional}>
+          {titleInput("education")}
+          {rows("education", t.education.phT, t.education.phX)}
+        </Sec>
+        <Sec title={t.references.title} why={t.references.why} tag={t.optional}>
+          {titleInput("references")}
+          {rows("references", t.references.phT, t.references.phX)}
+        </Sec>
+        {faqSec}
+      </>
+    );
+
   return (
     <>
       <section className="cp-sec">
@@ -152,18 +256,15 @@ export default function PageCards({ value, onChange, lang }: { value: CardsState
         {titleInput("forwho")}
         {rows("forwho", t.forwho.phT, t.forwho.phX)}
       </Sec>
-      <Sec title={t.features.title} why={t.features.why} tag={t.optional}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {value.features.map((f, i) => (
-            <input key={i} value={f} onChange={(e) => onChange({ ...value, features: value.features.map((x, j) => (j === i ? e.target.value.slice(0, 40) : x)) })} placeholder={t.features.ph[i]} className="cp-input" />
-          ))}
-        </div>
-      </Sec>
 
       <Group title={t.groups.work} />
       <Sec title={t.includes.title} why={t.includes.why} tag={t.optional}>
         {titleInput("includes")}
         {rows("includes", t.includes.phT, t.includes.phX)}
+        <label className="flex flex-col gap-1 mt-3">
+          <span className="cp-label">{t.notIncluded.label}</span>
+          <input value={card("includes").intro} onChange={(e) => setCard("includes", { intro: e.target.value.slice(0, 240) })} placeholder={t.notIncluded.ph} className="cp-input" />
+        </label>
       </Sec>
       <Sec title={t.steps.title} why={t.steps.why} tag={t.optional}>
         <div className="flex flex-col gap-2">
@@ -211,27 +312,17 @@ export default function PageCards({ value, onChange, lang }: { value: CardsState
       <Sec title={t.about.title} why={t.about.why} tag={t.optional}>
         {titleInput("about", lang === "es" ? "Ej. Hola, soy Ana" : "e.g. Hi, I'm Ana")}
         <textarea value={card("about").intro} onChange={(e) => setCard("about", { intro: e.target.value.slice(0, 1200) })} placeholder={t.about.introPh} rows={4} className="cp-input py-3 resize-y" />
-      </Sec>
-      <Sec title={t.faq.title} why={t.faq.why} tag={t.optional}>
+        <span className="cp-label mt-3 mb-1 block">{t.facts.label}</span>
         <div className="flex flex-col gap-2">
-          {value.faq.map((f, i) => (
-            <div key={i} className="cp-pkg">
-              <input value={f.q} onChange={(e) => onChange({ ...value, faq: value.faq.map((x, j) => (j === i ? { ...x, q: e.target.value.slice(0, 240) } : x)) })} placeholder={t.faq.phQ[i] ?? t.faq.q} aria-label={t.faq.q} className="cp-input font-semibold" />
-              <textarea value={f.a} onChange={(e) => onChange({ ...value, faq: value.faq.map((x, j) => (j === i ? { ...x, a: e.target.value.slice(0, 900) } : x)) })} placeholder={t.faq.phA[i] ?? t.faq.a} aria-label={t.faq.a} rows={2} className="cp-input py-3 resize-y" />
-              {value.faq.length > 1 && (
-                <button type="button" onClick={() => onChange({ ...value, faq: value.faq.filter((_, j) => j !== i) })} className="cp-link self-end text-[13px]">
-                  {t.remove}
-                </button>
-              )}
+          {card("about").items.map((it, i) => (
+            <div key={i} className="grid grid-cols-1 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2 items-center">
+              <span className="text-[14px] font-semibold text-[#27272A]">{it.title}</span>
+              <input value={it.text} onChange={(e) => setItem("about", i, { text: e.target.value.slice(0, 120) })} placeholder={t.facts.ph[i]} className="cp-input" />
             </div>
           ))}
-          {value.faq.length < 8 && (
-            <button type="button" onClick={() => onChange({ ...value, faq: [...value.faq, { q: "", a: "" }] })} className="cp-link self-start">
-              {t.addRow}
-            </button>
-          )}
         </div>
       </Sec>
+      {faqSec}
     </>
   );
 }
