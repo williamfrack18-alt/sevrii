@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', function(){
     display:flex;align-items:center;justify-content:space-between;
     height:78px;
   }
-  .logo{font-size:22px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:10px;}
+  .logo{font-size:22px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:10px;white-space:nowrap;color:inherit;text-decoration:none;}
   .logo img{height:44px;width:auto;display:block;}
   .logo span{color:var(--muted);font-weight:400;font-size:14px;margin-left:6px;letter-spacing:2px;}
   .nav-links{display:flex;gap:34px;font-size:14px;color:#d9dbde;}
@@ -348,6 +348,12 @@ document.addEventListener('DOMContentLoaded', function(){
     .logo span{display:none;}
     .btn{padding:8px 14px; font-size:12.5px; white-space:nowrap;}
   }
+  @media(max-width:400px){
+    nav.wrap{padding-inline:14px; gap:8px;}
+    .logo{font-size:15px; gap:6px;}
+    .logo img{height:24px;}
+    nav.wrap .btn{padding:7px 10px; font-size:12px;}
+  }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -513,10 +519,11 @@ document.addEventListener('DOMContentLoaded', function(){
   .af .ax-link{color:#cfcfcf;}
   .af .ax-link:hover{color:#fff;}
   /* Two marketplaces: services and agents */
-  .mk-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.18);margin:0 auto 14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-  .mk-tabs a{padding:8px 18px;border-radius:999px;font-size:14px;color:#e5e5e5;text-decoration:none;white-space:nowrap;}
-  .mk-tabs a:hover{color:#fff;}
-  .mk-tabs a.on{background:#fff;color:#000;font-weight:600;}
+  .mk-tabs{display:inline-flex;gap:6px;padding:6px;border-radius:999px;background:rgba(6,18,11,.72);border:1px solid rgba(74,222,128,.5);margin:0 auto 18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 0 5px rgba(34,197,94,.08),0 0 38px rgba(34,197,94,.32);}
+  .mk-tabs a{padding:12px 30px;border-radius:999px;font-size:16px;font-weight:500;color:#e7f5ec;text-decoration:none;white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s;}
+  .mk-tabs a:hover{color:#fff;background:rgba(74,222,128,.14);}
+  .mk-tabs a.on{background:#fff;color:#04140a;font-weight:650;box-shadow:0 0 0 1px rgba(255,255,255,.6),0 0 26px rgba(74,222,128,.65);}
+  @media (max-width:480px){.mk-tabs a{padding:11px 22px;font-size:15px;}}
 </style>
 <style>
   /* Top bar: dark and readable once you scroll (also over light sections), clear buttons. */
@@ -615,7 +622,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
 <header>
   <nav class="wrap">
-    <div class="logo"><img src="assets/sevrii-logo.png" alt="Sevrii">Sevrii</div>
+    <a href="/work" class="logo"><img src="/assets/sevrii-logo.png" alt="Sevrii">Sevrii Work</a>
     <div class="nav-links">
       <a href="#explorar">Explorar</a>
       <a href="/agentes">Agentes</a>
@@ -646,7 +653,7 @@ document.addEventListener('DOMContentLoaded', function(){
         <span class="l3">lista para trabajar.</span>
       </h1>
       <p class="sub">Personas que buscan trabajo, con su experiencia y su pago por hora. Escríbeles por el chat de Sevrii Work y agenda una entrevista.</p>
-      <nav class="mk-tabs" aria-label="Marketplace"><a href="/">Servicios</a><a href="/agentes-de-servicios">Agentes de IA</a><a href="/work" class="on" aria-current="page">Sevrii Work</a></nav>
+      <nav class="mk-tabs" aria-label="Marketplace"><a href="/">Servicios</a><a href="/work" class="on" aria-current="page">Sevrii Work</a></nav>
       <div class="search-bar">
         <input type="text" id="searchInput" placeholder="Ej: Ayudante de Shopify, cocinero, conductor">
         <button type="button" id="searchBtn">Buscar</button>
@@ -691,7 +698,7 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="wrap">
 
     <div class="loc-bar" id="locBar">
-      <div class="loc-now"><span class="loc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span><span id="locText">Buscando servicios cerca de ti…</span> <button type="button" id="locChange" class="loc-link">Cambiar</button></div>
+      <div class="loc-now"><span class="loc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></span><span id="locText">Buscando personas cerca de ti…</span> <button type="button" id="locChange" class="loc-link">Cambiar</button></div>
       <form class="loc-form" id="locForm" style="display:none;">
         <input type="text" id="locInput" placeholder="Tu ciudad o código postal (ej. Miami, FL o 33172)" maxlength="80" autocomplete="postal-code">
         <button type="submit">Ver servicios</button>

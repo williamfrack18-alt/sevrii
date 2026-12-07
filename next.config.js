@@ -22,6 +22,11 @@ const nextConfig = {
       // The job-seeker page was renamed ("Ofrecer mi trabajo" → "Consigue trabajo").
       { source: "/ofrecermitrabajo", destination: "/consiguetrabajo", permanent: true },
       { source: "/en/ofrecermitrabajo", destination: "/en/consiguetrabajo", permanent: true },
+      // The AI agents marketplace tab was removed: its old links go to the services marketplace.
+      { source: "/agentes-de-servicios", destination: "/", permanent: false },
+      { source: "/agentes-de-servicios.html", destination: "/", permanent: false },
+      { source: "/en/agentes-de-servicios", destination: "/en", permanent: false },
+      { source: "/en/agentes-de-servicios.html", destination: "/en", permanent: false },
     ];
   },
   async rewrites() {
@@ -35,8 +40,8 @@ const nextConfig = {
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata" },
       { source: "/en", destination: "/en/index.html" },
       // Static marketing pages in public/ (don't rely only on Vercel's cleanUrls).
-      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|consiguetrabajo)", destination: "/:page.html" },
-      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|agentes-de-servicios|precios|claude|work|consiguetrabajo)", destination: "/en/:page.html" },
+      { source: "/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|precios|claude|work|consiguetrabajo)", destination: "/:page.html" },
+      { source: "/en/:page(ofrecerservicios|terminos|privacidad|matheus-credito|sevriirobotics|afiliados|agentes|precios|claude|work|consiguetrabajo)", destination: "/en/:page.html" },
     ];
   },
 };
