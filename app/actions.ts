@@ -35,6 +35,7 @@ import {
 } from "@/lib/auth";
 import { deleteSessionRow, listProjects } from "@/lib/db";
 import { rememberSpace, spaceOfKind } from "@/lib/space";
+import { renameProject, isPlaceholderName } from "@/lib/projectName";
 import { startSession } from "@/lib/startSession";
 import { allow, clear, clientIp, LIMITS } from "@/lib/guard";
 import { EMPTY_PLAN } from "@/lib/plan";
@@ -180,7 +181,7 @@ function carriedSite(prev: BusinessRow | null): Partial<SiteData> {
 
 // Start a project from the two buttons on /start. The Brain does the rest:
 // no fixed questions here any more.
-export async function startProjectAction(mode: "existing" | "new" | "job" | "agent", newProject?: boolean): Promise<{ error: string } | void> {
+export async function startProjectAction(mode: "existing" | "new" | "job" | "agent", newProject?: boolean, profileName?: string): Promise<{ error: string } | void> {
   // AI agents are "coming soon": new agent projects can't be started yet.
   if (mode === "agent") return { error: (await getLang()) === "es" ? "Los agentes de IA llegan pronto. Por ahora puedes empezar con un servicio." : "AI agents are coming soon. For now you can start with a service." };
   const check = await checkNewProject(newProject, mode === "job");
@@ -231,6 +232,9 @@ export async function startProjectAction(mode: "existing" | "new" | "job" | "age
         },
       },
     });
+    // The profile's name, given first on /perfiles/nuevo (its link follows it).
+    const named = typeof profileName === "string" ? profileName.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    if (named && !isPlaceholderName(named)) await renameProject(business, named);
     await setActiveProject(business.id);
     await rememberSpace(spaceOfKind(business.site.kind));
     // Counted once the project exists.
@@ -277,7 +281,7 @@ export async function switchProjectAction(projectId: string) {
 }
 
 // Delete one project for good (its strategy, page, campaigns and payment links).
-export async function deleteProjectAction(projectId: string): Promise<{ error?: string }> {
+export async function deleteProjectAction(projectId: string, from?: "profiles"): Promise<{ error?: string }> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (typeof projectId !== "string" || projectId.length > 64) return { error: "invalid" };
@@ -302,7 +306,8 @@ export async function deleteProjectAction(projectId: string): Promise<{ error?: 
   if (next) await setActiveProject(next.id);
   else (await cookies()).delete(PROJECT_COOKIE);
   revalidatePath("/dashboard");
-  redirect(next ? "/dashboard?view=projects" : "/start");
+  if (from === "profiles") revalidatePath("/perfiles");
+  redirect(next ? (from === "profiles" ? "/perfiles" : "/dashboard?view=projects") : "/start");
 }
 
 // ---------- Public page analytics (best-effort, no auth — called by visitors) ----------

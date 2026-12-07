@@ -4,7 +4,8 @@ import StatsView from "./StatsView";
 import CustomersView from "./CustomersView";
 import { BRAIN_OFF } from "@/lib/brainOff";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { keepProjectAction, logoutAction, switchProjectAction } from "@/app/actions";
+import { keepProjectAction, logoutAction } from "@/app/actions";
+import { profileInitials, profileTone } from "@/lib/profileLook";
 import StoreView, { StrategyGate, storeLocked } from "./StoreView";
 import AgentView from "./AgentView";
 import ProjectsView from "./ProjectsView";
@@ -57,9 +58,7 @@ export default function DashboardTabs({
   marketingGreeting,
   plan,
   planNotice = null,
-  bothSpaces = false,
 }: {
-  bothSpaces?: boolean;
   initialView?: DashboardView;
   userEmail: string;
   business: ClientBusiness;
@@ -86,21 +85,8 @@ export default function DashboardTabs({
   const [view, setViewState] = useState<DashboardView>(BRAIN_OFF && initialView === "plan" ? "store" : initialView);
   // Store opens a small sub-menu with the chats ("Conversaciones").
   const [storeOpen, setStoreOpen] = useState(true);
-  // The project switcher at the top of the side menu (opens a list of projects).
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [switching, startSwitch] = useTransition();
-  const switcherRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!switcherOpen) return;
-    const away = (e: MouseEvent) => switcherRef.current && !switcherRef.current.contains(e.target as Node) && setSwitcherOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setSwitcherOpen(false);
-    window.addEventListener("mousedown", away);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [switcherOpen]);
+  // Switching profiles happens on /perfiles (Netflix-style); kept for the loader.
+  const [switching] = useTransition();
   // Claude comes first in the menu; until it's connected it shows as a
   // green "Conectar Claude" button.
   // It updates by itself as soon as Claude finishes connecting.
@@ -203,12 +189,7 @@ export default function DashboardTabs({
   const isAgent = currentBusiness.plan.mode === "agent" || Boolean(currentBusiness.serviceAgent.name);
   // A Sevrii Work profile: someone looking for work (no Payments, no Capital).
   const isWork = currentBusiness.site.kind === "job";
-  // Like switching Netflix profiles: to the other space (lib/space.ts).
-  const spaceSwitchLabel = bothSpaces
-    ? isWork
-      ? es ? "Ir a mis negocios" : "Go to my businesses"
-      : es ? "Ir a Sevrii Work" : "Go to Sevrii Work"
-    : es ? "Cambiar de espacio" : "Switch space";
+  const spaceSwitchLabel = es ? "Cambiar de perfil" : "Switch profile";
   const agentLabel = lang === "es" ? "Agente" : "Agent";
   const homeLabel = lang === "es" ? "Inicio" : "Home";
   const items: { id: DashboardView; label: string; soon?: boolean; isNew?: boolean }[] = [
@@ -349,12 +330,11 @@ export default function DashboardTabs({
       {/* Keeps the logo's image ready, so it's there from the first change of section. */}
       <span aria-hidden="true" className="sevrii-loader-logo" style={{ position: "fixed", left: -20, top: -20, width: 4, height: 4, opacity: 0.01, pointerEvents: "none", animation: "none" }} />
       {switching && <SevriiLoader full label={lang === "es" ? "Abriendo tu proyecto…" : "Opening your project…"} />}
-      {/* Mobile top bar: current project (opens Inicio), avatar (opens the menu) */}
+      {/* Mobile top bar: the open profile (opens /perfiles), avatar (opens the menu) */}
       <header className="dash-topbar md:hidden sticky top-0 z-30">
-        <button
-          type="button"
-          onClick={() => setView("projects")}
-          aria-label={`${homeLabel}: ${currentLabel}`}
+        <a
+          href="/perfiles"
+          aria-label={`${currentLabel} · ${es ? "Cambiar de perfil" : "Switch profile"}`}
           className="min-w-0 flex-1 h-11 flex items-center gap-2.5 pr-2 rounded-full active:bg-black/[0.04] transition-colors"
         >
           <span
@@ -367,7 +347,7 @@ export default function DashboardTabs({
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-pfaint shrink-0" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
-        </button>
+        </a>
         <button type="button" onClick={() => setMoreOpen(true)} aria-label={lang === "es" ? "Menú" : "Menu"} aria-expanded={moreOpen} className="shrink-0 h-11 w-11 flex items-center justify-center rounded-full">
           {avatar}
         </button>
@@ -422,7 +402,7 @@ export default function DashboardTabs({
                 <span className="grow text-left">{lang === "es" ? "Mi cuenta" : "My account"}</span>
                 {CHEVRON}
               </a>
-              <a href="/espacios" className="dash-sheet-row">
+              <a href="/perfiles" className="dash-sheet-row">
                 <TabIcon d={SPACES_ICON} size={22} />
                 <span className="grow text-left">{spaceSwitchLabel}</span>
                 {CHEVRON}
@@ -465,77 +445,34 @@ export default function DashboardTabs({
             </button>
           </div>
 
-          {railOpen && (
-            <div ref={switcherRef} className="relative mb-5">
-            <button
-              type="button"
-              onClick={() => setSwitcherOpen((o) => !o)}
-              aria-haspopup="menu"
-              aria-expanded={switcherOpen}
-              title={es ? "Cambiar de proyecto" : "Switch project"}
-              className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-[20px] bg-pbg hover:bg-psoft transition"
-            >
-              <div className="w-9 h-9 rounded-full text-white flex items-center justify-center text-[11.5px] font-medium shrink-0" style={{ background: "linear-gradient(135deg, #16A34A 0%, #052E16 100%)" }}>
-                {initials(currentLabel)}
-              </div>
-              <div className="grow min-w-0">
-                <div className="text-[13.5px] font-medium text-pfg truncate">{currentLabel}</div>
-                <div className="text-[11.5px] text-pmuted truncate">
-                  {projects.length > 1 ? `${pt.nav.projects} · ${projects.length}` : `sevrii.com/site/${currentBusiness.slug}`}
-                </div>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-pfaint shrink-0">
-                <path d="M8 9l4-4 4 4M16 15l-4 4-4-4" />
-              </svg>
-            </button>
-            {switcherOpen && (
-              <div role="menu" className="absolute left-0 right-0 top-[calc(100%+6px)] z-50 rounded-[18px] bg-white p-1.5 flex flex-col max-h-[60vh] overflow-y-auto" style={{ boxShadow: "0 12px 40px -12px rgba(10,10,10,.35), 0 0 0 1px rgba(10,10,10,.08)" }}>
-                <span className="px-3 pt-2 pb-1.5 text-[11.5px] text-pmuted">{isWork ? (es ? "Tu perfil de trabajo" : "Your work profile") : es ? "Tus negocios" : "Your businesses"}</span>
-                {projects.map((p) => {
-                  const here = p.id === currentBusiness.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="menuitem"
-                      disabled={switching}
-                      onClick={() => {
-                        setSwitcherOpen(false);
-                        if (here) setView(BRAIN_OFF ? "store" : "plan");
-                        else startSwitch(() => switchProjectAction(p.id));
-                      }}
-                      className="w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl hover:bg-psoft transition disabled:opacity-60"
-                    >
-                      <span className="w-7 h-7 rounded-full text-white flex items-center justify-center text-[10.5px] font-medium shrink-0" style={{ background: "linear-gradient(135deg, #16A34A 0%, #052E16 100%)" }}>
-                        {initials(projectLabel(p.name, p.planService))}
-                      </span>
-                      <span className="grow min-w-0 flex flex-col">
-                        <span className="text-[13.5px] font-medium text-pfg truncate">{projectLabel(p.name, p.planService)}</span>
-                        <span className="text-[11.5px] text-pmuted truncate">{p.published ? (es ? "Publicada" : "Published") : es ? "Borrador" : "Draft"}</span>
-                      </span>
-                      {here && <span className="text-[11px] font-semibold shrink-0" style={{ color: "#16A34A" }}>{es ? "Abierto" : "Open"}</span>}
-                    </button>
-                  );
-                })}
-                <div className="h-px bg-black/[0.06] my-1 mx-2" />
-                {!isWork && (
-                  <>
-                    <button type="button" role="menuitem" onClick={() => { setSwitcherOpen(false); setView("projects"); }} className="w-full text-left px-3 py-2 rounded-xl text-[13px] text-pfg hover:bg-psoft">
-                      {es ? "Ver todos mis negocios" : "See all my businesses"}
-                    </button>
-                    <a role="menuitem" href="/start?new=1&path=existing" className="w-full text-left px-3 py-2 rounded-xl text-[13px] font-semibold hover:bg-psoft" style={{ color: "#16A34A" }}>
-                      + {es ? "Nuevo negocio" : "New business"}
-                    </a>
-                  </>
-                )}
-                <div className="h-px bg-black/[0.06] my-1 mx-2" />
-                <a role="menuitem" href="/espacios" className="w-full text-left px-3 py-2 rounded-xl text-[13px] text-pfg hover:bg-psoft">
-                  ⇄ {spaceSwitchLabel}
-                </a>
-              </div>
+          {/* The open profile, like Netflix: tapping it opens every profile
+              (/perfiles) to switch to another one or create a new one. */}
+          <a
+            href="/perfiles"
+            title={es ? "Cambiar de perfil" : "Switch profile"}
+            aria-label={`${currentLabel} · ${es ? "Cambiar de perfil" : "Switch profile"}`}
+            className={railOpen ? "dash-profile mb-5" : "dash-profile collapsed mb-4 rail-host relative"}
+          >
+            <span className="dash-profile-pic" style={{ background: profileTone(currentBusiness.id) }}>
+              {profileInitials(currentBusiness.name || currentLabel)}
+              {currentBusiness.site.coverUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={currentBusiness.site.coverUrl} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+              )}
+            </span>
+            {railOpen ? (
+              <span className="grow min-w-0 flex flex-col">
+                <span className="text-[14px] font-medium text-pfg truncate">{currentLabel}</span>
+                <span className="text-[11.5px] text-pmuted truncate flex items-center gap-1">
+                  {isWork ? "Sevrii Work · " : ""}
+                  {es ? "Cambiar de perfil" : "Switch profile"}
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </span>
+              </span>
+            ) : (
+              <span className="rail-tip">{es ? "Cambiar de perfil" : "Switch profile"}</span>
             )}
-            </div>
-          )}
+          </a>
 
           <nav className="flex flex-col gap-1">
             {items.map((it, i) => (
@@ -678,9 +615,6 @@ export default function DashboardTabs({
               <div className="flex items-center gap-4 px-1">
                 <a href="/account" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
                   {lang === "es" ? "Mi cuenta" : "My account"}
-                </a>
-                <a href="/espacios" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">
-                  {lang === "es" ? "Espacios" : "Spaces"}
                 </a>
                 <form action={logoutAction}>
                   <button type="submit" className="text-[12.5px] text-pmuted hover:text-pfg whitespace-nowrap">

@@ -9,7 +9,7 @@ import { getCurrentUser } from "@/lib/session";
 import { listServices, listCampaigns, listChatMessages, listProjects, setUserLang } from "@/lib/db";
 import { clientPlan, syncCheckoutSession } from "@/lib/billing";
 import DashboardTabs from "./DashboardTabs";
-import { pickedSpace, spaceOfKind } from "@/lib/space";
+import { pickedSpace } from "@/lib/space";
 import { DASHBOARD_VIEWS, toClientBusiness, type DashboardView } from "./types";
 
 // Marketing's cloud browser makes videos in steps of up to a few minutes (server actions of this page).
@@ -45,14 +45,11 @@ export default async function DashboardPage({
   const initialView: DashboardView = requested && DASHBOARD_VIEWS.includes(requested) ? requested : "projects";
 
   const business = user.business!;
-  // Two spaces that never mix (lib/space.ts): the open project says which one
-  // this is, and the list shows only that space's projects. Someone with both
-  // picks where to go after each sign-in (/espacios), like a Netflix profile.
-  const space = spaceOfKind(business.site.kind);
-  const allProjects = await listProjects(user.id);
-  const bothSpaces = allProjects.some((p) => spaceOfKind(p.kind) !== space);
-  if (bothSpaces && !(await pickedSpace())) redirect("/espacios");
-  const projects = allProjects.filter((p) => spaceOfKind(p.kind) === space);
+  // Every project is a profile, like on Netflix: someone with more than one
+  // picks which to open after each sign-in (/perfiles). The open profile says
+  // the space (a business or Sevrii Work, lib/space.ts).
+  const projects = await listProjects(user.id);
+  if (projects.length > 1 && !(await pickedSpace())) redirect("/perfiles");
   const services = await listServices(business.id);
   const campaigns = await listCampaigns(business.id);
   const planMessages = await listChatMessages(business.id, "plan");
@@ -72,7 +69,6 @@ export default async function DashboardPage({
       userEmail={user.email}
       business={toClientBusiness(business)}
       projects={projects}
-      bothSpaces={bothSpaces}
       plan={plan}
       planNotice={planNotice}
       services={services.map((s) => ({ id: s.id, name: s.name, price: s.price, description: s.description }))}

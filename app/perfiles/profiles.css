@@ -1,0 +1,68 @@
+/* Sevrii profiles (/perfiles, /perfiles/nuevo): Netflix-style, dark. */
+.pf-root { min-height: 100vh; min-height: 100dvh; background: #050706; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 88px 16px 48px; position: relative; }
+.pf-top { position: absolute; top: 22px; left: 24px; right: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pf-brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; color: #fff; text-decoration: none; }
+.pf-brand img { width: 32px; height: 32px; object-fit: contain; }
+.pf-link { background: none; border: none; color: #9a9a9a; font-size: 14px; cursor: pointer; text-decoration: none; padding: 6px 0; }
+.pf-link:hover { color: #fff; }
+.pf-title { font-size: clamp(28px, 5vw, 50px); font-weight: 400; letter-spacing: -0.02em; margin: 0 0 8px; text-align: center; }
+.pf-sub { font-size: 15px; color: #8d8d8d; margin: 0 0 40px; text-align: center; max-width: 520px; line-height: 1.5; }
+.pf-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px 22px; max-width: 980px; }
+.pf-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 156px; text-decoration: none; color: #8f8f8f; background: none; border: none; padding: 0; cursor: pointer; font: inherit; }
+.pf-tile { position: relative; width: 156px; height: 156px; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 3px solid transparent; transition: border-color 0.15s, transform 0.15s; }
+.pf-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pf-initials { font-size: 46px; font-weight: 600; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.95); }
+.pf-card:hover .pf-tile, .pf-card:focus-visible .pf-tile { border-color: #fff; transform: scale(1.04); }
+.pf-card:hover, .pf-card:focus-visible { color: #fff; outline: none; }
+.pf-name { font-size: 16px; line-height: 1.25; text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pf-tag { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #6f6f6f; margin-top: -6px; }
+.pf-tag.work { color: #9bb8a6; }
+.pf-here { position: absolute; top: 8px; right: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: rgba(0, 0, 0, 0.6); color: #fff; padding: 3px 7px; border-radius: 999px; }
+.pf-add .pf-tile { background: transparent; border: 2px solid #3a3a3a; }
+.pf-add .pf-plus { width: 68px; height: 68px; border-radius: 50%; background: #2a2a2a; display: flex; align-items: center; justify-content: center; font-size: 40px; line-height: 1; color: #bdbdbd; transition: background 0.15s, color 0.15s; }
+.pf-add:hover .pf-plus { background: #fff; color: #000; }
+.pf-add:hover .pf-tile { border-color: #fff; }
+.pf-manage .pf-tile::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); }
+.pf-trash { position: absolute; z-index: 2; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
+.pf-btn { margin-top: 48px; background: none; border: 1px solid #6b6b6b; color: #9a9a9a; font-size: 15px; letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 26px; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
+.pf-btn:hover { color: #fff; border-color: #fff; }
+.pf-btn.solid { background: #fff; color: #000; border-color: #fff; letter-spacing: 0.04em; text-transform: none; font-weight: 600; border-radius: 10px; padding: 13px 34px; }
+.pf-btn.solid:disabled { background: #2b2b2b; border-color: #2b2b2b; color: #6d6d6d; cursor: not-allowed; }
+.pf-note { margin-top: 14px; font-size: 13.5px; color: #7d7d7d; text-align: center; max-width: 460px; line-height: 1.5; }
+.pf-note a { color: #cfcfcf; }
+.pf-err { margin-top: 14px; font-size: 14px; color: #f87171; text-align: center; max-width: 480px; }
+/* The delete confirmation */
+.pf-modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pf-dialog { width: min(440px, 100%); background: #141414; border: 1px solid #2a2a2a; border-radius: 16px; padding: 26px; display: flex; flex-direction: column; gap: 12px; }
+.pf-dialog h2 { font-size: 21px; font-weight: 500; margin: 0; }
+.pf-dialog p { font-size: 14.5px; color: #a3a3a3; margin: 0; line-height: 1.55; }
+.pf-row { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.pf-row button { border-radius: 10px; padding: 11px 20px; font-size: 14.5px; font-weight: 600; cursor: pointer; border: 1px solid #3a3a3a; background: none; color: #e5e5e5; }
+.pf-row button.danger { background: #b42318; border-color: #b42318; color: #fff; }
+.pf-row button:disabled { opacity: 0.6; cursor: wait; }
+/* New profile: name, then what it is */
+.pf-form { width: min(560px, 100%); display: flex; flex-direction: column; align-items: center; }
+.pf-input { width: 100%; background: #141414; border: 1.5px solid #3a3a3a; border-radius: 12px; color: #fff; font-size: 19px; padding: 16px 18px; outline: none; text-align: center; }
+.pf-input:focus { border-color: #fff; }
+.pf-types { width: min(900px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pf-type { text-align: left; background: #111; border: 2px solid #262626; border-radius: 16px; padding: 22px; color: #fff; cursor: pointer; display: flex; flex-direction: column; gap: 12px; transition: border-color 0.15s, background 0.15s; font: inherit; }
+.pf-type:hover { border-color: #5a5a5a; }
+.pf-type.on { border-color: #fff; background: #1a1a1a; }
+.pf-type:disabled { opacity: 0.45; cursor: not-allowed; }
+.pf-type b { font-size: 17px; font-weight: 600; }
+.pf-type span { font-size: 14px; color: #9a9a9a; line-height: 1.5; }
+.pf-type small { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #9bb8a6; }
+.pf-steps { display: flex; gap: 8px; margin-bottom: 26px; }
+.pf-steps i { width: 34px; height: 5px; border-radius: 999px; background: #2e2e2e; }
+.pf-steps i.on { background: #fff; }
+@media (max-width: 760px) {
+  .pf-types { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .pf-grid { gap: 20px 16px; }
+  .pf-card, .pf-tile { width: 128px; }
+  .pf-tile { height: 128px; }
+  .pf-initials { font-size: 38px; }
+  .pf-name { font-size: 14.5px; }
+  .pf-top { left: 16px; right: 16px; }
+}

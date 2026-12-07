@@ -6,9 +6,9 @@ import { SESSION_COOKIE } from "./auth";
 // One account, two spaces that never mix (like Netflix profiles):
 //  - "services": the person's businesses on Sevrii (several).
 //  - "work": their one Sevrii Work profile (looking for a job).
-// A project's space comes from its page kind. The space picked in this
-// sign-in lives in a cookie tied to the session, so every new sign-in of
-// someone who has both shows the "¿A dónde quieres entrar?" screen again.
+// A project's space comes from its page kind. Opening a profile on /perfiles
+// is remembered in a cookie tied to the session, so every new sign-in of
+// someone with several profiles shows "¿Con qué perfil quieres entrar?" again.
 
 export type Space = "services" | "work";
 export const SPACE_COOKIE = "sevrii_space";

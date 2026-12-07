@@ -137,8 +137,10 @@ export default function ProjectsView({
   void userEmail;
   const approved = Boolean(business.marketing.approvedAt);
   // While the Brain is off, there is no strategy step: the page comes first.
-  const flags = BRAIN_OFF ? [business.published, business.payReady, approved] : [business.plan.ready, business.published, business.payReady, approved];
-  const stepNames = BRAIN_OFF ? tx.steps.slice(1) : tx.steps;
+  // A Sevrii Work profile doesn't charge: no Payments step.
+  const isWork = business.site.kind === "job";
+  const flags = (BRAIN_OFF ? [business.published, business.payReady, approved] : [business.plan.ready, business.published, business.payReady, approved]).filter((_, i, all) => !(isWork && i === all.length - 2));
+  const stepNames = (BRAIN_OFF ? tx.steps.slice(1) : tx.steps).filter((_, i, all) => !(isWork && i === all.length - 2));
   // A step only counts once every step before it is done; one done ahead of
   // time shows as such instead of skipping the line.
   const steps = flags.map((f, i) => f && flags.slice(0, i).every(Boolean));
@@ -153,7 +155,7 @@ export default function ProjectsView({
         ? { title: tx.next.plan, sub: tx.next.planSub, view: "plan" }
         : !business.published
           ? { title: tx.next.store, sub: tx.next.storeSub, view: "store" }
-          : !business.payReady
+          : !business.payReady && !isWork
             ? { title: tx.next.payments, sub: tx.next.paymentsSub, view: "payments" }
             : !approved
             ? { title: tx.next.marketing, sub: tx.next.marketingSub, view: "marketing" }
@@ -202,132 +204,6 @@ export default function ProjectsView({
         </button>
 
         <div className="home-green flex flex-col gap-5 md:gap-6">
-
-        {/* Then every project */}
-        <header className="flex items-end justify-between gap-3 pt-2 md:pt-4">
-          <div className="min-w-0">
-            <h2 className="text-[20px] md:text-[22px] font-semibold tracking-[-0.01em] text-pfg">{lang === "es" ? "Tus proyectos" : "Your projects"}</h2>
-          </div>
-          {projects.length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditing((e) => !e);
-                setConfirmId(null);
-              }}
-              className={`p-chip shrink-0 ${editing ? "on" : ""}`}
-            >
-              {editing ? tx.done : tx.edit}
-            </button>
-          )}
-        </header>
-
-        <section className="flex flex-col gap-4">
-          {confirmId && (
-            <div className="p-card p-5 flex flex-col gap-3" role="alertdialog">
-              <span className="text-[17px] font-medium text-pfg break-words">{pt.deleteAsk(projects.find((p) => p.id === confirmId)?.name ?? "")}</span>
-              <span className="text-[14px] text-pmuted leading-relaxed break-words whitespace-normal">{pt.deleteWarn}</span>
-              {deleteError && <span className="text-[13px] text-red-600">{deleteError}</span>}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() =>
-                    start(async () => {
-                      setDeleteError("");
-                      const res = await deleteProjectAction(confirmId);
-                      if (res?.error) setDeleteError(res.error === "invalid" ? pt.deleteFailed : res.error);
-                      else setConfirmId(null);
-                    })
-                  }
-                  className="p-btn sm"
-                  style={{ background: "#B42318" }}
-                >
-                  {pending ? pt.deleting : pt.deleteYes}
-                </button>
-                <button type="button" onClick={() => setConfirmId(null)} className="p-btn sm light" style={{ boxShadow: "0 0 0 1px rgba(10,10,10,.1)" }}>
-                  {pt.cancel}
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className={`p-rail -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-3 xl:grid-cols-4 md:gap-5 md:overflow-visible md:pb-0 ${pending ? "opacity-60 pointer-events-none" : ""}`}>
-            {shown.map((p, idx) => {
-              const isOpen = p.id === activeId;
-              return (
-                <div key={p.id} className="relative w-[248px] md:w-auto">
-                  <button
-                    type="button"
-                    onClick={() => (isOpen ? onNavigate(BRAIN_OFF ? "store" : "plan") : start(() => switchProjectAction(p.id)))}
-                    className="group relative block w-full h-[300px] md:h-[280px] rounded-[28px] overflow-hidden text-left transition hover:-translate-y-0.5"
-                    style={{ boxShadow: isOpen ? `0 0 0 2.5px ${GREEN}` : "0 10px 30px -14px rgba(10,10,10,.25)" }}
-                  >
-                    {p.coverUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center pb-[96px]" style={{ background: FILLS[projects.indexOf(p) % FILLS.length] ?? FILLS[idx % FILLS.length] }}>
-                        <span className="text-[56px] font-medium tracking-[-0.04em] text-white/90">{initials(projectLabel(p.name, p.planService))}</span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.62) 100%)" }} />
-                    <span className="absolute top-4 left-4 flex gap-1.5">
-                      <Tag>{p.published ? tx.pageLive : tx.pageDraft}</Tag>
-                      {isOpen && <Tag green>{tx.open}</Tag>}
-                    </span>
-                    <span className="absolute left-5 right-5 bottom-5 flex flex-col gap-0.5 text-white">
-                      <span className="text-[13px] opacity-85 truncate">{projectLabel(p.name, p.planService) !== p.name ? p.city || p.category : p.planService || p.category}</span>
-                      <span className="text-[24px] leading-[1.1] font-medium tracking-[-0.02em] break-words line-clamp-2">{projectLabel(p.name, p.planService)}</span>
-                      <span className="text-[13px] opacity-85 mt-1">
-                        {`${p.pageViews} ${pt.views} · ${pt.services(p.services)}`}
-                      </span>
-                    </span>
-                  </button>
-                  {/* Every project can be deleted, the open one too (with the same confirmation). */}
-                  {editing && (
-                    <button
-                      type="button"
-                      aria-label={pt.delete}
-                      onClick={() => {
-                        setDeleteError("");
-                        setConfirmId(p.id);
-                      }}
-                      className="absolute top-3 right-3 h-9 w-9 rounded-full bg-white text-pfg flex items-center justify-center shadow"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                        <path d="M6 6l12 12M18 6L6 18" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Sevrii Work has one profile per person: no "new" card there. */}
-            {business.site.kind === "job" ? null : atLimit && projectLimit >= MAX_PROJECTS ? (
-              <div className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex items-center justify-center text-center text-[15px] text-pmuted">{pt.limit}</div>
-            ) : atLimit ? (
-              <button type="button" onClick={() => onNavigate("plans")} className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex flex-col items-center justify-center gap-3 text-center">
-                <span className="h-14 w-14 rounded-full bg-psoft flex items-center justify-center">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="5" y="11" width="14" height="9" rx="2" />
-                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                  </svg>
-                </span>
-                <span className="text-[18px] font-medium text-pfg">{lk.projectsLocked(projectLimit)}</span>
-                <span className="text-[14px] text-pmuted">{lk.projectsLockedSub}</span>
-                <span className="p-btn sm mt-1">{lk.seePlans}</span>
-              </button>
-            ) : (
-              <a href="/start?new=1&path=existing" className="w-[248px] md:w-auto h-[300px] md:h-[280px] p-card p-6 flex flex-col items-center justify-center gap-3 text-center transition hover:-translate-y-0.5">
-                <span className="h-14 w-14 rounded-full bg-pfg text-white flex items-center justify-center text-[28px] leading-none">+</span>
-                <span className="text-[19px] font-medium text-pfg">{pt.newProject}</span>
-                <span className="text-[14px] text-pmuted px-2">{pt.newProjectSub}</span>
-              </a>
-            )}
-          </div>
-        </section>
 
         {/* Below: what's next in the open project */}
         <div className="dash-on-dark pt-6 md:pt-10">
