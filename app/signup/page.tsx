@@ -73,6 +73,13 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
                 {t.auth.loginLink}
               </Link>
             </p>
+            {/* Accounts here are for selling; someone who only wants to hire signs in as a customer. */}
+            <p className="text-[13.5px] text-muted -mt-4">
+              {lang === "en" ? "Only want to hire a service?" : "¿Solo quieres contratar un servicio?"}{" "}
+              <Link href="/perfil" className="text-ink underline">
+                {lang === "en" ? "Sign in as a customer" : "Entra como cliente"}
+              </Link>
+            </p>
           </div>
         </main>
       </div>

@@ -130,6 +130,8 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   .nav-links{display:flex;gap:30px;font-size:14px;color:#d9dbde;}
   .nav-links a:hover{color:#fff;}
   .nav-actions{display:flex;gap:14px;align-items:center;}
+  .nav-actions .btn{white-space:nowrap;}
+  @media (max-width:420px){.nav-actions{gap:8px}.nav-actions .btn{padding:8px 12px;font-size:12.5px}}
   .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 22px;border-radius:8px;font-size:14px;font-weight:600;border:1px solid var(--border);cursor:pointer;}
   .btn-outline{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.25);}
   .btn-outline:hover{background:rgba(255,255,255,.08);}
@@ -700,6 +702,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
       <a href="/ofrecerservicios" onclick="try{localStorage.setItem('sevrii_lang','es')}catch(e){}" style="color:var(--muted);">ES</a>
     </div>
     <div class="nav-actions">
+      <a href="/login" class="btn btn-outline">Log in</a>
       <a href="/empezar?path=existing" class="btn btn-primary">Get Started</a>
     </div>
   </nav>

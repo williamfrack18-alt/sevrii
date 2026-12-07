@@ -635,7 +635,8 @@ document.addEventListener('DOMContentLoaded', function(){
       <a href="/work" onclick="try{localStorage.setItem('sevrii_lang','es')}catch(e){}" style="color:var(--muted);">ES</a>
     </div>
     <div style="display:flex;gap:14px;align-items:center;">
-      <a href="/login" class="btn btn-outline">Log in</a>
+      <!-- The customer's account (who hires): filled by /assets/account-bar.js. Sellers sign in from "Ofrecer un servicio" / "Consigue trabajo". -->
+      <div id="acct-slot" data-lang="en" data-job="1"><a href="/perfil" class="btn btn-outline">Sign in</a></div>
       <a href="/en/consiguetrabajo" class="btn btn-primary">Get a job</a>
     </div>
   </nav>
@@ -1139,5 +1140,6 @@ document.addEventListener('DOMContentLoaded', function(){
 <script>
 (function(){var h=document.querySelector('header');if(!h)return;function u(){h.classList.toggle('scrolled',window.scrollY>40);}u();window.addEventListener('scroll',u,{passive:true});})();
 </script>
+<script src="/assets/account-bar.js" defer></script>
 </body>
 </html>
