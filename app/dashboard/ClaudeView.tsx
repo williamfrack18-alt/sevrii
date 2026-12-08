@@ -8,7 +8,18 @@ import { setClaudeConnections, useClaudeStatus } from "./useClaudeStatus";
 // "Claude" in the panel: connect Sevrii to Claude (MCP connector) and run the
 // business from there. Big green card with the link + steps, a sample chat,
 // what to ask, and the apps already connected.
-const CARD = { background: "#FFFFFF", boxShadow: "0 1px 2px rgba(10,10,10,.04), 0 10px 30px -14px rgba(10,10,10,.14), 0 0 0 1px rgba(10,10,10,.05)" } as const;
+// Cards on the dark starry page: glass, like the rest of the panel.
+const CARD = { background: "rgba(255,255,255,.045)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.09)", backdropFilter: "blur(8px)" } as const;
+// What Claude can do, each with a line icon (no emoji).
+const ASK_ICONS: Record<string, string> = {
+  page: "M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6",
+  media: "M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8a4 4 0 0 0 0 8z",
+  chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z",
+  stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  price: "M20 12l-8 8-9-9V3h8zM7.5 7.5h.01",
+  pay: "M3 6h18v12H3zM3 10h18M7 15h3",
+  ads: "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12",
+};
 
 const T = {
   es: {
@@ -33,13 +44,13 @@ const T = {
     tool: "Usando Sevrii",
     askTitle: "Qué le puedes pedir",
     asks: [
-      ["🛍️", "Tu página", "“Arma mi página: título, descripción, paquetes y secciones de abajo”"],
-      ["📸", "Fotos y videos", "“¿Qué fotos y videos subo para vender más?” · Claude te dice qué tomar y qué grabar"],
-      ["💬", "Chats", "“¿Quién me escribió hoy?” · “Respóndele a Carlos que sí hay cupo”"],
-      ["📈", "Estadísticas", "“¿Cuántas visitas y ventas tuve este mes?”"],
-      ["🏷️", "Precios", "“Sube el corte y barba a $38” · “Añade el paquete Papá e hijo a $45”"],
-      ["💳", "Links de pago", "“Hazme un link de pago de $120 por el diseño del logo”"],
-      ["📣", "Publicidad", "“Consígueme más clientes con $100 en anuncios” · Sevrii los publica en Facebook e Instagram"],
+      ["page", "Tu página", "“Arma mi página: título, descripción, paquetes y secciones de abajo”"],
+      ["media", "Fotos y videos", "“¿Qué fotos y videos subo para vender más?” · Claude te dice qué tomar y qué grabar"],
+      ["chat", "Chats", "“¿Quién me escribió hoy?” · “Respóndele a Carlos que sí hay cupo”"],
+      ["stats", "Estadísticas", "“¿Cuántas visitas y ventas tuve este mes?”"],
+      ["price", "Precios", "“Sube el corte y barba a $38” · “Añade el paquete Papá e hijo a $45”"],
+      ["pay", "Links de pago", "“Hazme un link de pago de $120 por el diseño del logo”"],
+      ["ads", "Publicidad", "“Consígueme más clientes con $100 en anuncios” · Sevrii los publica en Facebook e Instagram"],
     ],
     connected: "Apps conectadas",
     none: "Todavía no has conectado Claude. Sigue los 3 pasos de arriba.",
@@ -78,13 +89,13 @@ const T = {
     tool: "Using Sevrii",
     askTitle: "What you can ask",
     asks: [
-      ["🛍️", "Your page", "“Build my page: title, description, packages and the sections below”"],
-      ["📸", "Photos and videos", "“Which photos and videos should I upload to sell more?” · Claude tells you what to shoot and record"],
-      ["💬", "Chats", "“Who wrote to me today?” · “Tell Carlos there's room”"],
-      ["📈", "Stats", "“How many visits and sales did I get this month?”"],
-      ["🏷️", "Prices", "“Raise beard and cut to $38” · “Add a Father & son package at $45”"],
-      ["💳", "Payment links", "“Make me a $120 payment link for the logo design”"],
-      ["📣", "Ads", "“Get me more customers with $100 in ads” · Sevrii runs them on Facebook and Instagram"],
+      ["page", "Your page", "“Build my page: title, description, packages and the sections below”"],
+      ["media", "Photos and videos", "“Which photos and videos should I upload to sell more?” · Claude tells you what to shoot and record"],
+      ["chat", "Chats", "“Who wrote to me today?” · “Tell Carlos there's room”"],
+      ["stats", "Stats", "“How many visits and sales did I get this month?”"],
+      ["price", "Prices", "“Raise beard and cut to $38” · “Add a Father & son package at $45”"],
+      ["pay", "Payment links", "“Make me a $120 payment link for the logo design”"],
+      ["ads", "Ads", "“Get me more customers with $100 in ads” · Sevrii runs them on Facebook and Instagram"],
     ],
     connected: "Connected apps",
     none: "You haven't connected Claude yet. Follow the 3 steps above.",
@@ -138,7 +149,7 @@ export default function ClaudeView() {
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === "es" ? "es" : "en-US", { day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div className="min-h-screen px-4 md:px-10 pb-6 md:pb-10 pearl-page pt-5 md:pt-10">
+    <div className="min-h-screen px-4 md:px-10 pb-6 md:pb-10 cp-page pt-5 md:pt-10">
       <div className="max-w-[1180px] mx-auto flex flex-col gap-6">
         <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-10 lg:gap-14 items-center">
           <div className="min-w-0">
@@ -258,47 +269,49 @@ export default function ClaudeView() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <h2 className="text-[20px] font-semibold text-[#0A0A0A] tracking-tight">{t.askTitle}</h2>
+          <h2 className="text-[22px] md:text-[26px] font-semibold text-white tracking-tight">{t.askTitle}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {t.asks.map(([icon, title, ex]) => (
-              <div key={title} className="rounded-[24px] p-5 flex flex-col gap-2" style={CARD}>
-                <span className="text-[22px]">{icon}</span>
-                <b className="text-[15.5px] text-[#0A0A0A]">{title}</b>
-                <span className="text-[13.5px] leading-relaxed text-[#52525B]">{ex}</span>
+              <div key={title} className="rounded-[24px] p-5 flex flex-col gap-2.5" style={CARD}>
+                <span className="h-10 w-10 rounded-full flex items-center justify-center" style={{ background: "rgba(61,220,132,.14)", color: "#3ddc84", boxShadow: "inset 0 0 0 1px rgba(61,220,132,.3)" }}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ASK_ICONS[icon] ?? ASK_ICONS.chat} /></svg>
+                </span>
+                <b className="text-[15.5px] text-white">{title}</b>
+                <span className="text-[13.5px] leading-relaxed" style={{ color: "rgba(255,255,255,.66)" }}>{ex}</span>
               </div>
             ))}
           </div>
         </div>
 
         <div className="rounded-[24px] p-5 md:p-6" style={CARD}>
-          <h2 className="text-[17px] font-semibold text-[#0A0A0A] mb-3">{t.connected}</h2>
+          <h2 className="text-[17px] font-semibold text-white mb-3">{t.connected}</h2>
           {list === null ? (
-            <div className="h-5 w-40 rounded bg-black/[0.05] animate-pulse" />
+            <div className="h-5 w-40 rounded bg-white/[0.08] animate-pulse" />
           ) : list.length === 0 ? (
-            <p className="text-[14px] text-[#52525B]">{t.none}</p>
+            <p className="text-[14px]" style={{ color: "rgba(255,255,255,.66)" }}>{t.none}</p>
           ) : (
             <ul className="flex flex-col">
               {list.map((c) => (
-                <li key={c.clientId} className="flex items-center justify-between gap-3 py-3 border-t border-black/[0.06] first:border-t-0">
+                <li key={c.clientId} className="flex items-center justify-between gap-3 py-3 border-t border-white/[0.08] first:border-t-0">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="h-9 w-9 rounded-full shrink-0 flex items-center justify-center text-white" style={{ background: "#15803D" }}>
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" /></svg>
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[15px] font-medium text-[#0A0A0A] truncate">{c.name || t.unknown}</div>
-                      <div className="text-[12.5px] text-[#71717A]">
+                      <div className="text-[15px] font-medium text-white truncate">{c.name || t.unknown}</div>
+                      <div className="text-[12.5px]" style={{ color: "rgba(255,255,255,.55)" }}>
                         {t.since} {date(c.since)}
                       </div>
                     </div>
                   </div>
-                  <button type="button" disabled={busy === c.clientId} onClick={() => disconnect(c.clientId)} className="h-9 px-4 rounded-full text-[13px] font-medium shrink-0 disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px rgba(10,10,10,.14)", color: "#0A0A0A" }}>
+                  <button type="button" disabled={busy === c.clientId} onClick={() => disconnect(c.clientId)} className="h-9 px-4 rounded-full text-[13px] font-medium shrink-0 disabled:opacity-50" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.25)", color: "#fff" }}>
                     {t.disconnect}
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-[12.5px] text-[#71717A] mt-4 leading-relaxed">{t.safe}</p>
+          <p className="text-[12.5px] mt-4 leading-relaxed" style={{ color: "rgba(255,255,255,.55)" }}>{t.safe}</p>
         </div>
       </div>
     </div>
