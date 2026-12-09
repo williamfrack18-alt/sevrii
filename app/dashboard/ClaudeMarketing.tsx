@@ -13,6 +13,17 @@ import { attachVideoAction, getMarketingPanelAction, orderVideoAdAction, removeV
 
 const CARD = { background: "#FFFFFF", boxShadow: "0 1px 2px rgba(10,10,10,.04), 0 10px 30px -14px rgba(10,10,10,.14), 0 0 0 1px rgba(10,10,10,.05)" } as const;
 const GREEN = "#15803D";
+// A rough range for US local-service ads on Facebook/Instagram: $8–14 per
+// 1,000 impressions, each person seeing it ~1.4–1.8 times, 0.8–1.5% clicking.
+function adEstimate(budgetCents: number): { reach: string; clicks: string } | null {
+  const usdBudget = budgetCents / 100;
+  if (usdBudget < 1) return null;
+  const nice = (n: number) => (n >= 1000 ? Math.round(n / 100) * 100 : n >= 100 ? Math.round(n / 10) * 10 : Math.max(1, Math.round(n))).toLocaleString("en-US");
+  const impLow = (usdBudget / 14) * 1000;
+  const impHigh = (usdBudget / 8) * 1000;
+  return { reach: `${nice(impLow / 1.8)}–${nice(impHigh / 1.4)}`, clicks: `${nice(impLow * 0.008)}–${nice(impHigh * 0.015)}` };
+}
+
 const usd = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 const T = {
@@ -67,6 +78,8 @@ const T = {
     total: "Total",
     payBtn: (t: string) => `Pagar ${t} y anunciar`,
     note: "Sevrii revisa el anuncio y lo publica desde su cuenta de Facebook e Instagram, llevando la gente a tu página. Si no se aprueba, te devolvemos todo.",
+    estimate: (r: string, c: string) => `Estimado: ${r} personas podrían verlo y ${c} entrar a tu página.`,
+    estimateNote: "Es un cálculo aproximado para negocios como el tuyo, no una garantía.",
     cancel: "Cancelar",
     off: "La publicidad con Sevrii se activa muy pronto.",
     unpublished: "Publica tu página antes de anunciarla.",
@@ -125,6 +138,8 @@ const T = {
     total: "Total",
     payBtn: (t: string) => `Pay ${t} and advertise`,
     note: "Sevrii reviews the ad and runs it from its Facebook and Instagram account, sending people to your page. If it isn't approved, you get everything back.",
+    estimate: (r: string, c: string) => `Estimate: ${r} people could see it and ${c} visit your page.`,
+    estimateNote: "A rough estimate for businesses like yours, not a guarantee.",
     cancel: "Cancel",
     off: "Advertising with Sevrii turns on very soon.",
     unpublished: "Publish your page before advertising it.",
@@ -458,6 +473,7 @@ function AdForm({ t, v, data, onDone, onCancel }: { t: TT; v: AdVideo; data: Mar
   const n = Math.round(Number(days) || 0);
   const budget = dailyCents * n;
   const fee = Math.round((budget * data.feePct) / 100);
+  const est = adEstimate(budget);
   async function go() {
     setErr("");
     setBusy(true);
@@ -500,6 +516,12 @@ function AdForm({ t, v, data, onDone, onCancel }: { t: TT; v: AdVideo; data: Mar
         <div className="flex justify-between"><span>{t.fee(data.feePct)}</span><span>{usd(fee)}</span></div>
         <div className="flex justify-between font-semibold text-[#0A0A0A] border-t border-black/10 pt-1"><span>{t.total}</span><span>{usd(budget + fee)}</span></div>
       </div>
+      {est && (
+        <div className="text-[13px] rounded-xl px-3 py-2 bg-white border border-black/[0.06] text-[#3F3F46]">
+          {t.estimate(est.reach, est.clicks)}
+          <span className="block text-[11.5px] text-[#71717A]">{t.estimateNote}</span>
+        </div>
+      )}
       {err && <p className="text-[13px] text-red-600">{err}</p>}
       {blocked && <p className="text-[13px]" style={{ color: "#92400E" }}>{blocked}</p>}
       <div className="flex gap-3 items-center">

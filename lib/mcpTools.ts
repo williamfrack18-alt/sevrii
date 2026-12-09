@@ -37,6 +37,8 @@ import {
   MAX_DAYS,
   MIN_BUDGET_CENTS,
   MIN_DAILY_CENTS,
+  adArea,
+  adsOrderable,
   adsReady,
   businessPhotos,
   countOrdersToday,
@@ -47,6 +49,8 @@ import {
   launchAdOrder,
   listAdOrders,
   listAdOrdersByStatus,
+  markAdOrderLive,
+  recordAdStats,
   refreshAdStats,
   refundAdOrder,
   screenAd,
@@ -1127,7 +1131,7 @@ const TOOLS: Tool[] = [
     },
     annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
-      if (!adsReady()) throw new ToolError("Sevrii's advertising isn't turned on yet. Try again soon.");
+      if (!adsOrderable()) throw new ToolError("Sevrii's advertising isn't turned on yet. Try again soon.");
       const b = await pickBusiness(user, args);
       if (!b.published) throw new ToolError("The page must be published before advertising it. Publish it in Sevrii first.");
       const budgetCents = toCents(args.budget_usd);
@@ -1222,7 +1226,7 @@ const TOOLS: Tool[] = [
     title: "Admin · Ads waiting for review",
     admin: true,
     description:
-      "SEVRII ADMIN. Paid ad orders waiting for review, with the texts, the photo, the automatic warnings and the business's page. Review each one as Sevrii's ad reviewer: it runs from Sevrii's own Meta account, so one bad ad can get Sevrii's whole account blocked. Approve only if the ad is honest, matches what the page sells, and follows Meta's advertising standards (no guaranteed results, no health/weight/money promises, no 'Are you…?' about personal attributes, no adult, weapons, drugs, gambling, crypto, misleading offers, or political/social issues). If unsure, reject with a clear reason the owner can fix.",
+      "SEVRII ADMIN. Paid ad orders waiting for review, with the texts, the photo, the automatic warnings and the business's page. Review each one as Sevrii's ad reviewer: it runs from Sevrii's own Meta account, so one bad ad can get Sevrii's whole account blocked. Approve only if the ad is honest, matches what the page sells, and follows Meta's advertising standards (no guaranteed results, no health/weight/money promises, no 'Are you…?' about personal attributes, no adult, weapons, drugs, gambling, crypto, misleading offers, or political/social issues). If unsure, reject with a clear reason the owner can fix. To publish an approved one by hand (the usual way): in Sevrii's Meta Business → Ads Manager, create a campaign (goal: traffic) with the order's video (download video_url) or photo, its texts, a daily budget of daily_budget for its days, the area, and the link to its page; then call admin_publish_ad with the campaign's link.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async () => {
@@ -1244,9 +1248,11 @@ const TOOLS: Tool[] = [
             image_url: o.imageUrl,
             video_url: o.videoUrl || undefined,
             budget: usd(o.budgetCents),
+            daily_budget: usd(Math.floor(o.budgetCents / Math.max(1, o.days))),
             fee: usd(o.feeCents),
             days: o.days,
             radius_miles: o.radiusMiles,
+            area: b ? adArea(b, o.radiusMiles) : null,
             meta_special_category: o.special,
             automatic_warnings: o.flags,
             paid_at: o.paidAt,
@@ -1261,8 +1267,14 @@ const TOOLS: Tool[] = [
     name: "admin_publish_ad",
     title: "Admin · Approve and publish an ad",
     admin: true,
-    description: "SEVRII ADMIN. Approve a paid ad and publish it now on Sevrii's Meta ad account (Facebook + Instagram), with its budget, days and area, sending people to the business's page. Only after reviewing it with admin_list_pending_ads.",
-    inputSchema: { type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"], additionalProperties: false },
+    description:
+      "SEVRII ADMIN. Mark a paid ad as published on Sevrii's Meta account (Facebook + Instagram), sending people to the business's page. Usually you first create the campaign by hand in Sevrii's Meta Ads Manager (see admin_list_pending_ads) and pass its link here: the ad counts as live from now for its days and the owner sees it running. Only after reviewing it.",
+    inputSchema: {
+      type: "object",
+      properties: { order_id: { type: "string" }, campaign_link: { type: "string", maxLength: 500, description: "Link to the campaign in Meta Ads Manager (https://…facebook.com/…)." } },
+      required: ["order_id"],
+      additionalProperties: false,
+    },
     annotations: { destructiveHint: true, openWorldHint: true },
     run: async (_user, args) => {
       const order = await getAdOrder(str(args.order_id, 40));
@@ -1270,6 +1282,10 @@ const TOOLS: Tool[] = [
       if (order.status !== "in_review") throw new ToolError(`This order is "${order.status}", not waiting for review.`);
       const b = await getBusinessById(order.businessId);
       if (!b) throw new ToolError("The business no longer exists. Reject it to refund the owner.");
+      if (!adsReady()) {
+        const done = await markAdOrderLive(order, str(args.campaign_link, 500));
+        return `Marked ${done.id} for ${b.name} as live: ${usd(done.budgetCents)} over ${done.days} days, ends ${done.endsAt}. Update its numbers from Ads Manager with admin_record_ad_stats so the owner sees them.`;
+      }
       try {
         const done = await launchAdOrder(order, b);
         return `Published ${done.id} for ${b.name}: ${usd(done.budgetCents)} over ${done.days} days, ends ${done.endsAt}. Meta reviews it before it starts showing (minutes to a few hours).`;
@@ -1300,7 +1316,7 @@ const TOOLS: Tool[] = [
     name: "admin_ads_report",
     title: "Admin · Running ads",
     admin: true,
-    description: "SEVRII ADMIN. Every ad Sevrii is running, with fresh numbers from Meta and Meta's review status. Watch for DISAPPROVED or WITH_ISSUES and for ads that spend without clicks.",
+    description: "SEVRII ADMIN. Every ad Sevrii is running, with its numbers and Meta's review status. Ads made by hand show the numbers last copied with admin_record_ad_stats: refresh them from Ads Manager. Watch for disapproved ads and for ads that spend without clicks.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async () => {
@@ -1320,6 +1336,9 @@ const TOOLS: Tool[] = [
             impressions: o.stats.impressions ?? 0,
             clicks: o.stats.clicks ?? 0,
             ends: o.endsAt,
+            made_by_hand: o.meta.manual ? true : undefined,
+            campaign_link: o.meta.link || undefined,
+            numbers_updated: o.meta.manual ? o.stats.at ?? "never" : undefined,
           };
         })
       );
@@ -1330,14 +1349,47 @@ const TOOLS: Tool[] = [
     name: "admin_stop_ad",
     title: "Admin · Stop a running ad",
     admin: true,
-    description: "SEVRII ADMIN. Stop a running ad early (e.g. Meta flagged it, or the owner asked). It's paused on Meta and the owner gets back the ad budget that wasn't spent; Sevrii's fee isn't refunded.",
-    inputSchema: { type: "object", properties: { order_id: { type: "string" }, reason: { type: "string", maxLength: 300 } }, required: ["order_id", "reason"], additionalProperties: false },
+    description: "SEVRII ADMIN. Stop a running ad early (e.g. Meta flagged it, or the owner asked). The owner gets back the ad budget that wasn't spent; Sevrii's fee isn't refunded. For an ad made by hand, pause it in Ads Manager first and pass what it spent (spent_usd).",
+    inputSchema: {
+      type: "object",
+      properties: { order_id: { type: "string" }, reason: { type: "string", maxLength: 300 }, spent_usd: { type: "number", minimum: 0, description: "For ads made by hand: what Ads Manager says it spent." } },
+      required: ["order_id", "reason"],
+      additionalProperties: false,
+    },
     annotations: { destructiveHint: true, openWorldHint: true },
     run: async (_user, args) => {
       const order = await getAdOrder(str(args.order_id, 40));
       if (!order) throw new ToolError("Order not found.");
-      const { order: done, refundedCents } = await stopAdOrder(order, str(args.reason, 300) || "Detenido por Sevrii.");
+      if (order.meta.manual && args.spent_usd === undefined) throw new ToolError("Pause it in Ads Manager first and pass what it spent (spent_usd).");
+      const { order: done, refundedCents } = await stopAdOrder(order, str(args.reason, 300) || "Detenido por Sevrii.", args.spent_usd === undefined ? undefined : Number(args.spent_usd));
       return `Stopped ${done.id}. Refunded ${usd(refundedCents)} of unspent ad budget to the owner.`;
+    },
+  },
+  {
+    name: "admin_record_ad_stats",
+    title: "Admin · Update an ad's numbers",
+    admin: true,
+    description: "SEVRII ADMIN. For an ad made by hand: copy its current numbers from Meta Ads Manager (amount spent, impressions, reach, link clicks) so the owner sees them in Sevrii → Marketing. Do it at least once a day while it runs, and once when it ends.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        order_id: { type: "string" },
+        spent_usd: { type: "number", minimum: 0 },
+        impressions: { type: "integer", minimum: 0 },
+        reach: { type: "integer", minimum: 0 },
+        clicks: { type: "integer", minimum: 0, description: "Link clicks (people who went to the page)." },
+      },
+      required: ["order_id", "spent_usd", "impressions", "reach", "clicks"],
+      additionalProperties: false,
+    },
+    annotations: { destructiveHint: false, openWorldHint: false },
+    run: async (_user, args) => {
+      const order = await getAdOrder(str(args.order_id, 40));
+      if (!order) throw new ToolError("Order not found.");
+      if (!order.meta.manual) throw new ToolError("This ad's numbers come from Meta automatically.");
+      if (!["active", "paused", "completed", "stopped"].includes(order.status)) throw new ToolError(`This order is "${order.status}", not running.`);
+      const done = await recordAdStats(order, { spend: Number(args.spent_usd), impressions: Number(args.impressions), reach: Number(args.reach), clicks: Number(args.clicks) });
+      return `Saved for ${done.id}: spent ${usd(Math.round((done.stats.spend ?? 0) * 100))} of ${usd(done.budgetCents)}, reach ${done.stats.reach}, impressions ${done.stats.impressions}, clicks ${done.stats.clicks}. Status: ${done.status}.`;
     },
   },
 ];

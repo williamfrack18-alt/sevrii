@@ -39,6 +39,20 @@ export function adsReady(): boolean {
   return Boolean(process.env.SEVRII_META_AD_ACCOUNT_ID && process.env.SEVRII_META_PAGE_ID && process.env.SEVRII_META_TOKEN && process.env.META_APP_SECRET && process.env.STRIPE_SECRET_KEY);
 }
 
+// Clients can pay for ads as soon as Stripe works. With Sevrii's Meta keys an
+// approval publishes the ad by API; without them (the usual way) Sevrii's team,
+// or Sevrii's own Claude, creates the campaign in Meta Business by hand from the
+// admin panel's details and records it and its numbers here.
+export function adsOrderable(): boolean {
+  return Boolean(process.env.STRIPE_SECRET_KEY);
+}
+
+// Stripe test keys = Sevrii's test copy: ads are paid with test money, so they
+// must never reach Meta (approving would spend real money on Sevrii's account).
+export function adsTestMode(): boolean {
+  return /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || "");
+}
+
 export type AdOrderStatus = "awaiting_payment" | "in_review" | "active" | "paused" | "completed" | "stopped" | "rejected" | "refunded" | "failed";
 export type AdOrder = {
   id: string;
@@ -59,7 +73,7 @@ export type AdOrder = {
   checkoutUrl: string;
   sessionId: string;
   paymentIntent: string;
-  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string };
+  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string; manual?: boolean; link?: string };
   stats: { spend?: number; impressions?: number; reach?: number; clicks?: number; at?: string; review?: string };
   note: string;
   createdAt: string;
@@ -272,7 +286,7 @@ export async function markAdOrderPaid(session: Record<string, unknown>): Promise
     WHERE id = ${id} AND status = 'awaiting_payment' RETURNING id`) as { id: string }[];
   if (!done.length) return;
   // Meta takes a while to process a video: hand it over now, so it's ready by review time.
-  if (order.videoUrl && adsReady()) await ensureMetaVideo(order).catch(() => {});
+  if (order.videoUrl && adsReady() && !adsTestMode()) await ensureMetaVideo(order).catch(() => {});
   const { notifyAdmins } = await import("./notify");
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
   await notifyAdmins(
@@ -338,6 +352,7 @@ async function videoThumb(videoId: string, token: string): Promise<string> {
 // Sevrii's account and turn them on. Undoes everything if a step fails.
 export async function launchAdOrder(order: AdOrder, business: BusinessRow): Promise<AdOrder> {
   if (!adsReady()) throw new MetaError("Sevrii's Meta account isn't set up.");
+  if (adsTestMode()) throw new MetaError("Modo prueba: este anuncio se pagó con dinero de prueba y no se publica en Facebook. Recházalo para probar el reembolso.");
   if (order.status !== "in_review") throw new MetaError("This ad isn't waiting for approval.");
   const token = sevriiToken();
   const acct = await graph<{ currency?: string; account_status?: number }>("GET", act(), { fields: "currency,account_status" }, token);
@@ -434,6 +449,43 @@ export async function launchAdOrder(order: AdOrder, business: BusinessRow): Prom
   }
 }
 
+// Where the ad should show, in words, for whoever creates it in Ads Manager.
+export function adArea(b: BusinessRow, radiusMiles: number | null): string {
+  const s = b.site;
+  const place = [s.baseCity || b.city || "", s.baseState].filter(Boolean).join(", ");
+  if (s.reachMode === "local") return `${place || "Alrededor del negocio"} · ${radiusMiles || s.reachRadius || 10} millas`;
+  if (s.reachMode === "remote") return s.reachScope === "state" && s.baseState ? `Todo ${s.baseState} (en línea)` : s.reachScope === "world" ? "EE. UU. y otros países (en línea)" : "Todo EE. UU. (en línea)";
+  return place || "Todo EE. UU.";
+}
+
+// Created by hand in Sevrii's Meta Business: the ad is live from now for its days.
+export async function markAdOrderLive(order: AdOrder, link: string): Promise<AdOrder> {
+  await ensure();
+  if (order.status !== "in_review") throw new Error("This ad isn't waiting for approval.");
+  const clean = /^https:\/\/([a-z0-9-]+\.)*(facebook|meta|fb)\.com\//i.test(link.trim()) ? link.trim().slice(0, 500) : "";
+  const meta = { manual: true, ...(clean ? { link: clean } : {}) };
+  const rows = (await sql`
+    UPDATE ad_orders SET status = 'active', meta = ${JSON.stringify(meta)}::jsonb, "launchedAt" = now(), "endsAt" = now() + make_interval(days => ${order.days}), note = ''
+    WHERE id = ${order.id} AND status = 'in_review' RETURNING *`) as Record<string, unknown>[];
+  if (!rows[0]) throw new Error("This ad isn't waiting for approval.");
+  return row(rows[0]);
+}
+
+// The numbers copied from Meta Ads Manager for a campaign made by hand; the
+// owner sees them in Marketing.
+export async function recordAdStats(order: AdOrder, input: { spend: number; impressions: number; reach: number; clicks: number }): Promise<AdOrder> {
+  await ensure();
+  if (!order.meta.manual) throw new Error("This ad's numbers come from Meta automatically.");
+  if (!["active", "paused", "completed", "stopped"].includes(order.status)) throw new Error("This ad isn't running.");
+  const whole = (x: number) => Math.min(1e9, Math.max(0, Math.round(Number(x) || 0)));
+  const spend = Math.min(order.budgetCents / 100, Math.max(0, Math.round((Number(input.spend) || 0) * 100) / 100));
+  const stats = { ...order.stats, spend, impressions: whole(input.impressions), reach: whole(input.reach), clicks: whole(input.clicks), at: new Date().toISOString() };
+  const ended = order.endsAt && Date.now() > Date.parse(order.endsAt);
+  const status = order.status === "active" && ended ? "completed" : order.status;
+  const rows = (await sql`UPDATE ad_orders SET stats = ${JSON.stringify(stats)}::jsonb, status = ${status} WHERE id = ${order.id} RETURNING *`) as Record<string, unknown>[];
+  return rows[0] ? row(rows[0]) : order;
+}
+
 // Not approved (or Meta can't run it): the owner gets all their money back.
 export async function refundAdOrder(order: AdOrder, note: string): Promise<AdOrder> {
   if (!["in_review", "failed"].includes(order.status)) throw new Error("Only an ad waiting for approval can be refunded here.");
@@ -448,6 +500,10 @@ export async function refundAdOrder(order: AdOrder, note: string): Promise<AdOrd
 
 // Numbers from Meta (cached for 30 minutes); marks it finished once its days are over.
 export async function refreshAdStats(order: AdOrder, force = false): Promise<AdOrder> {
+  if (order.meta.manual && order.status === "active" && order.endsAt && Date.now() > Date.parse(order.endsAt)) {
+    const rows = (await sql`UPDATE ad_orders SET status = 'completed' WHERE id = ${order.id} AND status = 'active' RETURNING *`) as Record<string, unknown>[];
+    return rows[0] ? row(rows[0]) : order;
+  }
   if (!order.meta.campaignId || !adsReady()) return order;
   if (!force && order.stats.at && Date.now() - Date.parse(order.stats.at) < 30 * 60 * 1000) return order;
   try {
@@ -483,12 +539,19 @@ export async function setAdOrderNote(id: string, note: string): Promise<void> {
 
 // Stop a running ad early: it's paused on Meta and the owner gets back the part
 // of the ad budget that wasn't spent (Sevrii's fee isn't refunded, Terms §7).
-export async function stopAdOrder(order: AdOrder, reason: string): Promise<{ order: AdOrder; refundedCents: number }> {
-  if (!["active", "paused"].includes(order.status) || !order.meta.campaignId) throw new Error("Only a running ad can be stopped.");
-  const token = sevriiToken();
-  await graph("POST", order.meta.campaignId, { status: "PAUSED" }, token);
-  const r = await graph<{ data?: Record<string, unknown>[] }>("GET", `${order.meta.campaignId}/insights`, { fields: "spend", date_preset: "maximum" }, token).catch(() => ({ data: [] as Record<string, unknown>[] }));
-  const spentCents = Math.round((Number(r.data?.[0]?.spend) || 0) * 100);
+// For an ad made by hand, pause it in Meta first and pass what it spent.
+export async function stopAdOrder(order: AdOrder, reason: string, spentUsd?: number): Promise<{ order: AdOrder; refundedCents: number }> {
+  if (!["active", "paused"].includes(order.status) || !(order.meta.campaignId || order.meta.manual)) throw new Error("Only a running ad can be stopped.");
+  let spentCents: number;
+  if (order.meta.manual) {
+    const spent = spentUsd ?? order.stats.spend ?? 0;
+    spentCents = Math.min(order.budgetCents, Math.max(0, Math.round((Number(spent) || 0) * 100)));
+  } else {
+    const token = sevriiToken();
+    await graph("POST", order.meta.campaignId as string, { status: "PAUSED" }, token);
+    const r = await graph<{ data?: Record<string, unknown>[] }>("GET", `${order.meta.campaignId}/insights`, { fields: "spend", date_preset: "maximum" }, token).catch(() => ({ data: [] as Record<string, unknown>[] }));
+    spentCents = Math.round((Number(r.data?.[0]?.spend) || 0) * 100);
+  }
   const refundCents = Math.max(0, order.budgetCents - spentCents);
   if (refundCents > 0 && order.paymentIntent) {
     await stripe("POST", "refunds", { payment_intent: order.paymentIntent, amount: String(refundCents), "metadata[orderId]": order.id, "metadata[kind]": "ad_unspent" }, { idempotencyKey: `ad-stop-${order.id}` });

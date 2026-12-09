@@ -10,7 +10,7 @@ import {
   MAX_DAYS,
   MIN_BUDGET_CENTS,
   MIN_DAILY_CENTS,
-  adsReady,
+  adsOrderable,
   businessPhotos,
   countOrdersToday,
   createAdOrder,
@@ -71,9 +71,9 @@ export async function getMarketingPanelAction(): Promise<MarketingPanel | null> 
       endsAt: x.endsAt,
       note: x.note,
       checkoutUrl: x.status === "awaiting_payment" ? x.checkoutUrl : "",
-      stats: x.meta.campaignId ? { reach: x.stats.reach ?? 0, clicks: x.stats.clicks ?? 0, spend: x.stats.spend ?? 0 } : null,
+      stats: x.meta.campaignId || (x.meta.manual && x.stats.at) ? { reach: x.stats.reach ?? 0, clicks: x.stats.clicks ?? 0, spend: x.stats.spend ?? 0 } : null,
     })),
-    adsReady: adsReady(),
+    adsReady: adsOrderable(),
     feePct: feePct(),
     published: Boolean(b.published),
   };
@@ -101,7 +101,7 @@ export async function orderVideoAdAction(input: { videoId: string; dailyUsd: num
   const o = await owner();
   if (!o) return { ok: false, error: "auth" };
   const { user, business: b } = o;
-  if (!adsReady()) return { ok: false, error: "off" };
+  if (!adsOrderable()) return { ok: false, error: "off" };
   if (!b.published) return { ok: false, error: "unpublished" };
   const v = await getAdVideo(b.id, String(input.videoId || ""));
   if (!v || v.status !== "uploaded" || !v.videoUrl) return { ok: false, error: "video" };
