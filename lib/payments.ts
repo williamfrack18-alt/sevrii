@@ -257,7 +257,7 @@ export async function checkoutForLink(business: BusinessRow, link: PaymentLinkRo
     mode: "payment",
     // Cards only (Apple Pay / Google Pay go through card): other methods have
     // other Stripe fees, which breaks "5% all included", and bank debits settle days later.
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(link.amountCents),
@@ -412,7 +412,7 @@ export async function checkoutForAgentOffer(
   const affPct = aff ? Math.max(0, Math.min(50, aff.percent)) : 0;
   const params: Record<string, string> = {
     mode: offer.billing === "monthly" ? "subscription" : "payment",
-    "payment_method_types[0]": "card",
+    "allowed_payment_method_types[0]": "card",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(firstCents),
