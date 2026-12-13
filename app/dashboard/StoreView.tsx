@@ -204,28 +204,6 @@ export default function StoreView({
   // already published stays editable). Until then: what's left, and a way back.
   if (storeLocked(business)) return <StrategyGate area="store" business={business} lang={lang} onBrain={onBrain} />;
 
-  // Creating the page: first the required fields of the fixed template (like
-  // a product listing). Then the Store, where the chat builds the sections below.
-  if (!business.published && !business.site.start)
-    return (
-      <CreatePage
-        business={business}
-        services={services}
-        onClaude={onClaude}
-        lang={lang}
-        onDone={(res) => {
-          onUpdated(
-            toClientBusiness(res.business),
-            res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))
-          );
-          setSync({ key: Date.now(), messages: res.messages });
-          onMessages?.(res.messages);
-          setPane("preview");
-          bump();
-        }}
-      />
-    );
-
   // Store has two tabs: "Editar" (every field, then Guardar) and "Vista previa"
   // (the page as customers see it). Without onTab (older callers) the form
   // opens in place.
@@ -242,6 +220,56 @@ export default function StoreView({
       ))}
     </div>
   ) : null;
+
+  // Creating the page: first the required fields of the fixed template (like
+  // a product listing). Then the Store, where the chat builds the sections below.
+  // With the two tabs, "Vista previa" says there's nothing to see yet (instead
+  // of showing the same form twice) and saving the form moves to it.
+  if (!business.published && !business.site.start) {
+    if (onTab && !editing)
+      return (
+        <div className="flex flex-col min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
+          {tabs && <div className="store-tabs-bar">{tabs}</div>}
+          <div className="flex-1 flex items-center justify-center px-5 py-16">
+            <div className="glow-card max-w-[520px] w-full p-8 md:p-10 text-center flex flex-col items-center gap-4 text-white">
+              <BarIcon d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" size={30} />
+              <h2 className="text-[22px] font-semibold text-white">{es ? "Tu página todavía no existe" : "Your page doesn't exist yet"}</h2>
+              <p className="text-[14.5px] leading-relaxed" style={{ color: "rgba(255,255,255,.7)" }}>
+                {es
+                  ? "Llena lo básico en Editar (título, descripción y un paquete con precio) y aprieta Guardar. Aquí vas a ver tu página tal como la verán tus clientes."
+                  : "Fill in the basics in Edit (title, description and one package with a price) and press Save. You'll see your page here just as your customers will."}
+              </p>
+              <button type="button" onClick={openEdit} className="glow-btn">
+                {es ? "Ir a Editar" : "Go to Edit"}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    return (
+      <div className="flex flex-col min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
+        {tabs && <div className="store-tabs-bar">{tabs}</div>}
+        <CreatePage
+          business={business}
+          services={services}
+          onClaude={onClaude}
+          lang={lang}
+          onDone={(res) => {
+            onUpdated(
+              toClientBusiness(res.business),
+              res.services.map((x) => ({ id: x.id, name: x.name, price: x.price, description: x.description }))
+            );
+            setSync({ key: Date.now(), messages: res.messages });
+            onMessages?.(res.messages);
+            setPane("preview");
+            onTab?.("preview");
+            bump();
+          }}
+        />
+      </div>
+    );
+  }
+
 
   if (editing)
     return (
