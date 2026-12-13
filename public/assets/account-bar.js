@@ -9,22 +9,19 @@
   var en = slot.getAttribute('data-lang') === 'en';
   var job = slot.getAttribute('data-job') === '1';
   var T = en
-    ? { hello: 'Hello, ', guest: 'Hello, sign in', account: 'Account', mine: 'My account', signIn: 'Sign in', newHere: 'New customer?', start: 'Start here', your: 'Your account', orders: 'My orders', cart: 'My cart', guarantee: 'Sevrii Guarantee', logout: 'Sign out', ordersTop: 'My', ordersBottom: 'orders', cartLabel: 'Cart', sell: job ? 'Looking for work?' : 'Do you sell on Sevrii?', sellLink: 'Go to your panel', panel: 'Go to my seller panel' }
+    ? { hello: 'Hi, ', guest: 'Hello, sign in', account: 'Account', mine: 'My account', signIn: 'Sign in', newHere: 'New customer?', start: 'Start here', your: 'Your account', orders: 'My orders', cart: 'My cart', guarantee: 'Sevrii Guarantee', logout: 'Sign out', ordersTop: 'My', ordersBottom: 'orders', cartLabel: 'Cart', sell: job ? 'Looking for work?' : 'Do you sell on Sevrii?', sellLink: 'Go to your panel', panel: 'Go to my seller panel' }
     : { hello: 'Hola, ', guest: 'Hola, identifícate', account: 'Cuenta', mine: 'Mi cuenta', signIn: 'Identifícate', newHere: '¿Eres cliente nuevo?', start: 'Empieza aquí', your: 'Tu cuenta', orders: 'Mis pedidos', cart: 'Mi carrito', guarantee: 'Garantía Sevrii', logout: 'Cerrar sesión', ordersTop: 'Mis', ordersBottom: 'pedidos', cartLabel: 'Carrito', sell: job ? '¿Buscas trabajo?' : '¿Vendes en Sevrii?', sellLink: 'Entra a tu panel', panel: 'Ir a mi panel de vendedor' };
 
   var css = '' +
-    '.sab{display:flex;align-items:center;gap:4px;color:#fff;font-family:inherit}' +
+    '.sab{display:flex;align-items:center;gap:2px;color:#fff;font-family:inherit}' +
     '.sab a,.sab button{color:inherit;text-decoration:none;font:inherit}' +
     '.sab-box{position:relative}' +
-    '.sab-btn,.sab-orders,.sab-cart{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid transparent;border-radius:10px;background:none;cursor:pointer;white-space:nowrap;line-height:1.15}' +
-    '.sab-btn:hover,.sab-orders:hover,.sab-cart:hover,.sab-box.open .sab-btn{border-color:rgba(255,255,255,.55)}' +
-    '.sab-ic{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);font-size:13px;font-weight:700;flex-shrink:0}' +
-    '.sab-two{display:flex;flex-direction:column;text-align:left}' +
-    '.sab-two small,.sab-orders small{font-size:11.5px;color:rgba(255,255,255,.75)}' +
-    '.sab-two b,.sab-orders b,.sab-cart b{font-size:14px;font-weight:700}' +
-    '.sab-orders{flex-direction:column;align-items:flex-start;gap:0}' +
+    '.sab-btn,.sab-orders,.sab-cart{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border:none;border-radius:999px;background:none;cursor:pointer;white-space:nowrap;font-size:14px;font-weight:500;color:rgba(255,255,255,.92);transition:background .15s ease}' +
+    '.sab-btn:hover,.sab-orders:hover,.sab-cart:hover,.sab-box.open .sab-btn{background:rgba(255,255,255,.1);color:#fff}' +
+    '.sab-ic{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);font-size:12px;font-weight:700;flex-shrink:0}' +
+    '.sab-car{font-size:10px;opacity:.7;margin-left:-2px}' +
     '.sab-cart-ic{position:relative;display:flex}' +
-    '.sab-n{position:absolute;top:-7px;left:13px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#3ddc84;color:#04140a;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}' +
+    '.sab-n{position:absolute;top:-6px;right:-8px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#3ddc84;color:#04140a;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center}' +
     '.sab-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:280px;background:#fff;color:#0a0a0a;border-radius:14px;box-shadow:0 18px 50px -12px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.06);padding:14px;display:flex;flex-direction:column;gap:10px;text-align:left}' +
     '.sab-menu[hidden]{display:none}' +
     '.sab-menu .sab-cta{display:flex;align-items:center;justify-content:center;height:40px;border-radius:999px;background:#0f3d26;color:#fff!important;font-weight:700;font-size:14px}' +
@@ -36,15 +33,17 @@
     '.sab-menu .sab-item:hover{color:#15803d!important;text-decoration:underline}' +
     '.sab-menu .sab-sell{font-size:12.5px;color:#52525b}' +
     '.sab-menu .sab-sell a{color:#15803d!important;font-weight:700}' +
-    '@media (max-width:1360px){.sab-orders{display:none}}' +
-    '@media (max-width:860px){.sab-two,.sab-cart b{display:none}.sab-btn,.sab-cart{padding:6px}.sab-menu{position:fixed;left:16px;right:16px;top:64px;width:auto}}' +
+    /* Language: a small pill set apart from the account corner by a thin line. */
+    'header nav .lang-pill{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.8)!important;font-size:12.5px;font-weight:600;letter-spacing:.4px;position:relative;margin-left:12px;transition:border-color .15s ease,color .15s ease}' +
+    'header nav .lang-pill:hover{border-color:rgba(255,255,255,.55);color:#fff!important}' +
+    'header nav .lang-pill::before{content:"";position:absolute;left:-14px;top:4px;bottom:4px;width:1px;background:rgba(255,255,255,.18)}' +
     'header nav .nav-links a,header nav .btn{white-space:nowrap}' +
     'header nav .logo{flex-shrink:0;margin-right:12px}' +
-    '@media (max-width:1440px){header nav .nav-links{gap:24px}}' +
-    '@media (max-width:1280px){header nav .nav-links{gap:18px;font-size:13.5px}}' +
+    '@media (max-width:1440px){header nav .nav-links{gap:26px}}' +
+    '@media (max-width:1280px){header nav .nav-links{gap:20px;font-size:13.5px}.sab-btn,.sab-orders,.sab-cart{padding:0 10px}}' +
+    '@media (max-width:1180px){.sab-orders span,.sab-cart>span:last-child{display:none}}' +
     '@media (max-width:1100px){header nav .nav-links{display:none}}' +
-    '@media (max-width:1200px){.sab-cart b{display:none}}' +
-    '@media (max-width:1040px){.sab-two{display:none}.sab-btn{padding:6px}}';
+    '@media (max-width:860px){.sab-lbl,.sab-car{display:none}.sab-btn{padding:0 7px}.sab-orders{display:none}header nav .lang-pill{margin-left:0;height:30px;padding:0 9px}header nav .lang-pill::before{display:none}header nav .nav-right{gap:8px!important}.sab-menu{position:fixed;left:16px;right:16px;top:64px;width:auto}}';
   var st = document.createElement('style');
   st.textContent = css;
   document.head.appendChild(st);
@@ -53,7 +52,8 @@
     return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   var USER = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
-  var CART = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg>';
+  var BOX = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>';
+  var CART = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg>';
 
   function render(me) {
     var c = me && me.customer;
@@ -75,12 +75,12 @@
       '<div class="sab-box">' +
       '<button type="button" class="sab-btn" aria-haspopup="menu" aria-expanded="false">' +
       '<span class="sab-ic">' + (c ? esc((c.first || '?').charAt(0).toUpperCase()) : USER) + '</span>' +
-      '<span class="sab-two"><small>' + (c ? T.hello + esc(c.first) : T.guest) + '</small><b>' + (c ? T.mine : T.account) + ' ▾</b></span>' +
+      '<span class="sab-lbl">' + (c ? T.hello + esc(c.first) : T.account) + '</span><span class="sab-car" aria-hidden="true">▾</span>' +
       '</button>' +
       '<div class="sab-menu" role="menu" hidden>' + menu + '</div>' +
       '</div>' +
-      '<a class="sab-orders" href="/perfil#pedidos"><small>' + T.ordersTop + '</small><b>' + T.ordersBottom + '</b></a>' +
-      '<a class="sab-cart" href="/perfil#carrito" aria-label="' + T.cartLabel + (n ? ' (' + n + ')' : '') + '"><span class="sab-cart-ic">' + CART + '<span class="sab-n">' + n + '</span></span><b>' + T.cartLabel + '</b></a>' +
+      '<a class="sab-orders" href="/perfil#pedidos" aria-label="' + T.orders + '">' + BOX + '<span>' + T.orders + '</span></a>' +
+      '<a class="sab-cart" href="/perfil#carrito" aria-label="' + T.cartLabel + (n ? ' (' + n + ')' : '') + '"><span class="sab-cart-ic">' + CART + (n ? '<span class="sab-n">' + n + '</span>' : '') + '</span><span>' + T.cartLabel + '</span></a>' +
       '</div>';
 
     var box = slot.querySelector('.sab-box');

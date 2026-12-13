@@ -632,12 +632,11 @@ document.addEventListener('DOMContentLoaded', function(){
       <a href="/agentes">Agentes</a>
       <a href="/afiliados">Afiliados</a>
       <a href="/sevriirobotics">Sevrii Robotics</a>
-      <a href="terminos.html">Términos y Condiciones</a>
-      <a href="/en/work" onclick="try{localStorage.setItem('sevrii_lang','en')}catch(e){}" style="color:var(--muted);">EN</a>
     </div>
-    <div style="display:flex;gap:14px;align-items:center;">
+    <div class="nav-right" style="display:flex;gap:14px;align-items:center;">
       <!-- The customer's account (who hires): filled by /assets/account-bar.js. Sellers sign in from "Ofrecer un servicio" / "Consigue trabajo". -->
       <div id="acct-slot" data-lang="es" data-job="1"><a href="/perfil" class="btn btn-outline">Identifícate</a></div>
+      <a href="/en/work" onclick="try{localStorage.setItem('sevrii_lang','en')}catch(e){}" class="lang-pill" title="English">EN</a>
       <a href="/consiguetrabajo" class="btn btn-primary">Consigue trabajo</a>
     </div>
   </nav>
