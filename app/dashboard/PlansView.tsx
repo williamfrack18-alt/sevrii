@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useLang } from "@/components/LangProvider";
 import { PLANS_TEXT } from "@/lib/plansI18n";
 import { BILLINGS, PLANS, savingFor, STARTER_PRICES, priceFor, usd, type Billing, type ClientPlan, type PlanId } from "@/lib/plans";
-import { checkCodeAction, openPortalAction, startCheckoutAction } from "@/app/billingActions";
+import { checkCodeAction, openPortalAction } from "@/app/billingActions";
 import { ACCENT } from "@/lib/panel";
 
 const GREEN = ACCENT;
@@ -84,10 +84,9 @@ export default function PlansView({
   function checkout(b: Billing) {
     setError("");
     setBilling(b);
-    start(async () => {
-      const r = await startCheckoutAction(b, applied);
-      if (r.url) window.location.href = r.url;
-      else setError(r.error === "not_ready" ? t.notReady : r.error === "already" ? t.already : t.failed);
+    // Paying happens inside Sevrii (/plan/pagar), with Stripe's form embedded.
+    start(() => {
+      window.location.href = `/plan/pagar?billing=${b}${applied ? `&code=${encodeURIComponent(applied)}` : ""}`;
     });
   }
   function portal() {

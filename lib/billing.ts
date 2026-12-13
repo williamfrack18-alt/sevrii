@@ -209,7 +209,24 @@ async function cancelDuplicate(sub: Sub & { latest_invoice?: string | null }): P
 
 export class AlreadySubscribed extends Error {}
 
-export async function createCheckoutUrl(user: UserRow, billing: Billing, opts: { successPath?: string; cancelPath?: string; code?: string } = {}): Promise<string> {
+type CheckoutOpts = { successPath?: string; cancelPath?: string; code?: string };
+
+// Stripe's own page (fallback when the payment form can't load inside Sevrii).
+export async function createCheckoutUrl(user: UserRow, billing: Billing, opts: CheckoutOpts = {}): Promise<string> {
+  const s = await createStarterCheckout(user, billing, opts, false);
+  if (!s.url) throw new Error("checkout has no url");
+  return s.url;
+}
+
+// The payment form shown inside Sevrii (/plan/pagar): Stripe's embedded page.
+// Returns the session's client secret for Stripe.js.
+export async function createEmbeddedCheckout(user: UserRow, billing: Billing, opts: CheckoutOpts = {}): Promise<string> {
+  const s = await createStarterCheckout(user, billing, opts, true);
+  if (!s.client_secret) throw new Error("checkout has no client secret");
+  return s.client_secret;
+}
+
+async function createStarterCheckout(user: UserRow, billing: Billing, opts: CheckoutOpts, embedded: boolean): Promise<{ url?: string; client_secret?: string }> {
   // Never charge a different period or amount than the one the person chose.
   const coded = validCode(opts.code);
   const chosen = priceFor(billing, coded);
@@ -241,7 +258,11 @@ export async function createCheckoutUrl(user: UserRow, billing: Billing, opts: {
     "line_items[0][price_data][recurring][interval]": yearly ? "year" : "month",
     "line_items[0][price_data][recurring][interval_count]": yearly ? "1" : String(chosen.months),
   };
-  const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
+  const done = `${origin}${opts.successPath ?? "/dashboard?view=plans&checkout=success&session_id={CHECKOUT_SESSION_ID}"}`;
+  const where: Record<string, string> = embedded
+    ? { ui_mode: "embedded_page", return_url: done }
+    : { success_url: done, cancel_url: `${origin}${opts.cancelPath ?? "/dashboard?view=plans&checkout=cancel"}` };
+  return stripe<{ url?: string; client_secret?: string }>("POST", "checkout/sessions", {
     ...tax,
     mode: "subscription",
     customer,
@@ -255,10 +276,8 @@ export async function createCheckoutUrl(user: UserRow, billing: Billing, opts: {
     ...(coded ? { "subscription_data[metadata][code]": cleanCode(opts.code) } : {}),
     // A Sevrii code already lowered the price: no second discount on Stripe.
     allow_promotion_codes: coded ? "false" : "true",
-    success_url: `${origin}${opts.successPath ?? "/dashboard?view=plans&checkout=success&session_id={CHECKOUT_SESSION_ID}"}`,
-    cancel_url: `${origin}${opts.cancelPath ?? "/dashboard?view=plans&checkout=cancel"}`,
+    ...where,
   });
-  return session.url;
 }
 
 // Account deletion: stop charging right away (no refund of the current period).

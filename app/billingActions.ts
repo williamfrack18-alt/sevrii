@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/session";
 import { joinPlanWaitlist } from "@/lib/db";
-import { AlreadySubscribed, billingReady, createCheckoutUrl, createPortalUrl, effectivePlan, validCode, yearlyReady } from "@/lib/billing";
+import { AlreadySubscribed, billingReady, createCheckoutUrl, createEmbeddedCheckout, createPortalUrl, effectivePlan, validCode, yearlyReady } from "@/lib/billing";
 import { allow } from "@/lib/guard";
 import { PLANS, cleanCode, readBilling, type Billing, type PlanId } from "@/lib/plans";
 
@@ -19,7 +19,7 @@ export async function checkCodeAction(code: string): Promise<{ ok: boolean; erro
   return { ok: validCode(code) };
 }
 
-export async function startCheckoutAction(billing: Billing, code = ""): Promise<BillingResult> {
+export async function startCheckoutAction(billing: Billing, code = "", after = ""): Promise<BillingResult> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const period = readBilling(billing);
@@ -28,13 +28,43 @@ export async function startCheckoutAction(billing: Billing, code = ""): Promise<
   if (effectivePlan(user) !== "free") return { error: "already" };
   if (!(await allow(`billing:checkout:${user.id}`, 10, 60 * 60))) return { error: "rate" };
   try {
-    return { url: await createCheckoutUrl(user, period, { code: cleanCode(code) }) };
+    const fresh = after === "start";
+    return {
+      url: await createCheckoutUrl(user, period, {
+        code: cleanCode(code),
+        successPath: fresh ? "/start?checkout=success&session_id={CHECKOUT_SESSION_ID}" : undefined,
+        cancelPath: fresh ? "/start" : undefined,
+      }),
+    };
   } catch (err) {
     if (err instanceof AlreadySubscribed) {
       revalidatePath("/dashboard");
       return { error: "already" };
     }
     console.error("[billing] checkout failed", (err as Error)?.message);
+    return { error: "failed" };
+  }
+}
+
+// The payment form inside Sevrii (/plan/pagar). "start" = someone without a
+// project yet: after paying they land on the first step.
+export async function startEmbeddedCheckoutAction(billing: Billing, code = "", after = ""): Promise<{ clientSecret?: string; error?: BillingResult["error"] }> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const period = readBilling(billing);
+  if (!period) return { error: "failed" };
+  if (!billingReady() || !yearlyReady()) return { error: "not_ready" };
+  if (effectivePlan(user) !== "free") return { error: "already" };
+  if (!(await allow(`billing:checkout:${user.id}`, 20, 60 * 60))) return { error: "rate" };
+  const successPath = after === "start" ? "/start?checkout=success&session_id={CHECKOUT_SESSION_ID}" : undefined;
+  try {
+    return { clientSecret: await createEmbeddedCheckout(user, period, { code: cleanCode(code), successPath }) };
+  } catch (err) {
+    if (err instanceof AlreadySubscribed) {
+      revalidatePath("/dashboard");
+      return { error: "already" };
+    }
+    console.error("[billing] embedded checkout failed", (err as Error)?.message);
     return { error: "failed" };
   }
 }
