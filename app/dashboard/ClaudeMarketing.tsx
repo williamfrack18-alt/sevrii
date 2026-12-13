@@ -5,6 +5,7 @@ import { upload } from "@vercel/blob/client";
 import type { ClientBusiness } from "./types";
 import { useClaudeStatus } from "./useClaudeStatus";
 import type { AdVideo } from "@/lib/adVideos";
+import UpgradeModal from "./UpgradeModal";
 import { attachVideoAction, getMarketingPanelAction, orderVideoAdAction, removeVideoAction, type MarketingPanel, type PanelOrder } from "@/app/adVideoActions";
 
 // Marketing with Claude: Claude writes the strategy and the video ideas, the
@@ -84,7 +85,7 @@ const T = {
     off: "La publicidad con Sevrii se activa muy pronto.",
     unpublished: "Publica tu página antes de anunciarla.",
     noVideos: "Aún no hay videos. Pídele a Claude ideas de videos o sube uno tuyo.",
-    err: { video: "Sube el video primero.", days: "Elige entre 3 y 60 días.", daily: "Pon al menos $2 al día.", budget: "El total de anuncios debe ser entre $20 y $5,000.", text: "Escribe el título y el texto del anuncio.", rate: "Demasiados pedidos hoy. Intenta mañana.", failed: "No pudimos crear el pago. Intenta de nuevo.", off: "La publicidad con Sevrii se activa muy pronto.", unpublished: "Publica tu página antes de anunciarla.", auth: "Vuelve a iniciar sesión.", upload: "No se pudo subir el video (máx. 200 MB, MP4 o MOV)." } as Record<string, string>,
+    err: { video: "Sube el video primero.", days: "Elige entre 3 y 60 días.", daily: "Pon al menos $2 al día.", budget: "El total de anuncios debe ser entre $20 y $5,000.", text: "Escribe el título y el texto del anuncio.", rate: "Demasiados pedidos hoy. Intenta mañana.", failed: "No pudimos crear el pago. Intenta de nuevo.", off: "La publicidad con Sevrii se activa muy pronto.", unpublished: "Publica tu página antes de anunciarla.", auth: "Vuelve a iniciar sesión.", upload: "No se pudo subir el video (máx. 200 MB, MP4 o MOV).", plan: "Los anuncios con Sevrii son del plan Starter." } as Record<string, string>,
     paid: "¡Pago recibido! Sevrii está revisando tu anuncio.",
   },
   en: {
@@ -144,13 +145,13 @@ const T = {
     off: "Advertising with Sevrii turns on very soon.",
     unpublished: "Publish your page before advertising it.",
     noVideos: "No videos yet. Ask Claude for video ideas or upload your own.",
-    err: { video: "Upload the video first.", days: "Choose 3 to 60 days.", daily: "Use at least $2 a day.", budget: "Total ads must be between $20 and $5,000.", text: "Write the ad headline and text.", rate: "Too many orders today. Try tomorrow.", failed: "We couldn't create the payment. Try again.", off: "Advertising with Sevrii turns on very soon.", unpublished: "Publish your page before advertising it.", auth: "Sign in again.", upload: "Couldn't upload the video (max 200 MB, MP4 or MOV)." } as Record<string, string>,
+    err: { video: "Upload the video first.", days: "Choose 3 to 60 days.", daily: "Use at least $2 a day.", budget: "Total ads must be between $20 and $5,000.", text: "Write the ad headline and text.", rate: "Too many orders today. Try tomorrow.", failed: "We couldn't create the payment. Try again.", off: "Advertising with Sevrii turns on very soon.", unpublished: "Publish your page before advertising it.", auth: "Sign in again.", upload: "Couldn't upload the video (max 200 MB, MP4 or MOV).", plan: "Ads with Sevrii are part of the Starter plan." } as Record<string, string>,
     paid: "Payment received! Sevrii is reviewing your ad.",
   },
 };
 type TT = (typeof T)["es"];
 
-export default function ClaudeMarketing({ business, lang, section, onSection, onClaude }: { business: ClientBusiness; lang: "es" | "en"; section: "hub" | "videos"; onSection: (s: "hub" | "videos") => void; onClaude: () => void }) {
+export default function ClaudeMarketing({ business, lang, section, onSection, onClaude, onPlans }: { business: ClientBusiness; lang: "es" | "en"; section: "hub" | "videos"; onSection: (s: "hub" | "videos") => void; onClaude: () => void; onPlans?: () => void }) {
   const t = T[lang];
   const [data, setData] = useState<MarketingPanel | null>(null);
   const [paidMsg, setPaidMsg] = useState(false);
@@ -184,7 +185,7 @@ export default function ClaudeMarketing({ business, lang, section, onSection, on
         {!data ? (
           <div className="h-40 rounded-[24px] animate-pulse" style={{ background: "rgba(10,10,10,.05)" }} />
         ) : section === "videos" ? (
-          <Videos t={t} data={data} business={business} onData={setData} reload={load} />
+          <Videos t={t} data={data} business={business} onData={setData} reload={load} lang={lang} onPlans={onPlans} />
         ) : (
           <Hub t={t} data={data} onVideos={() => onSection("videos")} onClaude={onClaude} />
         )}
@@ -328,7 +329,8 @@ function Orders({ t, orders }: { t: TT; orders: PanelOrder[] }) {
   );
 }
 
-function Videos({ t, data, business, onData, reload }: { t: TT; data: MarketingPanel; business: ClientBusiness; onData: (d: MarketingPanel) => void; reload: () => void }) {
+function Videos({ t, data, business, onData, reload, lang, onPlans }: { t: TT; data: MarketingPanel; business: ClientBusiness; onData: (d: MarketingPanel) => void; reload: () => void; lang: "es" | "en"; onPlans?: () => void }) {
+  const [upgrade, setUpgrade] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [adFor, setAdFor] = useState<string | null>(null);
@@ -368,6 +370,7 @@ function Videos({ t, data, business, onData, reload }: { t: TT; data: MarketingP
   const ready = data.videos.filter((v) => v.status === "uploaded");
   return (
     <>
+      {upgrade && <UpgradeModal feature="marketing" lang={lang} onPlans={() => { setUpgrade(false); onPlans?.(); }} onClose={() => setUpgrade(false)} />}
       <input ref={fileRef} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
       <div className="flex flex-col md:flex-row gap-3 md:items-center">
         <button type="button" onClick={() => pick()} disabled={busy !== null} className="h-11 px-5 rounded-full text-[14.5px] font-semibold text-white self-start disabled:opacity-60" style={{ background: GREEN }}>
@@ -391,7 +394,7 @@ function Videos({ t, data, business, onData, reload }: { t: TT; data: MarketingP
                   <b className="text-[16px] text-[#0A0A0A]">{v.title}</b>
                   {v.headline && <span className="text-[13px] text-[#52525B]">{v.headline}</span>}
                   <div className="flex gap-3 mt-auto">
-                    <button type="button" onClick={() => setAdFor(adFor === v.id ? null : v.id)} className="h-10 px-4 rounded-full text-[13.5px] font-semibold text-white" style={{ background: GREEN }}>
+                    <button type="button" onClick={() => (data.paid ? setAdFor(adFor === v.id ? null : v.id) : setUpgrade(true))} className="h-10 px-4 rounded-full text-[13.5px] font-semibold text-white" style={{ background: GREEN }}>
                       📣 {t.advertise}
                     </button>
                     <button type="button" onClick={() => remove(v.id)} className="text-[12.5px] text-[#71717A] underline underline-offset-4">

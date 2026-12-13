@@ -753,6 +753,7 @@ export default function DashboardTabs({
             section={view === "mkvideos" ? "videos" : "hub"}
             onSection={(sct) => setView(sct === "videos" ? "mkvideos" : "marketing")}
             onClaude={() => setView("claude")}
+            onPlans={() => setView("plans")}
           />
         )}
         {view === "payments" && <PaymentsView business={currentBusiness} services={currentServices} onPlans={() => setView("plans")} />}

@@ -1132,6 +1132,7 @@ const TOOLS: Tool[] = [
     annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       if (!adsOrderable()) throw new ToolError("Sevrii's advertising isn't turned on yet. Try again soon.");
+      if (!limitsFor(user).canPublish) throw new ToolError("Ads with Sevrii need the Starter plan. The owner can choose it in Sevrii → Plans.");
       const b = await pickBusiness(user, args);
       if (!b.published) throw new ToolError("The page must be published before advertising it. Publish it in Sevrii first.");
       const budgetCents = toCents(args.budget_usd);

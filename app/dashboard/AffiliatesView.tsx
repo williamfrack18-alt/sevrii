@@ -8,6 +8,7 @@ import { ACCENT, BRAND_BTN, TINT } from "@/lib/panel";
 import { AFF_MAX_PERCENT, AFF_MIN_PERCENT, type AffiliateSettings } from "@/lib/affiliateConfig";
 import { affiliatePayoutAction, loadAffiliatesAction, saveAffiliateSettingsAction, type AffiliatesState, type AffSale } from "@/app/affiliateActions";
 import type { ClientBusiness, DashboardView } from "./types";
+import UpgradeModal from "./UpgradeModal";
 
 const AMBER = "#B45309";
 const HAIR = "rgba(10,10,10,0.068)";
@@ -335,6 +336,7 @@ function HowCard({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [percent, setPercent] = useState(own.settings.percent || 20);
+  const [upgrade, setUpgrade] = useState(false);
   const cut = Math.round(120 * percent) / 100;
   const pageOk = own.published && own.canPublish;
   const payOk = own.payReady;
@@ -446,7 +448,7 @@ function HowCard({
             {!pageOk && (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[13.5px]" style={{ color: "rgba(255,255,255,.7)" }}>{o.stepPage}</span>
-                <button type="button" onClick={() => onNavigate(own.canPublish ? "store" : "plans")} className="glow-ghost !h-9 !px-4 !text-[13px]">
+                <button type="button" onClick={() => (own.canPublish ? onNavigate("store") : setUpgrade(true))} className="glow-ghost !h-9 !px-4 !text-[13px]">
                   {own.canPublish ? (es ? "Ir a Store" : "Go to Store") : es ? "Ver planes" : "See plans"} →
                 </button>
               </div>
@@ -466,7 +468,7 @@ function HowCard({
           {on ? (
             <span className="glow-btn !cursor-default">✓ {es ? "Tu programa está activo" : "Your program is on"}</span>
           ) : (
-            <button type="button" onClick={activate} disabled={!ready || !allChecked || busy} className="glow-btn disabled:!opacity-45 disabled:cursor-not-allowed">
+            <button type="button" onClick={own.canPublish ? activate : () => setUpgrade(true)} disabled={own.canPublish && (!ready || !allChecked || busy)} className="glow-btn disabled:!opacity-45 disabled:cursor-not-allowed">
               {busy ? "…" : es ? "Aceptar y activar" : "Accept and turn on"}
             </button>
           )}
@@ -478,6 +480,7 @@ function HowCard({
           <p className="text-[12.5px] mt-3" style={{ color: "rgba(255,255,255,.55)" }}>{es ? "Marca las 3 condiciones para activarlo." : "Check the 3 conditions to turn it on."}</p>
         )}
         {err && <p className="text-[13px] mt-3 text-red-300">{err}</p>}
+        {upgrade && <UpgradeModal feature="affiliates" lang={lang} onPlans={() => { setUpgrade(false); onNavigate("plans"); }} onClose={() => setUpgrade(false)} />}
       </div>
 
       <div className="soon-stage photo min-h-[420px] lg:min-h-[640px] lg:order-1 !items-start !justify-start lg:sticky lg:top-6" style={{ backgroundImage: `url(${AFF_PHOTO})` }} role="img" aria-label={o.introAlt}>

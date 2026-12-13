@@ -3,7 +3,7 @@
 import { getCurrentUser } from "@/lib/session";
 import { allow } from "@/lib/guard";
 import { listServices } from "@/lib/db";
-import { ensureCustomer } from "@/lib/billing";
+import { ensureCustomer, limitsFor } from "@/lib/billing";
 import { attachVideo, getAdVideo, getMarketingPlan, listAdVideos, removeAdVideo, updateVideoAd, type AdVideo, type MarketingPlan } from "@/lib/adVideos";
 import {
   MAX_BUDGET_CENTS,
@@ -41,6 +41,8 @@ export type MarketingPanel = {
   videos: AdVideo[];
   orders: PanelOrder[];
   adsReady: boolean;
+  // Ads with Sevrii are part of the paid plan (the free plan gets the alert).
+  paid: boolean;
   feePct: number;
   published: boolean;
 };
@@ -74,6 +76,7 @@ export async function getMarketingPanelAction(): Promise<MarketingPanel | null> 
       stats: x.meta.campaignId || (x.meta.manual && x.stats.at) ? { reach: x.stats.reach ?? 0, clicks: x.stats.clicks ?? 0, spend: x.stats.spend ?? 0 } : null,
     })),
     adsReady: adsOrderable(),
+    paid: limitsFor(o.user).canPublish,
     feePct: feePct(),
     published: Boolean(b.published),
   };
@@ -101,6 +104,7 @@ export async function orderVideoAdAction(input: { videoId: string; dailyUsd: num
   const o = await owner();
   if (!o) return { ok: false, error: "auth" };
   const { user, business: b } = o;
+  if (!limitsFor(user).canPublish) return { ok: false, error: "plan" };
   if (!adsOrderable()) return { ok: false, error: "off" };
   if (!b.published) return { ok: false, error: "unpublished" };
   const v = await getAdVideo(b.id, String(input.videoId || ""));

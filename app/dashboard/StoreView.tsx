@@ -4,6 +4,7 @@ import { BRAIN_OFF } from "@/lib/brainOff";
 import { useEffect, useRef, useState } from "react";
 import StoreChat from "./StoreChat";
 import CreatePage from "./CreatePage";
+import UpgradeModal from "./UpgradeModal";
 import ClaudeAssist from "./ClaudeAssist";
 import ReviewsPanel from "./ReviewsPanel";
 import type { ChatChip } from "./ChatPanel";
@@ -75,13 +76,15 @@ export default function StoreView({
   const [showReviews, setShowReviews] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "gaps"; gaps: PublishGap[] } | { kind: "ok" } | { kind: "error" } | null>(null);
+  // Free plan: publishing shows the Starter alert instead of jumping to Plans.
+  const [upgrade, setUpgrade] = useState(false);
 
   async function publish(on: boolean) {
     setBusy(true);
     setNotice(null);
     try {
       const res = await setPublishedAction(on);
-      if (res.upgrade) onPlans?.();
+      if (res.upgrade) setUpgrade(true);
       else if (res.ok) {
         onUpdated(toClientBusiness(res.business), services);
         bump();
@@ -358,7 +361,7 @@ export default function StoreView({
                     {busy ? st.publishing : es ? "Publicar" : "Publish"}
                   </button>
                 ) : (
-                  <button type="button" onClick={onPlans} className="store-publish soft shrink-0">
+                  <button type="button" onClick={() => setUpgrade(true)} className="store-publish soft shrink-0">
                     {es ? "Publicar" : "Publish"} →
                   </button>
                 ))}
@@ -504,6 +507,7 @@ export default function StoreView({
           </div>
         </section>
       </div>
+      {upgrade && <UpgradeModal feature={business.site.kind === "job" ? "work" : "publish"} lang={lang} onPlans={() => { setUpgrade(false); onPlans?.(); }} onClose={() => setUpgrade(false)} />}
     </div>
   );
 }

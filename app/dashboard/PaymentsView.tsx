@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cachedView, loadView, putView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
 import { PAYMENTS_TEXT } from "@/lib/paymentsI18n";
-import { PLANS } from "@/lib/plans";
+import { STARTER_PRICES } from "@/lib/plans";
 import { ACCENT, BRAND_BTN, TINT } from "@/lib/panel";
 import {
   createPayLinkAction,
@@ -238,7 +238,7 @@ export default function PaymentsView({ business, services, onPlans }: { business
                 ) : (
                   <div className="glow-box mt-6 p-5 flex flex-col gap-3">
                     <div className="text-[16px] font-[500]">{t.needPlanTitle}</div>
-                    <p className="text-[14px] text-muted leading-relaxed">{t.needPlanText(PLANS.starter.monthly)}</p>
+                    <p className="text-[14px] text-muted leading-relaxed">{t.needPlanText(STARTER_PRICES.quarter.total)}</p>
                     {onPlans && (
                       <button type="button" onClick={onPlans} className="glow-btn self-start">
                         {t.seePlans} →
