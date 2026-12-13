@@ -661,7 +661,7 @@ async function runTool(
       if (!publishConsent(Boolean(input.publish), ctx.ownerLast ?? "", ctx.lastAssistant ?? ""))
         return "not done: the owner didn't explicitly ask for this in their last message. Nothing changed. Don't ask again unless they bring it up.";
       if (input.publish && !ctx.canPublish) {
-        return `not published: the owner is on the Free plan. Publishing needs the Starter plan ($105 every 3 months, $195 every 6 months or $349 a year), which also includes Payments, Affiliates and Capital (coming soon). Tell them their page is ready as a draft and that they can choose Starter in Plans (left menu) to publish it.`;
+        return `not published: the owner is on the Free plan. Publishing needs the Starter plan ($99 every 3 months, $179 every 6 months or $299 a year), which also includes Payments, Affiliates and Capital (coming soon). Tell them their page is ready as a draft and that they can choose Starter in Plans (left menu) to publish it.`;
       }
       if (input.publish) {
         const gaps = publishGaps({ category: b.category, whatsapp: b.whatsapp, site: b.site, serviceCount: ctx.services.length });

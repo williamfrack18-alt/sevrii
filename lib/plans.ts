@@ -1,6 +1,6 @@
 // Sevrii plans. Pure data, shared by server and UI.
-// Free → Starter. Starter is paid every 3 months ($105), 6 months ($195) or
-// a year ($349), less with a discount code: same features, only the period
+// Free → Starter. Starter is paid every 3 months ($99), 6 months ($179) or
+// a year ($299), less with a discount code: same features, only the period
 // changes. Pro and Team stay
 // here for the code that checks them, but they aren't shown or sold.
 // - Free: the Brain and the page as a draft.
@@ -45,8 +45,8 @@ export const PLANS: Record<PlanId, PlanDef> = {
   },
   starter: {
     id: "starter",
-    monthly: 29, // the lowest it comes to per month (paid yearly); see STARTER_PRICES
-    yearlyPerMonth: 29,
+    monthly: 25, // about the lowest it comes to per month (paid yearly); see STARTER_PRICES
+    yearlyPerMonth: 25,
     available: true,
     limits: { projects: 1, canPublish: true, marketing: false, autoMarketing: false, payments: true, affiliates: true, aiPerDay: 60, aiPerMonth: 800, researchPerMonth: 10, aiBudgetUsd: 12 },
   },
@@ -73,21 +73,25 @@ export type Billing = "quarter" | "semester" | "year";
 export const BILLINGS: Billing[] = ["quarter", "semester", "year"];
 export type StarterPrice = { months: number; total: number; perMonth: number };
 export const STARTER_PRICES: Record<Billing, StarterPrice> = {
-  quarter: { months: 3, total: 105, perMonth: 35 },
-  semester: { months: 6, total: 195, perMonth: 32.5 },
-  year: { months: 12, total: 349, perMonth: 29 },
+  quarter: { months: 3, total: 99, perMonth: 33 },
+  semester: { months: 6, total: 179, perMonth: 29.83 },
+  year: { months: 12, total: 299, perMonth: 24.92 },
 };
 export const CODE_PRICES: Record<Billing, StarterPrice> = {
-  quarter: { months: 3, total: 89, perMonth: 29.67 },
-  semester: { months: 6, total: 165, perMonth: 27.5 },
-  year: { months: 12, total: 297, perMonth: 24.75 },
+  quarter: { months: 3, total: 84, perMonth: 28 },
+  semester: { months: 6, total: 149, perMonth: 24.83 },
+  year: { months: 12, total: 249, perMonth: 20.75 },
 };
-// Against paying $39 a month.
-export const SAVINGS: Record<Billing, { es: string; en: string }> = {
-  quarter: { es: "Ahorras 10 %", en: "Save 10%" },
-  semester: { es: "1 mes gratis", en: "1 month free" },
-  year: { es: "3 meses gratis", en: "3 months free" },
-};
+// The real saving against paying every 3 months for the same time (there's no
+// monthly plan, so nothing is measured against a price nobody can buy).
+// Quarterly has no saving: null.
+export function savingFor(b: Billing, coded = false, lang: "es" | "en" = "es"): string | null {
+  const p = priceFor(b, coded);
+  const q = priceFor("quarter", coded);
+  const save = Math.round(q.total * (p.months / q.months) - p.total);
+  if (save <= 0) return null;
+  return lang === "es" ? `Ahorras ${usd(save)}` : `Save ${usd(save)}`;
+}
 export function priceFor(b: Billing, coded = false): StarterPrice {
   return (coded ? CODE_PRICES : STARTER_PRICES)[b];
 }

@@ -17,7 +17,7 @@ import { PLANS, cleanCode, priceFor, type Billing, type ClientPlan, type PlanId,
 //   the amount and period come from STARTER_PRICES in lib/plans.ts)
 // SEVRII_ADMIN_EMAILS (comma separated) get every feature, for testing.
 // SEVRII_DISCOUNT_CODES (comma separated): codes that lower Starter to
-// CODE_PRICES ($89 / $165 / $297). Remove one + redeploy to end it.
+// CODE_PRICES ($84 / $149 / $249). Remove one + redeploy to end it.
 
 const emailList = (v: string | undefined) =>
   (v || "")

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useLang } from "@/components/LangProvider";
 import { PLANS_TEXT } from "@/lib/plansI18n";
-import { BILLINGS, PLANS, SAVINGS, STARTER_PRICES, priceFor, usd, type Billing, type ClientPlan, type PlanId } from "@/lib/plans";
+import { BILLINGS, PLANS, savingFor, STARTER_PRICES, priceFor, usd, type Billing, type ClientPlan, type PlanId } from "@/lib/plans";
 import { checkCodeAction, openPortalAction, startCheckoutAction } from "@/app/billingActions";
 import { ACCENT } from "@/lib/panel";
 
@@ -198,7 +198,7 @@ export default function PlansView({
                 {best && <span className="plans-ribbon">{pt.best}</span>}
                 <div className="flex items-center justify-between gap-2 min-h-[26px]">
                   <span className="text-[17px] font-semibold text-white">{pt[b][0]}</span>
-                  <span className={`plans-save ${best ? "hot" : ""}`}>{SAVINGS[b][lang]}</span>
+                  {savingFor(b, Boolean(applied), lang) && <span className={`plans-save ${best ? "hot" : ""}`}>{savingFor(b, Boolean(applied), lang)}</span>}
                 </div>
                 <div className="mt-5">
                   <div className="h-[18px] text-[14px] line-through plans-muted">{applied ? usd(list.total) : ""}</div>
