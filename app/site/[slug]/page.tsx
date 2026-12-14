@@ -24,6 +24,7 @@ import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
 import AccountMenu from "./AccountMenu";
+import HeaderNet from "./HeaderNet";
 import { googleReady } from "@/lib/google";
 import AgentPage from "./AgentPage";
 import AffRef from "./AffRef";
@@ -914,6 +915,7 @@ export default async function PublicBusinessPage({
       {editing && <EditBar slug={business.slug} design={site.design} ui={ui} exitHref={`/site/${business.slug}`} />}
 
       <header className="mt-header">
+        <HeaderNet />
         {/* Sevrii's own bar, like a marketplace: the logo back to all services,
             a search across Sevrii, and the customer's account. */}
         <div className="wrap header-row">

@@ -91,12 +91,8 @@ export default function AccountMenu({ lang, shopper, inCart, offerHref, job = fa
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
             )}
           </span>
-          <span className="acct-two">
-            <small>{shopper ? t.hello(first) : t.helloGuest}</small>
-            <b>
-              {shopper ? t.myAccount : t.account} <span className="acct-caret" aria-hidden="true">▾</span>
-            </b>
-          </span>
+          <span className="acct-label">{shopper ? t.hello(first) : t.account}</span>
+          <span className="acct-caret" aria-hidden="true">▾</span>
         </button>
         {open && (
           <div className="acct-menu" role="menu">
@@ -144,16 +140,16 @@ export default function AccountMenu({ lang, shopper, inCart, offerHref, job = fa
       </div>
 
       <a href="/perfil#pedidos" className="acct-orders">
-        <small>{t.ordersTop}</small>
-        <b>{t.ordersBottom}</b>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></svg>
+        <span className="acct-label">{t.orders}</span>
       </a>
 
       <a href="/perfil#carrito" className="acct-cart" aria-label={`${t.cartLabel}${inCart ? ` (${inCart})` : ""}`}>
         <span className="acct-cart-icon">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
-          <span className="acct-cart-n">{inCart}</span>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
+          {inCart > 0 && <span className="acct-cart-n">{inCart}</span>}
         </span>
-        <b className="acct-cart-label">{t.cartLabel}</b>
+        <span className="acct-label acct-cart-label">{t.cartLabel}</span>
       </a>
     </div>
   );

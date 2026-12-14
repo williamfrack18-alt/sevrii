@@ -894,10 +894,8 @@
 .mt .pc-about .lede { font-size: 16px; line-height: 1.7; color: #27272a; }
 .mt .pc-aside { position: sticky; top: 20px; margin-top: 6px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* "Sobre este servicio", right under the offer, as a card */
-.mt .pc-about-side { gap: 10px; padding: 20px 20px 18px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px #e5e7eb, 0 20px 50px -24px rgba(0, 0, 0, 0.25); }
-.mt .pc-about-side h2 { font-size: 19px; }
-.mt .pc-about-side .lede { font-size: 15px; line-height: 1.65; }
-.mt .pc-about-side .about-list { font-size: 14.5px; }
+.mt .readmore-btn:focus { outline: none; }
+.mt .readmore-btn:focus-visible { outline: 2px solid #15803d; outline-offset: 3px; border-radius: 6px; }
 /* Every package, as cards, under the photos */
 .mt .pc-offers { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; scroll-margin-top: 20px; }
 .mt .pc-offers .pc { gap: 18px; margin-top: 4px; }
@@ -989,3 +987,84 @@
   .mt .sr-head { flex-direction: column; align-items: flex-start; }
   .mt[data-design] .pc-gallery .gallery .thumb { width: 72px; height: 56px; }
 }
+
+/* ===== Sevrii's look on every page (Dec 2026): the black top bar with the
+   moving lines of sevrii.com, the login's dark starry green for "Sobre este
+   servicio", the protected-payment note and the chat; white and black accents
+   (no pale greens). ===== */
+.mt { --sv-night: url(/assets/stars.png) repeat, radial-gradient(ellipse 70% 140% at 50% 0%, rgba(24, 110, 78, 0.45), transparent 70%), linear-gradient(180deg, #04120d 0%, #020a07 55%, #010504 100%); }
+
+/* Top bar: black, the moving lines behind, a dark search with a white button */
+.mt .mt-header { background: #000; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.mt.editing .mt-header { position: relative; }
+.mt .mt-header .mt-net { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.mt .mt-header .header-row { position: relative; z-index: 1; padding-block: 12px; }
+.mt .brand-logo { height: 34px; filter: none; }
+.mt .brand-name { font-size: 20px; font-weight: 600; letter-spacing: 0.01em; color: #fff; }
+.mt .top-search { height: 46px; border-radius: 14px; padding: 0 5px 0 16px; background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.6); backdrop-filter: blur(6px); }
+.mt .top-search:focus-within { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.mt .top-search input { color: #fff; }
+.mt .top-search input::placeholder { color: rgba(255, 255, 255, 0.55); }
+.mt .top-search button { height: 36px; padding: 0 20px; border-radius: 9px; background: #fff; color: #000; font-weight: 700; }
+.mt .top-search button:hover { background: #ececea; }
+/* Cuenta, Mis pedidos and Carrito: one line each, with their icons */
+.mt .acct { gap: 2px; color: #fff; }
+.mt .acct-btn, .mt .acct-orders, .mt .acct-cart { flex-direction: row; align-items: center; gap: 9px; height: 42px; padding: 0 13px; border: 0; border-radius: 999px; font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.92); transition: background 0.15s ease; }
+.mt .acct-btn:hover, .mt .acct-box.open .acct-btn, .mt .acct-orders:hover, .mt .acct-cart:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.mt .acct-icon { width: 28px; height: 28px; background: rgba(255, 255, 255, 0.14); box-shadow: none; }
+.mt .acct-caret { font-size: 10px; opacity: 0.7; margin-left: -3px; }
+.mt .acct-cart-label { font-size: 15px; font-weight: 500; padding: 0; }
+.mt .acct-cart-n { top: -7px; left: auto; right: -9px; transform: none; min-width: 17px; height: 17px; background: #fff; color: #000; font-size: 10.5px; }
+.mt .acct-cta { background: #0a0a0a; color: #fff; }
+@media (max-width: 1100px) { .mt .acct-orders .acct-label { display: none; } .mt .acct-orders { padding: 0 10px; } }
+@media (max-width: 640px) {
+  .mt .acct-label, .mt .acct-caret { display: none; }
+  .mt .acct-btn, .mt .acct-orders, .mt .acct-cart { padding: 0 8px; height: 38px; }
+  .mt .brand-logo { height: 28px; }
+  .mt .brand-name { font-size: 17px; }
+  .mt .top-search { height: 44px; }
+}
+
+/* "Sobre este servicio": a band in the login's starry green, the text on white */
+.mt .pc-about-side { gap: 0; padding: 0; overflow: hidden; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px #e5e7eb, 0 20px 50px -24px rgba(0, 0, 0, 0.25); }
+.mt .pc-about-side h2 { margin: 0; padding: 18px 20px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: #fff; background: var(--sv-night); }
+.mt .pc-about-side .mt-intro, .mt.editing .pc-about-side .mt-intro { display: block; padding: 16px 20px 18px; }
+.mt .pc-about-side .readmore-body { gap: 14px; }
+.mt .pc-about-side .lede, .mt[data-design] .pc-about-side .mt-intro .lede { font-size: 15px; line-height: 1.65; color: #27272a; }
+.mt .pc-about-side .readmore.clamped .readmore-body::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #fff 92%); }
+.mt .pc-about-side .readmore-btn { color: #0a0a0a; }
+.mt[data-design] .pc-about-side .about-list li { font-size: 14.5px; line-height: 1.5; padding-left: 32px; }
+.mt[data-design] .pc-about-side .about-list li::before { content: "✓"; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; background: #04120d; color: #3ddc84; -webkit-text-fill-color: #3ddc84; box-shadow: inset 0 0 0 1px rgba(61, 220, 132, 0.5); }
+
+/* Pago protegido por Sevrii: the same starry green, white text */
+.mt .pc-aside .safe-pay { background: var(--sv-night); box-shadow: 0 16px 36px -22px rgba(0, 0, 0, 0.7); color: #fff; }
+.mt .pc-aside .safe-pay-icon { background: #3ddc84; color: #04140a; }
+.mt .pc-aside .safe-pay p { color: rgba(255, 255, 255, 0.75); }
+.mt .pc-aside .safe-pay a { color: #fff; }
+
+/* The chat: all in the starry green; the customer's messages, the send
+   button and the business's initial in white */
+.mt .pc-chat { box-shadow: 0 24px 50px -24px rgba(0, 0, 0, 0.55); }
+.mt .pc-chat .cw-panel { background: var(--sv-night); border: 0; color: #fff; }
+.mt .pc-chat .cw-head { background: transparent; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.mt .pc-chat .cw-avatar { background: #fff; color: #04120d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.mt .pc-chat .cw-list { background: transparent; }
+.mt .pc-chat .cw-msg.ai { background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; }
+.mt .pc-chat .cw-msg.owner { background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff; }
+.mt .pc-chat .cw-msg.visitor { background: #fff; color: #04120d; }
+.mt .pc-chat .cw-mini { background: #fff; color: #04120d; }
+.mt .pc-chat .cw-from, .mt .pc-chat .cw-from.owner { color: rgba(255, 255, 255, 0.75); }
+.mt .pc-chat .cw-real { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.mt .pc-chat .cw-wait, .mt .pc-chat .cw-joined { color: rgba(255, 255, 255, 0.6); }
+.mt .pc-chat .cw-typing span { background: rgba(255, 255, 255, 0.6); }
+.mt .pc-chat .cw-link { color: #fff; }
+.mt .pc-chat .cw-error { background: transparent; color: #fda4af; }
+.mt .pc-chat .cw-form { background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.mt .pc-chat .cw-form textarea { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+.mt .pc-chat .cw-form textarea::placeholder { color: rgba(255, 255, 255, 0.5); }
+.mt .pc-chat .cw-form textarea:focus { border-color: rgba(255, 255, 255, 0.55); box-shadow: none; }
+.mt .pc-chat .cw-form button { background: #fff; color: #04120d; }
+.mt .pc-chat .cw-form button.cw-attach { background: transparent; color: rgba(255, 255, 255, 0.75); }
+.mt .pc-chat .cw-form button.cw-attach:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.mt .pc-chat .cw-note { background: transparent; color: rgba(255, 255, 255, 0.45); }
+.mt .pc-chat .cw-photo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
