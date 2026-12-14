@@ -22,6 +22,7 @@ import {
   listBusinessReviews,
   listConvMessages,
   listConversations,
+  listPaymentLinks,
   listProjects,
   listServices,
   pageStats,
@@ -134,7 +135,85 @@ async function pageIsLive(b: BusinessRow): Promise<boolean> {
   return Boolean(owner && limitsFor(owner).canPublish);
 }
 
+// Sevrii's order for a new business, so Claude always guides the owner the same
+// way: plan → page → publish → Payments → a payment link for each package →
+// photos → marketing. Payments come right after publishing: a page that can't
+// charge loses the customers marketing brings.
+const normTitle = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const priceCents = (raw: string | null): number | null => {
+  const m = /(\d[\d,]*(?:\.\d{1,2})?)/.exec(String(raw ?? ""));
+  if (!m) return null;
+  const c = Math.round(Number(m[1].replace(/,/g, "")) * 100);
+  return Number.isFinite(c) && c > 0 ? c : null;
+};
+type SetupStep = { step: string; done: boolean; note?: string };
+async function setupStatus(user: UserRow, b: BusinessRow): Promise<{ steps: SetupStep[]; next_step: string; payments_ready: boolean; packages_without_pay_link: { name: string; price: string | null }[] }> {
+  const isJob = b.site.kind === "job";
+  const [services, links, plan] = await Promise.all([
+    listServices(b.id),
+    !isJob && b.payStatus === "ready" ? listPaymentLinks(b.id).catch(() => []) : Promise.resolve([]),
+    getMarketingPlan(b.id).catch(() => null),
+  ]);
+  const active = links.filter((l) => l.active);
+  const hasLink = (name: string) => {
+    const n = normTitle(name);
+    return Boolean(n) && active.some((l) => normTitle(l.title) === n || normTitle(l.title).includes(n));
+  };
+  const hasPlan = limitsFor(user).canPublish;
+  const created = Boolean(b.site.start) || Boolean(b.published);
+  const published = Boolean(b.published);
+  const payReady = !isJob && b.payStatus === "ready" && Boolean(b.stripeAccountId);
+  const missing = isJob ? [] : services.filter((x) => !hasLink(x.name)).map((x) => ({ name: x.name, price: x.price }));
+  const photos = [b.site.coverUrl, ...(b.site.gallery || [])].filter(Boolean).length;
+  const payUrl = `${siteUrl()}/dashboard?view=payments`;
+  const steps: SetupStep[] = [
+    { step: "1. Page created (title, description, at least one package)", done: created && services.length > 0 },
+    { step: "2. Sevrii plan active (needed to publish and to charge)", done: hasPlan },
+    { step: "3. Page published", done: published },
+    ...(isJob
+      ? []
+      : [
+          { step: "4. Payments turned on (the owner signs up with Stripe inside Sevrii → Payments)", done: payReady, note: payReady ? undefined : b.payStatus === "pending" ? "Started but not finished: Stripe still needs some details." : "Not started." },
+          { step: "5. A payment link for each package (same name and price), so each package shows a Pay button", done: payReady && services.length > 0 && missing.length === 0 },
+        ]),
+    { step: `${isJob ? "4" : "6"}. Photos and video on the page`, done: photos >= 3, note: `${photos} photo(s) now.` },
+    { step: `${isJob ? "5" : "7"}. Marketing: strategy saved, then videos and ads`, done: Boolean(plan) },
+  ];
+  let next: string;
+  if (!created || services.length === 0) next = "Build the page first: follow get_playbook armar-pagina (title, description, packages).";
+  else if (!hasPlan) next = `The owner needs a Sevrii plan to publish and charge: they choose it in Sevrii → Planes (${siteUrl()}/dashboard?view=plans).`;
+  else if (!published) next = "Show the owner a summary of the page and, when they say so, publish it with publish_page.";
+  else if (!isJob && !payReady)
+    next = `NEXT: turn on Payments, before marketing or anything else. Without it customers can't pay and the page has no Pay buttons. Tell the owner, in simple words, that the next step is to activate their payments: open Sevrii → Payments (${payUrl}), tap the button to activate payments and fill in what Stripe asks (their details and the bank account where the money arrives; Sevrii never sees the bank details). It takes about 5 minutes. They do this themselves: you can't do it for them. Explain that Sevrii takes 5% per payment, everything included, and the money reaches their bank in about 2 business days. Ask them to tell you when they finish, then call get_next_step again.`;
+  else if (missing.length)
+    next = `NEXT: create the payments for the packages, before marketing. These packages don't have a payment link yet, so they show no Pay button: ${missing.map((m) => `"${m.name}" (${m.price || "no price"})`).join(", ")}. Show the owner the list and, with their OK, call create_payment_link once per package with exactly the package name as title and its price as amount_usd (a package without a clear price: ask the owner). Then tell them their page now has a Pay button on each package.`;
+  else if (photos < 3) next = "Payments are ready. NEXT: photos and video, the first thing customers see. Call photo_video_plan and give the owner a short list of what to photograph and record. Then marketing (get_playbook empezar-marketing).";
+  else if (!plan) next = "Page, payments and photos are ready. NEXT: marketing to bring customers: follow get_playbook empezar-marketing.";
+  else next = "Everything is set up. Keep going with marketing (videos and ads) and answering customers quickly (get_playbook atender-clientes).";
+  return { steps, next_step: next, payments_ready: payReady, packages_without_pay_link: missing };
+}
+
+// Marketing before Payments sends customers to a page where they can't pay.
+async function paymentsFirstNote(user: UserRow, b: BusinessRow): Promise<string> {
+  if (b.site.kind === "job") return "";
+  const st = await setupStatus(user, b);
+  if (st.payments_ready && !st.packages_without_pay_link.length) return "";
+  return `IMPORTANT, before marketing: ${st.next_step}\nTell the owner this first. Only go on with marketing if they still want to after hearing it.\n\n`;
+}
+
 const TOOLS: Tool[] = [
+  {
+    name: "get_next_step",
+    title: "What to do next",
+    description:
+      "The owner's setup checklist in Sevrii's order (page → plan → publish → Payments → a payment link for each package → photos → marketing) and the exact next step. Call it at the start of a conversation, after publishing and after each step, and follow next_step: never skip ahead (e.g. never start marketing before Payments and the packages' payment links are ready).",
+    inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    run: async (user, args) => {
+      const b = await pickBusiness(user, args);
+      return JSON.stringify({ business: b.name, ...(await setupStatus(user, b)) }, null, 2);
+    },
+  },
   {
     name: "list_projects",
     title: "List businesses",
@@ -384,7 +463,7 @@ const TOOLS: Tool[] = [
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
       if (!limitsFor(user).payments) throw new ToolError("Payment links need an active Sevrii plan.");
-      if (b.payStatus !== "ready") throw new ToolError("Payments aren't set up for this business yet. Finish it in Sevrii > Payments.");
+      if (b.payStatus !== "ready") throw new ToolError(`Payments aren't turned on for this business yet. The owner turns them on in Sevrii → Payments (${siteUrl()}/dashboard?view=payments): they sign up with Stripe there (about 5 minutes; you can't do it for them). Then create the payment links.`);
       const title = str(args.title, 80);
       if (title.length < 2) throw new ToolError("The title is too short.");
       const cents = toCents(args.amount_usd);
@@ -392,7 +471,8 @@ const TOOLS: Tool[] = [
       if (!(await allow(`payments:link:${b.id}`, 40, 60 * 60))) throw new ToolError("Too many links in the last hour. Try again later.");
       if ((await countPaymentLinks(b.id)) >= 100) throw new ToolError("This business already has 100 payment links (the maximum).");
       const link = await createPaymentLink(b.id, title, cents, str(args.description, 240) || null);
-      return `Payment link for "${title}" (${usd(cents)}): ${payLinkUrl(link.id)}`;
+      const left = (await setupStatus(user, b)).packages_without_pay_link;
+      return `Payment link for "${title}" (${usd(cents)}): ${payLinkUrl(link.id)}${left.length ? `\nPackages still without a payment link (no Pay button yet): ${left.map((m) => `"${m.name}" (${m.price || "no price"})`).join(", ")}.` : "\nEvery package now has its payment link: each one shows a Pay button on the page."}`;
     },
   },
 
@@ -418,6 +498,7 @@ const TOOLS: Tool[] = [
           marketplace_category: isMarketCategory(b.marketCategory) ? b.marketCategory : "not chosen yet (the owner picks it in Store → Editar, or set it with update_business_info)",
           created: Boolean(site.start) || Boolean(b.published),
           published: Boolean(b.published),
+          next_step: (await setupStatus(user, b)).next_step,
           top_fixed: {
             title: site.headline || null,
             description: b.pitch || null,
@@ -684,12 +765,19 @@ const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
-    run: async (_user, args) => {
+    run: async (user, args) => {
       const topic = str(args.topic, 60);
       if (!topic) return PLAYBOOKS.map((p) => `- ${p.name}: ${p.title}${/[.?!]$/.test(p.title) ? "" : "."} ${p.description}`).join("\n");
       const pb = findPlaybook(topic);
       if (!pb) throw new ToolError(`No guide called "${topic}". Guides: ${playbookNames.join(", ")}.`);
-      return `${PLAYBOOK_NOTE}\n\n${pb.body}`;
+      // Marketing guides: Payments and the packages' payment links come first.
+      let first = "";
+      if (/marketing|anuncio|angulos|radiografia|reporte/.test(pb.name)) {
+        try {
+          first = await paymentsFirstNote(user, await pickBusiness(user, args));
+        } catch {}
+      }
+      return `${first}${PLAYBOOK_NOTE}\n\n${pb.body}`;
     },
   },
   {
@@ -953,7 +1041,7 @@ const TOOLS: Tool[] = [
     annotations: { destructiveHint: true, openWorldHint: true },
     run: async (user, args) => {
       const b = await pickBusiness(user, args);
-      if (b.published) return `${b.name} is already published: ${siteUrl()}/site/${b.slug}`;
+      if (b.published) return `${b.name} is already published: ${siteUrl()}/site/${b.slug}\n\n${(await setupStatus(user, b)).next_step}`;
       if (!limitsFor(user).canPublish) throw new ToolError("Publishing needs a Sevrii plan. The owner can choose one in Sevrii → Plans.");
       if (!b.site.start) throw new ToolError("Create the page first: it needs a title, a description and at least one package.");
       const services = await listServices(b.id);
@@ -961,7 +1049,8 @@ const TOOLS: Tool[] = [
       if (!b.site.chat && !b.site.phone && !b.whatsapp) throw new ToolError("The page needs a way to be contacted (the chat is usually on). Turn the chat on in Sevrii → Store.");
       const fresh = await runForUser(b.userId, () => publishBusiness(b.id, true), "publish");
       refresh(fresh);
-      return `Published: ${siteUrl()}/site/${fresh.slug}`;
+      const st = await setupStatus(user, fresh);
+      return `Published: ${siteUrl()}/site/${fresh.slug}\n\n${st.next_step}`;
     },
   },
   {
@@ -987,6 +1076,7 @@ const TOOLS: Tool[] = [
           category: b.category,
           page: `${siteUrl()}/site/${b.slug}`,
           published: Boolean(b.published),
+          next_step: (await setupStatus(user, b)).next_step,
           headline: site.headline || null,
           description: b.description || null,
           pitch: b.pitch || null,
@@ -1036,7 +1126,7 @@ const TOOLS: Tool[] = [
         days,
         budgetWhy: str(args.budget_why, 300),
       });
-      return `Strategy saved for ${b.name}. Recommended: $${daily}/day for ${days} days (${usd(Math.round(daily * days * 100))} of ads). The owner sees it in Sevrii → Marketing. Next: save_video_ideas with the videos they should record.`;
+      return `${await paymentsFirstNote(user, b)}Strategy saved for ${b.name}. Recommended: $${daily}/day for ${days} days (${usd(Math.round(daily * days * 100))} of ads). The owner sees it in Sevrii → Marketing. Next: save_video_ideas with the videos they should record.`;
     },
   },
   {
@@ -1174,7 +1264,9 @@ const TOOLS: Tool[] = [
       const order = await createAdOrder({ business: b, user, customerId, budgetCents, days, headline, primaryText, description, imageUrl, videoUrl, radiusMiles: radius });
       const fee = feeFor(budgetCents);
       const warn = order.flags.length ? `\nHeads-up: Sevrii's review may ask for changes (${order.flags.join(", ")}). If it can't run, the owner gets a full refund.` : "";
+      const first = await paymentsFirstNote(user, b);
       return [
+        ...(first ? [first.trim()] : []),
         `${videoUrl ? "Video ad" : "Ad"} ready for ${b.name}: ${days} days, ${usd(budgetCents)} of ads + ${usd(fee)} Sevrii fee (${feePct()}%) = ${usd(budgetCents + fee)} total.`,
         `Payment link (valid 23 hours): ${order.checkoutUrl}`,
         "After payment, Sevrii reviews the ad and publishes it on Facebook and Instagram from Sevrii's account, sending people to the business's page. If it isn't approved, the owner gets all their money back.",
