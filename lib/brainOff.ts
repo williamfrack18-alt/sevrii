@@ -11,7 +11,7 @@ export const START_TEXT_NO_BRAIN = {
     newProjectNewText: "Quiero empezar a ofrecer algo que todavía no hago. Cuéntame qué es y armamos su página.",
     newProjectExistingText: "Ya lo hago y quiero conseguir más clientes: su propia página y sus cobros.",
     jobText: "Quiero trabajar como empleado. Armamos tu página para presentarte a quienes contratan.",
-    note: "Después armas tu página en Store, en un chat solo para este proyecto: le cuentas qué ofreces y cuánto cobras, y la arma contigo.",
+    note: "Después armas tu página en Store: llenas el formulario o se lo pides a tu propio Claude conectado a Sevrii, y la arma contigo.",
     steps: ["Tu cuenta", "Qué vas a crear", "Armas tu página en Store", "Tus clientes y tus cobros"],
   },
   en: {
@@ -19,7 +19,7 @@ export const START_TEXT_NO_BRAIN = {
     newProjectNewText: "I want to start offering something new. Tell us what it is and we'll build its page.",
     newProjectExistingText: "I already do it and want more clients: its own page and payments.",
     jobText: "I want to work as an employee. We'll build your page to present you to employers.",
-    note: "Next you build your page in Store, in a chat just for this project: tell it what you offer and what you charge, and it builds it with you.",
+    note: "Next you build your page in Store: fill in the form or ask your own Claude, connected to Sevrii, and it builds it with you.",
     steps: ["Your account", "What you'll create", "You build your page in Store", "Your customers and payments"],
   },
 };

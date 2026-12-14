@@ -1499,6 +1499,9 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 .cp-input { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; background: #fafaf8; border: 1px solid rgba(10, 10, 10, 0.14); color: #0a0a0a; font-size: 16px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
 .cp-input:focus { border-color: #15803d; box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.15); background: #fff; }
 .cp-input::placeholder { color: #a1a1aa; font-weight: 400; }
+.cp-select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2315803d' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+.cp-select.empty { color: #a1a1aa; }
+.cp-select option { color: #0a0a0a; }
 @media (min-width: 768px) { .cp-input { font-size: 15px; } }
 .cp-drop { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 2px dashed rgba(21, 128, 61, 0.35); background: #f3faf5; color: #15803d; font-size: 14px; font-weight: 600; overflow: hidden; transition: background 0.15s ease; }
 .cp-drop:hover { background: #e7f6ec; }

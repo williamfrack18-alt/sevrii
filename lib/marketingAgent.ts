@@ -34,6 +34,7 @@ import { activeOffer, isOurBlob } from "./site";
 import { maxDailySpend, normalizeCampaign, parseMarketing, type CampaignSpec, type MetaAd } from "./marketing";
 import { campaignMoney, connectionToken, fetchSpend, fetchStats, launchCampaign, MetaError, metaReady, replaceAdCreative, setStatus } from "./meta";
 import { allow } from "./guard";
+import { INTERNAL_AI_OFF } from "./aiOff";
 import { researchGate, runForUser } from "./usage";
 import type { AgentItem, AgentItemKind, AgentItemStatus, AgentNumbers, AgentPost, AgentPostChannel, AgentState } from "./agentTypes";
 
@@ -355,7 +356,7 @@ export async function executeStrategy(business: BusinessRow, lang: Lang, opts: {
 
     // Free posts: top up to POSTS_TARGET upcoming (re-approving doesn't pile them up).
     let posts = 0;
-    if (opts.posts !== false && process.env.ANTHROPIC_API_KEY) {
+    if (opts.posts !== false && !INTERNAL_AI_OFF && process.env.ANTHROPIC_API_KEY) {
       try {
         const all = await listMarketingPosts(b.id, inDays(-14), 80);
         const upcoming = all.filter((p) => p.day >= today() && p.status === "ready").length;
@@ -536,7 +537,7 @@ export async function runDaily(businessId: string): Promise<string> {
     const [campaigns, items] = await Promise.all([listCampaigns(b.id), listAgentItems(b.id, 200)]);
     const week = await campaignStats(b.id, new Date(Date.now() - 7 * DAY));
     const budget = b.marketing.profile.monthlyBudgetUsd;
-    const canAi = async () => Boolean(process.env.ANTHROPIC_API_KEY) && (await researchGate(b.userId, limits, { budgetOnly: true })) === null;
+    const canAi = async () => !INTERNAL_AI_OFF && Boolean(process.env.ANTHROPIC_API_KEY) && (await researchGate(b.userId, limits, { budgetOnly: true })) === null;
     const log = (i: { kind: AgentItemKind; status: AgentItemStatus; title: string; detail?: string; campaignId?: string | null; payload?: Record<string, unknown> }) =>
       addAgentItem({ businessId: b.id, ...i });
 

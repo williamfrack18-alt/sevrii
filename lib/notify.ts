@@ -96,6 +96,61 @@ export async function sendWelcomeEmail(email: string, lang: Lang): Promise<void>
   }
 }
 
+// "Your Starter plan is on": once per new subscription (lib/billing.ts
+// applySubscription calls it the first time it sees that subscription).
+const PLAN_TEXT = {
+  es: {
+    subject: "Tu plan Starter está activo",
+    title: "¡Tu plan Starter ya está activo!",
+    highlight: "Plan Starter",
+    intro: (period: string, renews: string) => `Gracias por tu pago. Tu plan es ${period}${renews ? ` y se renueva el ${renews}` : ""}. Desde hoy puedes:`,
+    items: [
+      "Publicar tu página en sevrii.com y aparecer en el marketplace.",
+      "Cobrar a tus clientes con links de pago (5% por pago, todo incluido).",
+      "Anunciar tu servicio en Facebook e Instagram con Sevrii.",
+      "Activar Afiliados para que otras personas vendan tu servicio.",
+    ],
+    button: "Ir a mi panel",
+    outro: "Puedes ver tus facturas o cancelar cuando quieras desde Planes, en tu panel. ¿Preguntas? Responde a este correo.",
+    periods: { quarter: "trimestral (cada 3 meses)", semester: "semestral (cada 6 meses)", year: "anual" } as Record<string, string>,
+  },
+  en: {
+    subject: "Your Starter plan is on",
+    title: "Your Starter plan is on!",
+    highlight: "Starter plan",
+    intro: (period: string, renews: string) => `Thanks for your payment. Your plan is ${period}${renews ? ` and renews on ${renews}` : ""}. From today you can:`,
+    items: [
+      "Publish your page on sevrii.com and show up in the marketplace.",
+      "Charge your clients with payment links (5% per payment, all included).",
+      "Advertise your service on Facebook and Instagram with Sevrii.",
+      "Turn on Affiliates so other people sell your service.",
+    ],
+    button: "Go to my panel",
+    outro: "You can see your invoices or cancel any time from Plans, in your panel. Questions? Just reply to this email.",
+    periods: { quarter: "quarterly (every 3 months)", semester: "half-yearly (every 6 months)", year: "yearly" } as Record<string, string>,
+  },
+};
+
+export async function sendPlanActiveEmail(email: string, lang: Lang, billing: string, renewsAt: string | null): Promise<void> {
+  if (!emailReady()) return;
+  try {
+    const t = PLAN_TEXT[lang];
+    const renews = renewsAt ? new Date(renewsAt).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const { html, text } = simpleEmail({
+      title: t.title,
+      highlight: t.highlight,
+      intro: t.intro(t.periods[billing] || t.periods.quarter, renews),
+      items: t.items,
+      button: t.button,
+      url: `${siteUrl()}/dashboard?view=store`,
+      outro: t.outro,
+    });
+    await sendEmail(email, t.subject, html, text);
+  } catch (err) {
+    console.error("[notify] plan email failed", (err as Error)?.message);
+  }
+}
+
 // Emails the business owner once per paid Checkout session. Safe to call many
 // times (the pay page and the Stripe webhook may both call it).
 // Returns false only when it should be tried again (Stripe couldn't be read or

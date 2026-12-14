@@ -41,7 +41,7 @@ const es = {
     team: { name: "Equipo", tagline: "Para negocios con equipo", summary: "Varios servicios y varias personas trabajando en Sevrii." },
   } as Record<PlanId, { name: string; tagline: string; summary: string }>,
   highlights: {
-    free: ["Cerebro completo: entrevista, investigación de tu zona y propuesta", "Tu página de venta armada, en borrador", "1 proyecto"],
+    free: ["Funciona con tu propio Claude: te arma la página, la estrategia y los videos", "Tu página de venta armada, en borrador", "1 proyecto"],
     starter: ["Todo lo de Gratis", "Tu página publicada en sevrii.com", "Payments: cobra a tus clientes con links de pago", "Afiliados: otras personas venden tu servicio y tú les pagas una comisión", "Capital: crédito para tu negocio (próximamente)", "Conteo de visitas, llamadas y mensajes", "1 proyecto"],
     pro: ["Todo lo de Starter", "Marketing: tu estrategia y tus campañas listas", "Agente de marketing: lanza tus campañas en Facebook e Instagram con tu aprobación", "Revisa tus anuncios cada día, pausa lo que gasta sin traer clientes y te prepara publicaciones gratis", "Hasta 3 proyectos"],
     team: ["Todo lo de Pro", "Hasta 10 proyectos", "Varios usuarios", "Reportes de todos tus proyectos", "Soporte prioritario"],
@@ -49,16 +49,15 @@ const es = {
   compareTitle: "Compara los planes",
   groups: [
     {
-      title: "Cerebro",
+      title: "Claude",
       rows: [
-        { label: "Entrevista, investigación de tu zona y propuesta", values: { free: true, starter: true, pro: true, team: true } },
-        { label: "Investigaciones de mercado por mes", values: { free: "2", starter: "10", pro: "25", team: "60" } },
+        { label: "Funciona con tu propio Claude: página, estrategia, videos y respuestas", values: { free: true, starter: true, pro: true, team: true } },
       ],
     },
     {
       title: "Store",
       rows: [
-        { label: "Página de venta armada por la IA", values: { free: "Borrador", starter: true, pro: true, team: true } },
+        { label: "Página de venta armada con tu Claude", values: { free: "Borrador", starter: true, pro: true, team: true } },
         { label: "Publicar tu página", values: { free: false, starter: true, pro: true, team: true } },
         { label: "Conteo de visitas, llamadas y mensajes", values: { free: false, starter: true, pro: true, team: true } },
       ],
@@ -95,7 +94,6 @@ const es = {
       rows: [
         { label: "Proyectos (servicios que vendes)", values: { free: "1", starter: "1", pro: "3", team: "10" } },
         { label: "Usuarios", values: { free: "1", starter: "1", pro: "1", team: "Varios" } },
-        { label: "Mensajes a la IA por mes", values: { free: "150", starter: "800", pro: "2.000", team: "5.000" } },
         { label: "Soporte", values: { free: "Correo", starter: "Correo", pro: "Prioritario", team: "Prioritario" } },
       ],
     },
@@ -151,7 +149,7 @@ const en: typeof es = {
     team: { name: "Team", tagline: "For businesses with a team", summary: "Several services and several people working in Sevrii." },
   },
   highlights: {
-    free: ["Full Brain: interview, local research and proposal", "Your sales page built, as a draft", "1 project"],
+    free: ["Works with your own Claude: it builds your page, strategy and videos", "Your sales page built, as a draft", "1 project"],
     starter: ["Everything in Free", "Your page published on sevrii.com", "Payments: charge your clients with payment links", "Affiliates: other people sell your service and you pay them a commission", "Capital: credit for your business (coming soon)", "Visits, calls and messages count", "1 project"],
     pro: ["Everything in Starter", "Marketing: your strategy and campaigns ready", "Marketing agent: launches your campaigns on Facebook and Instagram with your approval", "Checks your ads every day, pauses what spends without bringing clients and prepares free posts", "Up to 3 projects"],
     team: ["Everything in Pro", "Up to 10 projects", "Multiple users", "Reports across projects", "Priority support"],
@@ -159,16 +157,15 @@ const en: typeof es = {
   compareTitle: "Compare plans",
   groups: [
     {
-      title: "Brain",
+      title: "Claude",
       rows: [
-        { label: "Interview, local research and proposal", values: { free: true, starter: true, pro: true, team: true } },
-        { label: "Market research runs per month", values: { free: "2", starter: "10", pro: "25", team: "60" } },
+        { label: "Works with your own Claude: page, strategy, videos and replies", values: { free: true, starter: true, pro: true, team: true } },
       ],
     },
     {
       title: "Store",
       rows: [
-        { label: "Sales page built by AI", values: { free: "Draft", starter: true, pro: true, team: true } },
+        { label: "Sales page built with your Claude", values: { free: "Draft", starter: true, pro: true, team: true } },
         { label: "Publish your page", values: { free: false, starter: true, pro: true, team: true } },
         { label: "Visits, calls and messages count", values: { free: false, starter: true, pro: true, team: true } },
       ],
@@ -205,7 +202,6 @@ const en: typeof es = {
       rows: [
         { label: "Projects (services you sell)", values: { free: "1", starter: "1", pro: "3", team: "10" } },
         { label: "Users", values: { free: "1", starter: "1", pro: "1", team: "Multiple" } },
-        { label: "AI messages per month", values: { free: "150", starter: "800", pro: "2,000", team: "5,000" } },
         { label: "Support", values: { free: "Email", starter: "Email", pro: "Priority", team: "Priority" } },
       ],
     },

@@ -63,6 +63,7 @@ import { allow } from "@/lib/guard";
 import { CUSTOM_LAYOUTS, LIMITS, PAGE_SECTIONS, ownsBlob, parseSections, type PageSection, type Point, type FaqItem } from "@/lib/site";
 import { isPlaceholderName, renameProject, changePageLink, cleanPageLink } from "@/lib/projectName";
 import { keywordCategory, publishBusiness } from "@/lib/marketplace";
+import { MARKET_CATEGORIES, isMarketCategory } from "@/lib/marketCategories";
 import { mediaPlan } from "@/lib/mediaAdvice";
 import { fetchRemoteImage } from "@/lib/remoteImage";
 import { normalizePhone } from "@/lib/site";
@@ -414,6 +415,7 @@ const TOOLS: Tool[] = [
           page_link: b.slug,
           page_type: site.kind === "job" ? "job profile (shared by link, not in the marketplace)" : "services",
           in_marketplace: Boolean(b.published) && site.kind !== "job",
+          marketplace_category: isMarketCategory(b.marketCategory) ? b.marketCategory : "not chosen yet (the owner picks it in Store → Editar, or set it with update_business_info)",
           created: Boolean(site.start) || Boolean(b.published),
           published: Boolean(b.published),
           top_fixed: {
@@ -543,6 +545,7 @@ const TOOLS: Tool[] = [
         business_name: { type: "string", maxLength: 80, description: "The business's name as customers see it. While the page is a draft, its link follows the new name." },
         page_link: { type: "string", maxLength: 80, description: "The page's link, e.g. “arm-consulting” for sevrii.com/site/arm-consulting (lowercase letters, numbers and dashes)." },
         category: { type: "string", maxLength: 60, description: "Type of business, e.g. “Diseño web y tiendas Shopify”." },
+        marketplace_category: { type: "string", enum: [...MARKET_CATEGORIES], description: "The section of the Sevrii marketplace (sevrii.com) where customers find the page. The owner chooses it: propose the closest one and set it only with their OK." },
         city: { type: "string", maxLength: 80, description: "The business's city, as the owner says it." },
         service: { type: "string", enum: ["in_person", "online"], description: "in_person = done at the customer's place or the owner's (needs service_city); online = delivered remotely." },
         service_city: { type: "string", maxLength: 80, description: "In person: base city with state, or a 5-digit ZIP (US), e.g. “Brooklyn, NY” or “11211”." },
@@ -574,7 +577,14 @@ const TOOLS: Tool[] = [
         done.push("city");
       }
       if (Object.keys(details).length) await updateBusinessDetails(b.id, details);
-      if (category) await setBusinessMarketCategory(b.id, keywordCategory([b.name, category, b.site.headline].filter(Boolean).join(" "))).catch(() => {});
+      // The marketplace section the owner chose; a new type of business only
+      // places a page that has none yet (an owner's choice is never replaced).
+      if (isMarketCategory(args.marketplace_category)) {
+        await setBusinessMarketCategory(b.id, args.marketplace_category);
+        done.push("marketplace category");
+      } else if (category && !isMarketCategory(b.marketCategory)) {
+        await setBusinessMarketCategory(b.id, keywordCategory([b.name, category, b.site.headline].filter(Boolean).join(" "))).catch(() => {});
+      }
 
       const patch: Record<string, unknown> = {};
       const abroad = Boolean(b.plan.profile.country) && b.plan.profile.country !== "US";

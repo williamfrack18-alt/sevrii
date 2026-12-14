@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { MARKET_CATEGORIES, MARKET_CATEGORY_EN, isMarketCategory, type MarketCategory } from "@/lib/marketCategories";
 import { upload } from "@vercel/blob/client";
 import ClaudeAssist from "./ClaudeAssist";
 import PageCards, { cardsPayload, initCards, type CardsState } from "./PageCards";
@@ -43,14 +44,17 @@ const T = {
     name: "Nombre de tu negocio o tu nombre",
     nameHelp: "Opcional. Sale arriba de tu página.",
     namePh: "Ej. Limpiezas Ana",
+    category: "Categoría",
+    categoryHelp: "Dónde te encuentran los clientes en sevrii.com. Escoge la que más se parece a lo que haces.",
+    categoryPh: "Escoge tu categoría",
     headline: "Título",
     headlineHelp: "Qué vendes, claro y con gancho.",
     headlinePh: "Ej. Limpieza profunda de sofás a domicilio en Houston",
-    pitch: "Descripción corta",
-    pitchHelp: "En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
+    pitch: "Sobre este servicio",
+    pitchHelp: "Sale a la derecha de tu página, debajo de la oferta. En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
     pitchPh: "Ej. Dejamos tu sofá como nuevo en 2 horas, sin mudarlo de lugar. Productos seguros para niños y mascotas.",
-    packages: "Paquetes y precios",
-    packagesHelp: "Mínimo uno. Cada servicio o paquete con su precio y, si quieres, una foto: salen en el carrusel de precios de tu página. Si vendes un solo servicio, agrega sus paquetes (por ejemplo 1 clase, 5 clases, 10 clases).",
+    packages: "Todo lo que ofreces: paquetes y precios",
+    packagesHelp: "Mínimo uno. Salen como tarjetas debajo de tus fotos, en «Todo lo que te ofrezco». Cada servicio o paquete con su precio y, si quieres, una foto. Si vendes un solo servicio, agrega sus paquetes (por ejemplo 1 clase, 5 clases, 10 clases).",
     pkgPhoto: "Foto",
     pkgName: "Nombre del paquete",
     pkgNamePh: "Ej. Sofá de 3 puestos",
@@ -61,7 +65,7 @@ const T = {
     addPkg: "+ Agregar otro paquete",
     remove: "Quitar",
     offer: "Oferta",
-    offerHelp: "Una oferta real vende más (por ejemplo para clientes nuevos o por tiempo limitado). Si no quieres, marca que no.",
+    offerHelp: "Sale arriba a la derecha de tu página, en rojo. Una oferta real vende más (por ejemplo para clientes nuevos o por tiempo limitado). Si no quieres, marca que no.",
     offerYes: "Sí, tengo una oferta",
     offerNo: "No por ahora",
     offerLabel: "La oferta",
@@ -74,10 +78,11 @@ const T = {
     required: "Obligatorio",
     missing: {
       headline: "Escribe el título.",
-      pitch: "Escribe la descripción corta.",
+      pitch: "Escribe «Sobre este servicio».",
       photo: "Sube la foto principal.",
       packages: "Agrega al menos un paquete con nombre y precio.",
       offer: "Elige si tienes oferta; si es sí, escribe cuál es.",
+      category: "Escoge la categoría de tu servicio.",
     } as Record<string, string>,
     failed: "No se pudo. Revisa tu conexión e inténtalo otra vez.",
     photoErr: { tooBig: "La foto pesa más de 4 MB.", badType: "Usa una foto JPG, PNG o WEBP.", galleryFull: "Ya tienes el máximo de fotos (8).", unavailable: "Subir fotos no está disponible ahora.", failed: "No se pudo subir la foto.", rate: "Subiste muchas fotos. Espera un rato." } as Record<string, string>,
@@ -108,14 +113,17 @@ const T = {
     name: "Your business name or your name",
     nameHelp: "Optional. It shows at the top of your page.",
     namePh: "e.g. Ana's Cleaning",
+    category: "Category",
+    categoryHelp: "Where customers find you on sevrii.com. Pick the one closest to what you do.",
+    categoryPh: "Pick your category",
     headline: "Title",
     headlineHelp: "What you sell, clear and catchy.",
     headlinePh: "e.g. Deep sofa cleaning at your home in Houston",
-    pitch: "Short description",
-    pitchHelp: "In 2 or 3 sentences: what you do, for whom and why choose you.",
+    pitch: "About this service",
+    pitchHelp: "It shows on the right of your page, under the offer. In 2 or 3 sentences: what you do, for whom and why choose you.",
     pitchPh: "e.g. We make your sofa look new in 2 hours, without moving it. Products safe for kids and pets.",
-    packages: "Packages and prices",
-    packagesHelp: "At least one. Each service or package with its price and, if you like, a photo: they show in your page's price carousel. If you sell one service, add its packages (e.g. 1 class, 5 classes, 10 classes).",
+    packages: "Everything you offer: packages and prices",
+    packagesHelp: "At least one. They show as cards under your photos, in «Everything I offer». Each service or package with its price and, if you like, a photo. If you sell one service, add its packages (e.g. 1 class, 5 classes, 10 classes).",
     pkgPhoto: "Photo",
     pkgName: "Package name",
     pkgNamePh: "e.g. 3-seat sofa",
@@ -126,7 +134,7 @@ const T = {
     addPkg: "+ Add another package",
     remove: "Remove",
     offer: "Offer",
-    offerHelp: "A real offer sells more (for new customers or for a limited time, for example). If you don't want one, choose no.",
+    offerHelp: "It shows at the top right of your page, in red. A real offer sells more (for new customers or for a limited time, for example). If you don't want one, choose no.",
     offerYes: "Yes, I have an offer",
     offerNo: "Not for now",
     offerLabel: "The offer",
@@ -139,10 +147,11 @@ const T = {
     required: "Required",
     missing: {
       headline: "Write the title.",
-      pitch: "Write the short description.",
+      pitch: "Write «About this service».",
       photo: "Upload the main photo.",
       packages: "Add at least one package with a name and price.",
       offer: "Choose whether you have an offer; if yes, write what it is.",
+      category: "Pick your service's category.",
     } as Record<string, string>,
     failed: "That didn't work. Check your connection and try again.",
     photoErr: { tooBig: "The photo is over 4 MB.", badType: "Use a JPG, PNG or WEBP photo.", galleryFull: "You already have the most photos (8).", unavailable: "Photo upload isn't available right now.", failed: "Couldn't upload the photo.", rate: "Too many photos uploaded. Wait a bit." } as Record<string, string>,
@@ -159,7 +168,7 @@ const JOB_T = {
     headlineHelp: "El trabajo que buscas, claro, como lo buscaría una empresa.",
     headlinePh: "Ej. Ayudante de Shopify por horas, remoto",
     pitch: "Resumen",
-    pitchHelp: "En 2 o 3 frases: qué sabes hacer, tu experiencia y tu disponibilidad.",
+    pitchHelp: "Sale a la derecha de tu página, en «Sobre mí». En 2 o 3 frases: qué sabes hacer, tu experiencia y tu disponibilidad.",
     pitchPh: "Ej. Llevo 3 años manejando tiendas Shopify. Puedo trabajar 20 horas por semana, remoto y en español.",
     packages: "Pago esperado",
     packagesHelp: "Cuánto esperas ganar (por hora, por día o por mes) y, si quieres, tu disponibilidad. Mínimo uno.",
@@ -179,7 +188,7 @@ const JOB_T = {
     headlineHelp: "The job you're looking for, clearly, the way a company would search for it.",
     headlinePh: "e.g. Part-time remote Shopify assistant",
     pitch: "Summary",
-    pitchHelp: "In 2 or 3 sentences: what you can do, your experience and your availability.",
+    pitchHelp: "It shows on the right of your page, in «About me». In 2 or 3 sentences: what you can do, your experience and your availability.",
     pitchPh: "e.g. I've run Shopify stores for 3 years. I can work 20 hours a week, remotely, in Spanish and English.",
     packages: "Expected pay",
     packagesHelp: "What you expect to earn (per hour, day or month) and, if you like, your availability. At least one.",
@@ -204,6 +213,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
   const [name, setName] = useState(isPlaceholderName(business.name) ? "" : business.name);
   const [headline, setHeadline] = useState(business.site.headline || "");
   const [pitch, setPitch] = useState(business.pitch || "");
+  const [cat, setCat] = useState<string>(isMarketCategory(business.marketCategory) ? business.marketCategory : "");
   // Packages Claude (or the chat) already added come in filled.
   const [pkgs, setPkgs] = useState<Pkg[]>(
     services.length ? services.slice(0, 12).map((x) => ({ id: x.id, name: x.name, price: x.price ?? "", description: x.description ?? "", imageUrl: "" })) : [{ name: "", price: "", description: "", imageUrl: "" }]
@@ -292,6 +302,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
     const miss: string[] = [];
     if (!headline.trim()) miss.push("headline");
     if (!pitch.trim()) miss.push("pitch");
+    if (!cat) miss.push("category");
     if (!photos.length) miss.push("photo");
     if (!pkgs.some((p) => p.name.trim() && p.price.trim())) miss.push("packages");
     if (hasOffer === null || (hasOffer && !offer.label.trim())) miss.push("offer");
@@ -307,6 +318,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
         packages: pkgs,
         offer: hasOffer ? offer : null,
         sections: cardsPayload(cards, lang),
+        marketCategory: cat,
       });
       if (res.ok) onDone(res);
       else if (res.missing.length) setMissing(res.missing);
@@ -392,6 +404,55 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
             <Head title={t.name} help={t.nameHelp} />
             <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder={t.namePh} className="cp-input" />
           </section>
+
+          <section className={`cp-sec ${bad("category") ? "bad" : ""}`}>
+            <Head title={t.category} req={t.required} help={t.categoryHelp} />
+            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t.category} className={`cp-input cp-select ${cat ? "" : "empty"}`}>
+              <option value="" disabled>
+                {t.categoryPh}
+              </option>
+              {categoryOptions(lang).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </section>
+
+          {/* Offer (not on a Sevrii Work profile): on the page it sits at the top right */}
+          {!isJob && (
+            <section className={`cp-sec ${bad("offer") ? "bad" : ""}`}>
+              <Head title={t.offer} req={t.required} help={t.offerHelp} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setHasOffer(true)} aria-pressed={hasOffer === true} className={`cp-choice ${hasOffer === true ? "on" : ""}`}>
+                  {t.offerYes}
+                </button>
+                <button type="button" onClick={() => setHasOffer(false)} aria-pressed={hasOffer === false} className={`cp-choice ${hasOffer === false ? "on" : ""}`}>
+                  {t.offerNo}
+                </button>
+              </div>
+              {hasOffer && (
+                <div className="flex flex-col gap-2 mt-3">
+                  <input value={offer.label} onChange={(e) => setOffer((o) => ({ ...o, label: e.target.value.slice(0, 160) }))} placeholder={t.offerLabelPh} aria-label={t.offerLabel} className="cp-input font-semibold" />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span className="cp-label">{t.oldPrice}</span>
+                      <input value={offer.oldPrice} onChange={(e) => setOffer((o) => ({ ...o, oldPrice: e.target.value.slice(0, 30) }))} placeholder="$150" className="cp-input" />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="cp-label">{t.newPrice}</span>
+                      <input value={offer.newPrice} onChange={(e) => setOffer((o) => ({ ...o, newPrice: e.target.value.slice(0, 30) }))} placeholder="$120" className="cp-input" />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="cp-label">{t.endsAt}</span>
+                      <input type="date" value={offer.endsAt} onChange={(e) => setOffer((o) => ({ ...o, endsAt: e.target.value }))} className="cp-input" />
+                    </label>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
           <section className={`cp-sec ${bad("pitch") ? "bad" : ""}`}>
             <Head title={t.pitch} req={t.required} help={t.pitchHelp} />
             <textarea value={pitch} onChange={(e) => setPitch(e.target.value.slice(0, 700))} placeholder={t.pitchPh} rows={3} className="cp-input py-3 resize-y" />
@@ -431,40 +492,6 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
               )}
             </div>
           </section>
-
-          {/* Offer (not on a Sevrii Work profile) */}
-          {!isJob && (
-          <section className={`cp-sec ${bad("offer") ? "bad" : ""}`}>
-            <Head title={t.offer} req={t.required} help={t.offerHelp} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setHasOffer(true)} aria-pressed={hasOffer === true} className={`cp-choice ${hasOffer === true ? "on" : ""}`}>
-                {t.offerYes}
-              </button>
-              <button type="button" onClick={() => setHasOffer(false)} aria-pressed={hasOffer === false} className={`cp-choice ${hasOffer === false ? "on" : ""}`}>
-                {t.offerNo}
-              </button>
-            </div>
-            {hasOffer && (
-              <div className="flex flex-col gap-2 mt-3">
-                <input value={offer.label} onChange={(e) => setOffer((o) => ({ ...o, label: e.target.value.slice(0, 160) }))} placeholder={t.offerLabelPh} aria-label={t.offerLabel} className="cp-input font-semibold" />
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <label className="flex flex-col gap-1">
-                    <span className="cp-label">{t.oldPrice}</span>
-                    <input value={offer.oldPrice} onChange={(e) => setOffer((o) => ({ ...o, oldPrice: e.target.value.slice(0, 30) }))} placeholder="$150" className="cp-input" />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="cp-label">{t.newPrice}</span>
-                    <input value={offer.newPrice} onChange={(e) => setOffer((o) => ({ ...o, newPrice: e.target.value.slice(0, 30) }))} placeholder="$120" className="cp-input" />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="cp-label">{t.endsAt}</span>
-                    <input type="date" value={offer.endsAt} onChange={(e) => setOffer((o) => ({ ...o, endsAt: e.target.value }))} className="cp-input" />
-                  </label>
-                </div>
-              </div>
-            )}
-          </section>
-          )}
 
           <PageCards value={cards} onChange={setCards} lang={lang} job={business.site.kind === "job"} />
 
@@ -507,4 +534,14 @@ function Icon({ d }: { d: string }) {
       <path d={d} />
     </svg>
   );
+}
+
+// Every marketplace category, A to Z in the page's language, "Otros servicios" last.
+function categoryOptions(lang: "es" | "en"): [MarketCategory, string][] {
+  const label = (c: MarketCategory) => (lang === "es" ? c : MARKET_CATEGORY_EN[c]);
+  const other: MarketCategory = "Otros servicios";
+  return MARKET_CATEGORIES.filter((c) => c !== other)
+    .map((c): [MarketCategory, string] => [c, label(c)])
+    .sort((a, b) => a[1].localeCompare(b[1], lang))
+    .concat([[other, label(other)]]);
 }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getUserById, listAgentBusinesses, markAgentRan } from "@/lib/db";
 import { limitsFor } from "@/lib/billing";
 import { runDaily } from "@/lib/marketingAgent";
+import { INTERNAL_AI_OFF } from "@/lib/aiOff";
 
 // The marketing agent's daily check, called by Vercel Cron (see vercel.json).
 // With CRON_SECRET set, only Vercel's call (Authorization: Bearer <secret>) runs it.
@@ -26,6 +27,8 @@ function authorized(req: Request): boolean {
 
 export async function GET(req: Request) {
   if (!authorized(req)) return NextResponse.json({ ok: false }, { status: 401 });
+  // The daily marketing agent is off: owners do it with their own Claude.
+  if (INTERNAL_AI_OFF) return NextResponse.json({ ok: true, off: true });
 
   const started = Date.now();
   const due = (await listAgentBusinesses(200)).filter((b) => !b.agentRanAt || Date.now() - Date.parse(b.agentRanAt) >= MIN_GAP_MS);

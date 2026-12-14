@@ -19,7 +19,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { ChatIcon, ChatLink, Countdown, Gallery, PackagesCard, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
@@ -948,8 +948,8 @@ export default async function PublicBusinessPage({
         </div>
 
         {/* The fixed top (like a Fiverr page): on the left the title, who it is,
-            the photos and the description; on the right, sticky, the offer, the
-            packages with their prices and the chat. */}
+            the photos and every package as cards; on the right, sticky, the
+            offer, what the service is ("Sobre este servicio") and the chat. */}
         <section className="pc-top wrap">
           <div className="pc-main">
             <div className="pc-hero">
@@ -1002,44 +1002,34 @@ export default async function PublicBusinessPage({
               </div>
             )}
 
-            <div className="pc-about">
-              <h2>{isJobPage ? (site.lang === "en" ? "About me" : "Sobre mí") : site.lang === "en" ? "About this service" : "Sobre este servicio"}</h2>
-            {onTop("intro") && (
-              <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                {topTools("intro")}
-                {(() => {
-                  const intro = (
-                    <>
-                {!editing && menuItems(business.pitch) ? (
-                  // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
-                  <ul className="lede lede-menu">
-                    {menuItems(business.pitch)!.map((m, n) => (
-                      <li key={n}>
-                        <strong>{m.name}</strong> {m.text}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="lede">{edit("pitch", business.pitch, { multiline: true })}</p>
-                )}
-
-                {keyPoints.length > 0 && (
-                  <ul className="about-list">
-                    {keyPoints.map((p, n) => (
-                      <li key={n}>
-                        {p.title ? <strong>{edit("keyPoint", p.title, { index: n, sub: "title" })}:</strong> : null} {edit("keyPoint", p.text, { index: n, sub: "text", multiline: true })}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                    </>
-                  );
-                  // While editing everything stays open; visitors see the first lines and "Leer más".
-                  return editing ? intro : <ReadMore lang={site.lang}>{intro}</ReadMore>;
-                })()}
+            {/* Everything the owner offers, as cards, right under the photos. */}
+            {onTop("packages") && ordered.length > 0 && (
+              <div id="paquetes" className="pc-offers">
+                <span className="eyebrow grad-text">{isJobPage ? (site.lang === "en" ? "Pay" : "Pago") : site.lang === "en" ? "Packages and prices" : "Paquetes y precios"}</span>
+                <PriceCarousel
+                  title={isJobPage ? (site.lang === "en" ? "How I work and charge" : "Cómo trabajo y cobro") : site.lang === "en" ? "Everything I offer" : "Todo lo que te ofrezco"}
+                  chat={hasChat && !editing}
+                  items={ordered.map((sv, n) => {
+                    const pay = payFor(sv.name);
+                    return {
+                      id: sv.id,
+                      name: sv.name,
+                      price: sv.price || "",
+                      description: sv.description || "",
+                      img: sv.imageUrl || (images.length ? images[(n + 1) % images.length] : ""),
+                      payHref: pay && !editing ? `/pay/${pay.id}` : undefined,
+                    };
+                  })}
+                  labels={{
+                    priceOnRequest: t.priceOnRequest,
+                    pay: payText.button,
+                    ask: t.packagesAsk,
+                    prev: site.lang === "en" ? "Previous" : "Anterior",
+                    next: site.lang === "en" ? "Next" : "Siguiente",
+                  }}
+                />
               </div>
             )}
-            </div>
 
             {reviewsNode}
             {(area || site.hours || site.googleReviewsUrl) && (
@@ -1087,22 +1077,46 @@ export default async function PublicBusinessPage({
                 </div>
               </UntilOfferEnds>
             )}
-            {onTop("packages") && ordered.length > 0 && (
-              <PackagesCard
-                items={ordered.map((sv) => {
-                  const pay = payFor(sv.name);
-                  return { id: sv.id, name: sv.name, price: sv.price || "", description: sv.description || "", payHref: pay && !editing ? `/pay/${pay.id}` : undefined };
-                })}
-                lang={site.lang}
-                chat={hasChat && !editing}
-                labels={{
-                  priceOnRequest: t.priceOnRequest,
-                  continue: site.lang === "en" ? "Continue" : "Continuar",
-                  ask: isJobPage ? (site.lang === "en" ? "Message me" : "Escríbeme") : t.packagesAsk,
-                  safe: payLinks.length > 0 ? (site.lang === "en" ? "Secure payment with Sevrii · Sevrii Guarantee" : "Pago seguro con Sevrii · Garantía Sevrii") : site.lang === "en" ? "Ask in the chat before you decide" : "Pregunta por el chat antes de decidir",
-                }}
-              />
+            {/* Right under the offer: what the service is. */}
+            <div className="pc-about pc-about-side">
+              <h2>{isJobPage ? (site.lang === "en" ? "About me" : "Sobre mí") : site.lang === "en" ? "About this service" : "Sobre este servicio"}</h2>
+            {onTop("intro") && (
+              <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                {topTools("intro")}
+                {(() => {
+                  const intro = (
+                    <>
+                {!editing && menuItems(business.pitch) ? (
+                  // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
+                  <ul className="lede lede-menu">
+                    {menuItems(business.pitch)!.map((m, n) => (
+                      <li key={n}>
+                        <strong>{m.name}</strong> {m.text}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="lede">{edit("pitch", business.pitch, { multiline: true })}</p>
+                )}
+
+                {keyPoints.length > 0 && (
+                  <ul className="about-list">
+                    {keyPoints.map((p, n) => (
+                      <li key={n}>
+                        {p.title ? <strong>{edit("keyPoint", p.title, { index: n, sub: "title" })}:</strong> : null} {edit("keyPoint", p.text, { index: n, sub: "text", multiline: true })}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                    </>
+                  );
+                  // While editing everything stays open; visitors see the first lines and "Leer más".
+                  return editing ? intro : <ReadMore lang={site.lang}>{intro}</ReadMore>;
+                })()}
+              </div>
             )}
+            </div>
+
             {/* Every payment inside Sevrii: why it protects the customer. */}
               {payLinks.length > 0 && !editing && (
                 <div className="safe-pay">
@@ -1132,37 +1146,6 @@ export default async function PublicBusinessPage({
             )}
           </aside>
         </section>
-
-        {/* Every package again, big, in a carousel (what the owner set up in Store). */}
-        {onTop("packages") && ordered.length > 0 && (
-          <section className="pc-pkgs">
-            <div className="wrap">
-              <span className="eyebrow grad-text">{isJobPage ? (site.lang === "en" ? "Pay" : "Pago") : site.lang === "en" ? "Packages and prices" : "Paquetes y precios"}</span>
-              <PriceCarousel
-                title={isJobPage ? (site.lang === "en" ? "How I work and charge" : "Cómo trabajo y cobro") : site.lang === "en" ? "Everything I offer" : "Todo lo que te ofrezco"}
-                chat={hasChat && !editing}
-                items={ordered.map((sv, n) => {
-                  const pay = payFor(sv.name);
-                  return {
-                    id: sv.id,
-                    name: sv.name,
-                    price: sv.price || "",
-                    description: sv.description || "",
-                    img: sv.imageUrl || (images.length ? images[(n + 1) % images.length] : ""),
-                    payHref: pay && !editing ? `/pay/${pay.id}` : undefined,
-                  };
-                })}
-                labels={{
-                  priceOnRequest: t.priceOnRequest,
-                  pay: payText.button,
-                  ask: t.packagesAsk,
-                  prev: site.lang === "en" ? "Previous" : "Anterior",
-                  next: site.lang === "en" ? "Next" : "Siguiente",
-                }}
-              />
-            </div>
-          </section>
-        )}
 
         {blankHint && (
           <section className="wrap mt-blank">

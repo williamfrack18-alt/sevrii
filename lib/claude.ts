@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "./usage";
+import { INTERNAL_AI_OFF } from "./aiOff";
 
 // claude-sonnet-4-5 was deprecated on 2026-09-30 and is retired on
 // 2026-11-30, so the default is its replacement. ANTHROPIC_MODEL can still
@@ -18,6 +19,8 @@ export const MODELS = {
 };
 
 export function getClaude(timeoutMs = 45_000): Anthropic | null {
+  // Sevrii's own Claude is off (lib/aiOff.ts): every caller has its no-AI path.
+  if (INTERNAL_AI_OFF) return null;
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
   return metered(new Anthropic({ apiKey, maxRetries: 2, timeout: timeoutMs }));
@@ -42,6 +45,7 @@ export function getAgentModel(timeoutMs = 60_000): Anthropic | null {
 // inside max_tokens, so Brain calls leave generous room.
 export const BRAIN_MODEL = process.env.SEVRII_BRAIN_MODEL || AGENT_MODEL;
 export function getBrainModel(timeoutMs = 45_000): Anthropic | null {
+  if (INTERNAL_AI_OFF) return null;
   return getAgentModel(timeoutMs);
 }
 

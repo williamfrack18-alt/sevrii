@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
+  getOwnerLang,
   getUserById,
   getUserByStripeCustomer,
   listUserWaitlists,
@@ -8,6 +9,7 @@ import {
   updateUserPlan,
   type UserRow,
 } from "./db";
+import { allow } from "./guard";
 import { PLANS, cleanCode, priceFor, type Billing, type ClientPlan, type PlanId, type PlanLimits } from "./plans";
 
 // Billing with Stripe, using its REST API directly (no extra package).
@@ -323,7 +325,7 @@ type Sub = {
   cancel_at_period_end: boolean;
   current_period_start?: number;
   current_period_end?: number;
-  metadata?: { userId?: string; plan?: string };
+  metadata?: { userId?: string; plan?: string; billing?: string };
   items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string } }[] };
 };
 
@@ -386,13 +388,21 @@ export async function applySubscription(subOrId: Sub | string): Promise<void> {
     if (!fromPrice) console.error("[billing] unknown price on a paying subscription; keeping a paid plan", item?.price?.id, sub.id);
     plan = fromPrice ?? (user.plan && user.plan !== "free" && PLANS[user.plan as PlanId] ? (user.plan as PlanId) : "starter");
   }
+  const renewsAt = date ? new Date(date * 1000).toISOString() : null;
   await updateUserPlan(user.id, {
     plan,
     planStatus: live ? sub.status : "canceled",
-    planRenewsAt: date ? new Date(date * 1000).toISOString() : null,
+    planRenewsAt: renewsAt,
     cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
     stripeSubscriptionId: live ? sub.id : null,
   });
+  // A new paid plan: "your plan is on" email, once per subscription (the
+  // webhook and the return from Checkout can both get here).
+  if (live && plan !== "free" && user.stripeSubscriptionId !== sub.id && (await allow(`mail:plan:${sub.id}`, 1, 400 * 24 * 60 * 60))) {
+    const { sendPlanActiveEmail } = await import("./notify");
+    const lang = await getOwnerLang(user.id, "es");
+    await sendPlanActiveEmail(user.email, lang, sub.metadata?.billing || "quarter", sub.status === "past_due" ? null : renewsAt);
+  }
 }
 
 // Coming back from Checkout: activate right away instead of waiting for the webhook.

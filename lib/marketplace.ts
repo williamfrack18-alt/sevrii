@@ -19,38 +19,70 @@ import { MARKET_CATEGORIES, isMarketCategory, type MarketCategory } from "./mark
 // What each category covers, so the AI and the keyword fallback agree.
 const GUIDE: Record<MarketCategory, string> = {
   "Finanzas y Crédito": "credit repair, loans, financing, taxes, bookkeeping, insurance",
-  Mudanzas: "moving, hauling, junk removal, delivery, storage",
-  "Hogar y Limpieza": "house cleaning, landscaping, lawn care, pest control, pool, pressure washing, home organizing, painting",
+  Mudanzas: "moving, hauling, junk removal, storage",
+  "Hogar y Limpieza": "house cleaning, pest control, pool, pressure washing, home organizing, painting",
   "Belleza y Cuidado": "hair, barber, nails, makeup, lashes, spa, skincare, tattoo",
-  Reparaciones: "handyman, plumbing, electrical, HVAC, roofing, appliance repair, construction, remodeling, EV charger installation, locksmith",
+  Reparaciones: "handyman, HVAC, appliance repair, locksmith, general repairs",
   "Legal y Trámites": "immigration paperwork, notary, document preparation, legal services",
-  Eventos: "event planning, catering, DJ, decorations, party rentals, wedding services",
-  Tecnología: "web design, IT support, phone or computer repair, software, social media management",
-  "Salud y Bienestar": "personal training, nutrition, massage, therapy, home care, elderly care, yoga",
-  Educación: "tutoring, classes, language lessons, music lessons, courses, driving school",
+  Eventos: "event planning, DJ, decorations, party rentals, wedding services",
+  Tecnología: "web design, IT support, phone or computer repair, software",
+  "Salud y Bienestar": "nutrition, massage, therapy, yoga, health services",
+  Educación: "tutoring, classes, courses, driving school",
   Automotriz: "auto repair, mechanic, car detailing, towing, tires, body shop",
   Mascotas: "dog grooming, pet sitting, dog walking, pet training",
   Fotografía: "photography, video, drone, editing",
-  "Asesoría y Negocios": "business consulting, marketing agency, coaching, any other professional service",
+  "Asesoría y Negocios": "business consulting, coaching, professional services",
+  "Construcción y Remodelación": "construction, remodeling, roofing, flooring, drywall, kitchens and bathrooms",
+  "Electricidad y Plomería": "electrician, plumbing, EV charger installation, water heaters",
+  "Jardinería y Paisajismo": "landscaping, lawn care, gardening, tree service",
+  "Transporte y Envíos": "delivery, courier, rides, shipping, freight",
+  "Comida y Catering": "catering, private chef, meal prep, bakery, food",
+  "Cuidado de Niños y Mayores": "babysitting, nanny, daycare, elderly care, home care",
+  "Fitness y Deportes": "personal training, fitness, sports coaching, martial arts",
+  "Diseño y Creatividad": "graphic design, logos, illustration, interior design, crafts",
+  "Marketing y Redes Sociales": "marketing agency, social media management, ads, content creation",
+  "Música y Entretenimiento": "music lessons, bands, musicians, entertainers, mariachi",
+  "Bienes Raíces": "real estate agent, rentals, property management",
+  "Viajes y Turismo": "travel agency, tours, travel planning",
+  "Traducción e Idiomas": "translation, interpreting, language lessons",
+  "Moda y Costura": "tailoring, sewing, alterations, fashion design",
+  Seguridad: "security guards, cameras, alarms",
+  "Otros servicios": "anything that fits no other category",
 };
 
 // Fallback when the AI isn't available. Text is lowercased without accents.
-// Order matters (first match wins): Automotriz and Tecnología come before
-// Reparaciones so "auto repair" or "phone repair" don't land in Reparaciones.
+// Order matters (first match wins): the specific ones come before the broad
+// ones, so "auto repair" or "phone repair" don't land in Reparaciones.
 const KEYWORDS: [MarketCategory, RegExp][] = [
   ["Mascotas", /\b(pets?|dogs?|cats?|perros?|gatos?|mascotas?|canin[oa]s?|felin[oa]s?|grooming)\b/],
+  ["Cuidado de Niños y Mayores", /\b(babysit\w*|nann(y|ies)|niner\w*|guarderias?|daycare|cuidado de (ninos|adultos|mayores|ancianos)|elderly|senior care|home care)\b/],
   ["Finanzas y Crédito", /\b(credito|credit|loans?|prestamos?|financ\w*|tax(es)?|impuestos?|contab\w*|bookkeep\w*|seguros?|insurance)\b/],
+  ["Bienes Raíces", /\b(real estate|realtor|bienes raices|inmobiliari\w*|rentals?|alquiler\w*|property management)\b/],
   ["Legal y Trámites", /\b(inmigracion|immigration|notar\w*|tramites?|paperwork|legal|abogad\w*)\b/],
+  ["Traducción e Idiomas", /\b(traduc\w*|translat\w*|interpret\w*|idiomas?|languages?)\b/],
+  ["Marketing y Redes Sociales", /\b(marketing|redes sociales|social media|community manager|publicidad|ads|anuncios)\b/],
   ["Fotografía", /\b(foto\w*|photo\w*|video\w*|drones?|filmacion\w*)\b/],
   ["Mudanzas", /\b(mudanzas?|moving|movers?|hauling|junk|acarreos?)\b/],
-  ["Belleza y Cuidado", /\b(hair|barber\w*|unas|nails?|makeup|maquillaje|lash\w*|pestanas|spa|estetica|belleza|beauty|skin\w*|peluqueria)\b/],
+  ["Transporte y Envíos", /\b(deliver\w*|envios?|courier|mensajeria|paqueteria|shipping|freight|transporte|rides?)\b/],
+  ["Belleza y Cuidado", /\b(hair|barber\w*|unas|nails?|makeup|maquillaje|lash\w*|pestanas|spa|estetica|belleza|beauty|skin\w*|peluqueria|tattoo\w*|tatuaje\w*)\b/],
   ["Automotriz", /\b(autos?|cars?|carros?|coches?|mecanic\w*|mechanic\w*|detailing|towing|gruas?|llantas?|tires?)\b/],
-  ["Tecnología", /\b(web design\w*|web develop\w*|websites?|diseno web|desarrollo web|paginas? web|sitios? web|software|it support|computer\w*|computador\w*|celulares?|cell ?phones?|smartphones?|laptops?|tablets?|phone repair|phone screens?|reparacion de (telefonos|moviles)|redes sociales|social media|tecnologia)\b/],
-  ["Reparaciones", /\b(plumb\w*|plomer\w*|electric\w*|electricista|hvac|aire acondicionado|roof\w*|techos?|handyman|reparacion\w*|repairs?|remodel\w*|construc\w*|cargador\w*|chargers?|locksmith|cerrajer\w*)\b/],
-  ["Hogar y Limpieza", /\b(clean\w*|limpieza|landscap\w*|jardin\w*|lawn|pest|plagas?|pools?|piscinas?|pressure|pintura|painting)\b/],
-  ["Eventos", /\b(events?|eventos?|bodas?|weddings?|catering|dj|fiestas?|party|parties|decoracion\w*|quinceaneras?)\b/],
-  ["Salud y Bienestar", /\b(fitness|trainer|entrenador\w*|nutri\w*|masajes?|massage|therap\w*|terapia\w*|home care|cuidado de adultos|yoga|salud|health)\b/],
-  ["Educación", /\b(tutor\w*|clases?|lessons?|cursos?|courses?|idiomas?|languages?|music|musica|escuelas?|school)\b/],
+  ["Tecnología", /\b(web design\w*|web develop\w*|websites?|diseno web|desarrollo web|paginas? web|sitios? web|software|it support|computer\w*|computador\w*|celulares?|cell ?phones?|smartphones?|laptops?|tablets?|phone repair|phone screens?|reparacion de (telefonos|moviles)|tecnologia|chatbots?|automatiza\w*|inteligencia artificial|shopify|ecommerce|apps?)\b/],
+  ["Diseño y Creatividad", /\b(diseno|design\w*|logos?|ilustra\w*|illustrat\w*|interiorismo|manualidades|crafts?)\b/],
+  ["Electricidad y Plomería", /\b(plumb\w*|plomer\w*|electric\w*|electricista|cargador\w*|chargers?|water heaters?|calentador\w*)\b/],
+  ["Construcción y Remodelación", /\b(remodel\w*|construc\w*|roof\w*|techos?|drywall|pisos?|flooring|cocinas?|kitchens?|banos?|bathrooms?)\b/],
+  ["Jardinería y Paisajismo", /\b(landscap\w*|jardin\w*|lawn|grama|cesped|arboles?|trees?|gardening|paisajismo)\b/],
+  ["Reparaciones", /\b(hvac|aire acondicionado|handyman|reparacion\w*|repairs?|locksmith|cerrajer\w*|appliances?|electrodomesticos?)\b/],
+  ["Hogar y Limpieza", /\b(clean\w*|limpieza|pest|plagas?|pools?|piscinas?|pressure|pintura|painting)\b/],
+  ["Comida y Catering", /\b(catering|chef|comidas?|food|meal prep|reposteria|pasteles?|cakes?|bakery|panaderia)\b/],
+  ["Eventos", /\b(events?|eventos?|bodas?|weddings?|dj|fiestas?|party|parties|decoracion\w*|quinceaneras?)\b/],
+  ["Música y Entretenimiento", /\b(music\w*|musica|banda|band|mariachi\w*|cantante|singer|entreten\w*|entertain\w*|payasos?|clowns?)\b/],
+  ["Fitness y Deportes", /\b(fitness|trainer|entrenador\w*|gym|gimnasio|deport\w*|sports?|boxeo|boxing|martial)\b/],
+  ["Salud y Bienestar", /\b(nutri\w*|masajes?|massage|therap\w*|terapia\w*|yoga|salud|health)\b/],
+  ["Viajes y Turismo", /\b(viajes?|travel\w*|tours?|turismo|tourism)\b/],
+  ["Moda y Costura", /\b(costura|sewing|tailor\w*|sastre\w*|alteracion\w*|alterations?|moda|fashion)\b/],
+  ["Seguridad", /\b(segurid\w*|security|guardias?|guards?|camaras?|cameras?|alarmas?|alarms?)\b/],
+  ["Educación", /\b(tutor\w*|clases?|lessons?|cursos?|courses?|escuelas?|school)\b/],
+  ["Asesoría y Negocios", /\b(consult\w*|asesor\w*|coach\w*|negocios?|business)\b/],
 ];
 
 function describe(b: BusinessRow, services: ServiceRow[]): string {
@@ -63,7 +95,7 @@ function describe(b: BusinessRow, services: ServiceRow[]): string {
 export function keywordCategory(text: string): MarketCategory {
   const t = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   for (const [cat, re] of KEYWORDS) if (re.test(t)) return cat;
-  return "Asesoría y Negocios";
+  return "Otros servicios";
 }
 
 export async function classifyMarketCategory(b: BusinessRow, services: ServiceRow[]): Promise<MarketCategory> {
@@ -103,8 +135,11 @@ export async function publishBusiness(businessId: string, publish: boolean): Pro
   await setBusinessPublished(businessId, publish);
   if (publish) {
     const b = (await getBusinessById(businessId))!;
-    const category = await classifyMarketCategory(b, await listServices(businessId));
-    await setBusinessMarketCategory(businessId, category);
+    // The owner's own choice (Store → Editar) is never replaced.
+    if (!isMarketCategory(b.marketCategory)) {
+      const category = await classifyMarketCategory(b, await listServices(businessId));
+      await setBusinessMarketCategory(businessId, category);
+    }
   }
   return (await getBusinessById(businessId))!;
 }

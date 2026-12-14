@@ -123,6 +123,27 @@ export default function StoreView({
     const w = frameRef.current?.contentWindow;
     if (!w) return;
     try {
+      // The preview only ever shows the owner's page. A link that left it (the
+      // page's "Ofrecer un servicio", Sevrii's logo, a payment link…) opens in
+      // a new tab and the preview comes back to the page.
+      if (w.location.pathname !== liveUrl) {
+        const away = w.location.href;
+        if (w.location.origin === window.location.origin && !away.startsWith("about:")) window.open(away, "_blank", "noopener");
+        setPreviewKey((k) => k + 1);
+        return;
+      }
+      w.document.addEventListener(
+        "click",
+        (e) => {
+          const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+          if (!a || a.target === "_blank") return;
+          const to = new URL(a.href, w.location.href);
+          if (to.origin === w.location.origin && to.pathname === liveUrl) return; // same page (#sections)
+          e.preventDefault();
+          window.open(to.href, "_blank", "noopener");
+        },
+        true
+      );
       if (scrollY.current) w.scrollTo(0, scrollY.current);
       w.addEventListener("scroll", () => (scrollY.current = w.scrollY), { passive: true });
     } catch {

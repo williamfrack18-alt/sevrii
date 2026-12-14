@@ -28,6 +28,7 @@ import { addChatMessage, listChatMessages } from "@/lib/db";
 import { agentAreaGreeting, runStoreChatTurn, storeGreeting } from "@/lib/storeAgent";
 import { limitsFor, limitsForUserId } from "@/lib/billing";
 import { keywordCategory, publishBusiness } from "@/lib/marketplace";
+import { isMarketCategory } from "@/lib/marketCategories";
 import { chatGate, gateLimit, gateMessage, runForUser } from "@/lib/usage";
 import type { LimitInfo } from "@/lib/upgrade";
 import { getLang } from "@/lib/lang";
@@ -477,6 +478,8 @@ export type CreatePageInput = {
   packages: { id?: string; name: string; price: string; description: string; imageUrl?: string }[];
   offer: null | { label: string; oldPrice: string; newPrice: string; endsAt: string };
   sections?: PageCardsInput;
+  // Where it shows in the marketplace (one of MARKET_CATEGORIES).
+  marketCategory?: string;
 };
 
 // The fixed cards of the form, their layout and where each sits on the page.
@@ -534,7 +537,7 @@ function mergeFormCards(current: CustomSection[], cards: PageCardsInput["cards"]
 }
 export type CreatePageResult =
   | { ok: true; business: BusinessRow; services: ServiceRow[]; messages: { id: string; role: string; content: string }[] }
-  | { ok: false; missing: ("headline" | "pitch" | "photo" | "packages" | "offer")[] };
+  | { ok: false; missing: ("headline" | "pitch" | "photo" | "packages" | "offer" | "category")[] };
 
 export async function createPageAction(input: CreatePageInput): Promise<CreatePageResult> {
   const business = await requireBusiness();
@@ -558,9 +561,11 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
     : null;
   const fresh0 = (await getBusinessById(business.id)) ?? business;
   const photos = [fresh0.site.coverUrl, ...fresh0.site.gallery].filter(Boolean);
-  const missing: ("headline" | "pitch" | "photo" | "packages" | "offer")[] = [];
+  const marketCategory = isMarketCategory(input?.marketCategory) ? input.marketCategory : null;
+  const missing: ("headline" | "pitch" | "photo" | "packages" | "offer" | "category")[] = [];
   if (!headline) missing.push("headline");
   if (!pitch) missing.push("pitch");
+  if (!marketCategory) missing.push("category");
   if (!photos.length) missing.push("photo");
   if (!packages.length) missing.push("packages");
   // The offer is a required choice: one with its text, or explicitly none.
@@ -571,6 +576,8 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   const name = clip(input?.name, LIMITS.name);
   if (name && !isPlaceholderName(name)) await renameProject(fresh0, name);
   await updateBusinessDetails(business.id, { pitch });
+  // The owner's category: the marketplace shows the page there (publishing never changes it).
+  if (marketCategory) await setBusinessMarketCategory(business.id, marketCategory);
   // The main photo goes first in the gallery.
   const main = String(input?.mainPhoto || "");
   const gallery = main && fresh0.site.gallery.includes(main) ? [main, ...fresh0.site.gallery.filter((g) => g !== main)] : fresh0.site.gallery;

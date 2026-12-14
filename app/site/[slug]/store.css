@@ -866,8 +866,9 @@
 .cw-signin { --accent: #15803d; padding: 14px 14px 16px; border-top: 1px solid rgba(18,19,15,0.08); background: #fff; display: flex; flex-direction: column; gap: 10px; }
 .cw-signin-why { margin: 0; font-size: 13.5px; line-height: 1.5; color: #3f3f46; }
 
-/* ===== The page's fixed top, Fiverr-style ("C"): content on the left, the
-   offer, packages and chat on the right (sticky). ===== */
+/* ===== The page's fixed top, Fiverr-style ("C"): title, photos and every
+   package on the left; the offer, "Sobre este servicio" and the chat on the
+   right (sticky). ===== */
 .mt .pc-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 44px; align-items: start; padding-top: 8px; padding-bottom: 72px; }
 .mt .pc-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 .mt .pc-main > *, .mt .pc-top > * { min-width: 0; max-width: 100%; }
@@ -891,7 +892,21 @@
 .mt .pc-about { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
 .mt .pc-about h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; color: #0a0a0a; }
 .mt .pc-about .lede { font-size: 16px; line-height: 1.7; color: #27272a; }
-.mt .pc-aside { position: sticky; top: 20px; margin-top: 96px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mt .pc-aside { position: sticky; top: 20px; margin-top: 6px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* "Sobre este servicio", right under the offer, as a card */
+.mt .pc-about-side { gap: 10px; padding: 20px 20px 18px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px #e5e7eb, 0 20px 50px -24px rgba(0, 0, 0, 0.25); }
+.mt .pc-about-side h2 { font-size: 19px; }
+.mt .pc-about-side .lede { font-size: 15px; line-height: 1.65; }
+.mt .pc-about-side .about-list { font-size: 14.5px; }
+/* Every package, as cards, under the photos */
+.mt .pc-offers { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; scroll-margin-top: 20px; }
+.mt .pc-offers .pc { gap: 18px; margin-top: 4px; }
+.mt .pc-offers .pc-title { font-size: clamp(24px, 2.6vw, 30px); line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }
+.mt .pc-offers .pc-arrows button { width: 42px; height: 42px; font-size: 20px; }
+.mt .pc-offers .pc-arrows button:last-child { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+.mt .pc-offers .pc-card { flex: 0 0 min(300px, 82%); border-radius: 22px; }
+.mt .pc-offers .pc-name { font-size: 17px; }
+.mt .pc-offers .pc-desc { -webkit-line-clamp: 4; font-size: 14px; }
 .mt .pc-offer { border-radius: 20px; padding: 18px 20px; color: #fff; background: linear-gradient(135deg, #b4122f 0%, #e11d48 100%); box-shadow: 0 18px 40px -18px rgba(225, 29, 72, 0.7); display: flex; flex-direction: column; gap: 6px; }
 .mt .pc-offer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mt .pc-offer-tag { font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255, 255, 255, 0.2); padding: 5px 10px; border-radius: 999px; }
@@ -954,13 +969,19 @@
 .mt .faq-more { margin-top: 6px !important; }
 @media (max-width: 960px) {
   /* On a phone: title, photos, then the offer, packages and chat, then the rest. */
-  .mt .pc-top { display: flex; flex-direction: column; gap: 22px; }
+  .mt .pc-top { display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
   .mt .pc-main { display: contents; }
   .mt .pc-hero { order: 1; }
   .mt .pc-gallery { order: 2; }
-  .mt .pc-aside { order: 3; position: static; margin-top: 0; }
-  .mt .pc-about { order: 4; }
-  .mt .pc-main > .rv, .mt .pc-main > section, .mt .pc-main > .info-card { order: 5; }
+  /* Phone order: title, photos, offer, "Sobre este servicio", the packages, then the rest and the chat. */
+  .mt .pc-aside { display: contents; }
+  .mt .pc-offer { order: 3; }
+  .mt .pc-about-side { order: 4; }
+  .mt .pc-offers { order: 5; padding-top: 4px; }
+  .mt .pc-aside .safe-pay { order: 6; }
+  .mt .pc-chat { order: 7; }
+  .mt .pc-aside .micro { order: 7; }
+  .mt .pc-main > .rv, .mt .pc-main > section, .mt .pc-main > .info-card { order: 8; }
   .mt .cx-about, .mt .faq-split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .mt .cx-about-photo { max-height: 340px; }
 }
