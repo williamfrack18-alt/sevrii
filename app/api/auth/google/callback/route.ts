@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { afterAuthPath, BUY_COOKIE, NEXT_COOKIE } from "@/lib/buyIntent";
 import { NextResponse, after } from "next/server";
 import { getLang } from "@/lib/lang";
-import { sendWelcomeEmail } from "@/lib/notify";
+import { alertOwner, sendWelcomeEmail } from "@/lib/notify";
 import { customerNext, exchangeGoogleCode, googleReady, GOOGLE_STATE_COOKIE, type GoogleState } from "@/lib/google";
 import { signInCustomer } from "@/lib/customers";
 import { createUser, getUserByEmail, getUserByGoogleSub, setUserGoogleSub } from "@/lib/db";
@@ -72,6 +72,7 @@ export async function GET(req: Request) {
       const email = user.email;
       const lang = await getLang();
       after(() => sendWelcomeEmail(email, lang));
+      after(() => alertOwner(`signup:${user.id}`, "Cuenta nueva", [`Se registró ${email} (con Google).`], { kind: "signup", userId: user.id }));
     }
     // Chose to pay on sevrii.com/precios: straight to paying.
     const res = NextResponse.redirect(new URL(afterAuthPath(jar.get(BUY_COOKIE)?.value, isNew ? "/start" : "/dashboard", jar.get(NEXT_COOKIE)?.value), url.origin));

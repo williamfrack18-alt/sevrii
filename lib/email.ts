@@ -65,7 +65,7 @@ export function simpleEmail(opts: {
 <tr><td style="font-size:20px;font-weight:700;padding-bottom:20px">Sevrii</td></tr>
 <tr><td style="font-size:22px;font-weight:600;line-height:1.3;padding-bottom:12px">${esc(opts.title)}</td></tr>
 ${highlight}
-<tr><td style="font-size:15px;line-height:1.6;color:#4b4f47;padding-bottom:24px">${esc(opts.intro)}</td></tr>
+<tr><td style="font-size:15px;line-height:1.6;color:#4b4f47;padding-bottom:24px">${esc(opts.intro).replace(/\n/g, "<br>")}</td></tr>
 ${items}
 <tr><td style="padding-bottom:24px"><a href="${esc(opts.url)}" style="display:inline-block;background:#22704b;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:14px 26px;border-radius:999px">${esc(opts.button)}</a></td></tr>
 <tr><td style="font-size:13px;line-height:1.6;color:#7a7d74">${esc(opts.outro)}</td></tr>

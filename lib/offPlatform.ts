@@ -144,6 +144,17 @@ export async function hasOpenClaim(businessId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+// Who to tell about a claim (the business owner) and what it was about.
+export async function claimOwnerInfo(claimId: string): Promise<{ userId: string; title: string; amountCents: number; status: string } | null> {
+  await ensure();
+  const rows = (await sql`
+    SELECT b."userId", c.status, p.title, p."amountCents"
+    FROM purchase_claims c JOIN businesses b ON b.id = c."businessId" LEFT JOIN purchases p ON p."sessionId" = c."sessionId"
+    WHERE c.id = ${claimId}`) as { userId: string; status: string; title: string | null; amountCents: number | null }[];
+  const r = rows[0];
+  return r ? { userId: r.userId, status: r.status, title: r.title || "", amountCents: Number(r.amountCents) || 0 } : null;
+}
+
 export async function closeClaim(claimId: string): Promise<void> {
   await ensure();
   await sql`UPDATE purchase_claims SET status = 'closed', "closedAt" = now() WHERE id = ${claimId} AND status = 'open'`;

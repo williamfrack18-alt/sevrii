@@ -92,6 +92,6 @@ export async function reportReviewAction(id: string, reason: string): Promise<bo
   if (!(await allow(`reviewreport:${b.id}`, 20, 24 * 60 * 60))) return false;
   const why = clip(reason, 400);
   const ok = await reportBusinessReview(b.id, String(id).slice(0, 64), why);
-  if (ok) await notifyAdmins(`Reseña reportada · ${b.name}`, `El negocio ${b.name} (${b.slug}) reportó la reseña ${id}.\nMotivo: ${why || "(sin motivo)"}`).catch(() => {});
+  if (ok) await notifyAdmins(`Reseña reportada · ${b.name}`, `El negocio ${b.name} (${b.slug}) reportó la reseña ${id}.\nMotivo: ${why || "(sin motivo)"}`, { kind: "review", userId: b.userId }).catch(() => {});
   return ok;
 }

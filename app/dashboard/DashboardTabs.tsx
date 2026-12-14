@@ -30,6 +30,8 @@ import { DASHBOARD_VIEWS } from "./types";
 import ChatsView, { warmChats } from "./ChatsView";
 import SevriiLoader from "@/components/SevriiLoader";
 import { unreadChatsAction } from "@/app/chatActions";
+import { unreadNoticesAction } from "@/app/noticeActions";
+import NoticesView, { BellIcon } from "./NoticesView";
 import { BRAND_BTN } from "@/lib/panel";
 import { projectLabel } from "@/lib/site";
 
@@ -93,12 +95,18 @@ export default function DashboardTabs({
   const { connected: claudeOn } = useClaudeStatus();
   const claudeLabel = claudeOn === false ? (lang === "es" ? "Conectar Claude" : "Connect Claude") : "Claude";
   const [unreadChats, setUnreadChats] = useState(0);
+  // Notificaciones (the bell): messages from Sevrii and account notices.
+  const [unreadNotices, setUnreadNotices] = useState(0);
   useEffect(() => {
     let alive = true;
-    const check = () =>
+    const check = () => {
       unreadChatsAction()
         .then((n) => alive && setUnreadChats(n))
         .catch(() => {});
+      unreadNoticesAction()
+        .then((n) => alive && setUnreadNotices(n))
+        .catch(() => {});
+    };
     check();
     const id = setInterval(() => {
       if (document.visibilityState === "visible") check();
@@ -196,6 +204,7 @@ export default function DashboardTabs({
     // First thing in the menu: connect Sevrii to Claude.
     { id: "claude", label: claudeLabel, isNew: true },
     { id: "projects", label: homeLabel },
+    { id: "notices", label: lang === "es" ? "Notificaciones" : "Notifications" },
     // The Brain is off for now (lib/brainOff.ts): not in the menu.
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
@@ -348,6 +357,15 @@ export default function DashboardTabs({
             <path d="M6 9l6 6 6-6" />
           </svg>
         </a>
+        <button
+          type="button"
+          onClick={() => go("notices")}
+          aria-label={`${lang === "es" ? "Notificaciones" : "Notifications"}${unreadNotices ? ` (${unreadNotices})` : ""}`}
+          className={`nt-bell shrink-0 h-11 w-11 flex items-center justify-center rounded-full relative ${view === "notices" ? "on" : ""}`}
+        >
+          <BellIcon size={22} />
+          {unreadNotices > 0 && <span className="dash-tab-badge">{unreadNotices > 99 ? "99+" : unreadNotices}</span>}
+        </button>
         <button type="button" onClick={() => setMoreOpen(true)} aria-label={lang === "es" ? "Menú" : "Menu"} aria-expanded={moreOpen} className="shrink-0 h-11 w-11 flex items-center justify-center rounded-full">
           {avatar}
         </button>
@@ -477,8 +495,8 @@ export default function DashboardTabs({
           <nav className="flex flex-col gap-1">
             {items.map((it, i) => (
               <div key={it.id}>
-                {railOpen && (i === 1 || i === 2) && <div className={i === 1 ? "h-2" : "h-3"} />}
-                {!railOpen && (i === 1 || i === 2) && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
+                {railOpen && (i === 1 || i === 3) && <div className={i === 1 ? "h-2" : "h-3"} />}
+                {!railOpen && (i === 1 || i === 3) && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
                 <button
                   type="button"
                   onClick={() => (it.id === "store" && (view === "store" || view === "editpage") && railOpen ? setStoreOpen((o) => !o) : setView(it.id))}
@@ -505,6 +523,7 @@ export default function DashboardTabs({
                       {it.id === "claude" && claudeOn ? (lang === "es" ? "Conectado" : "Connected") : lang === "es" ? "Nuevo" : "New"}
                     </span>
                   )}
+                  {it.id === "notices" && unreadNotices > 0 && (railOpen ? <span className="dash-badge">{unreadNotices > 99 ? "99+" : unreadNotices}</span> : <span className="nt-rail-dot">{unreadNotices > 9 ? "9+" : unreadNotices}</span>)}
                   {!railOpen && it.isNew && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84" }} />}
                   {!railOpen && it.soon && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pfaint" />}
                 </button>
@@ -674,6 +693,17 @@ export default function DashboardTabs({
           />
         )}
         {view === "plans" && <PlansView plan={plan} notice={planNotice} />}
+        {view === "notices" && (
+          <NoticesView
+            lang={lang === "en" ? "en" : "es"}
+            onRead={() => setUnreadNotices(0)}
+            onNavigate={(link) => {
+              const v = /^\/dashboard\?view=([a-z]+)$/.exec(link)?.[1] as DashboardView | undefined;
+              if (v && DASHBOARD_VIEWS.includes(v)) setView(v);
+              else window.location.href = link;
+            }}
+          />
+        )}
         {view === "plan" && (
           <PlanView
             business={currentBusiness}

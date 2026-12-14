@@ -3,7 +3,10 @@
 import { emailReady, sendEmail, simpleEmail } from "./email";
 import { siteUrl } from "./billing";
 import { claimPaymentNotice, getUserById, hasPaymentNotice, releasePaymentNotice, type BusinessRow, type ConversationRow } from "./db";
-import { getPaidSession } from "./payments";
+import { getPaidSession, sevriiFeeCents } from "./payments";
+import { allow } from "./guard";
+import { addAdminEvent, type AdminEventKind } from "./adminEvents";
+import { addUserNotice, type NoticeKind } from "./userNotices";
 
 type Lang = "es" | "en";
 
@@ -64,7 +67,13 @@ const TEXT = {
 
 // A short alert to Sevrii's admins (SEVRII_ADMIN_EMAILS), e.g. the AI credit is
 // about to run out. Best-effort: never throws.
-export async function notifyAdmins(subject: string, text: string): Promise<void> {
+export async function notifyAdmins(subject: string, text: string, opts: { kind?: AdminEventKind; userId?: string | null; link?: string } = {}): Promise<void> {
+  // Also kept in the internal panel (/admin/avisos), with the client it's about.
+  try {
+    await addAdminEvent({ kind: opts.kind, title: subject.replace(/^Sevrii · /, ""), body: text, link: opts.link, userId: opts.userId });
+  } catch (err) {
+    console.error("[admin-alert] could not keep it in the panel", (err as Error)?.message);
+  }
   try {
     const to = (process.env.SEVRII_ADMIN_EMAILS || "").split(",").map((e) => e.trim()).filter(Boolean);
     if (!to.length || !emailReady()) {
@@ -76,6 +85,46 @@ export async function notifyAdmins(subject: string, text: string): Promise<void>
   } catch (err) {
     console.error("[admin-alert] failed", err);
   }
+}
+
+// Sevrii's owner hears about the business as it happens: new accounts, plans
+// paid or canceled, payments through Payments and affiliate activity.
+// Best-effort and once per event (the key keeps webhook retries from repeating it).
+export async function alertOwner(key: string, subject: string, lines: string[], opts: { kind: AdminEventKind; userId?: string | null; link?: string }): Promise<void> {
+  try {
+    if (!(await allow(`owner-alert:${key}`, 1, 400 * 24 * 60 * 60))) return;
+    const link = opts.link ?? (opts.userId ? `/admin/clientes/${opts.userId}` : "/admin/avisos");
+    await notifyAdmins(`Sevrii · ${subject}`, [...lines, "", `${siteUrl()}${link}`].join("\n"), { kind: opts.kind, userId: opts.userId, link });
+  } catch (err) {
+    console.error("[notify] owner alert failed", (err as Error)?.message);
+  }
+}
+
+// A notice for a Sevrii client: it shows in their panel (Notificaciones) and,
+// with email: true, also goes to their inbox. Best-effort: never throws.
+export async function notifyUser(
+  userId: string | null | undefined,
+  n: { kind: NoticeKind; title: string; body?: string; link?: string; key?: string; fromSevrii?: boolean; email?: boolean }
+): Promise<boolean> {
+  if (!userId) return false;
+  const added = await addUserNotice(userId, n);
+  if (!added || !n.email || !emailReady()) return added;
+  try {
+    const user = await getUserById(userId);
+    if (!user?.email) return added;
+    const en = user.lang === "en";
+    const { html, text } = simpleEmail({
+      title: n.title,
+      intro: n.body || "",
+      button: en ? "See it in my panel" : "Verlo en mi panel",
+      url: `${siteUrl()}/dashboard?view=notices`,
+      outro: en ? "Questions? Just reply to this email." : "¿Preguntas? Responde a este correo.",
+    });
+    await sendEmail(user.email, n.fromSevrii ? `Sevrii: ${n.title}` : n.title, html, text);
+  } catch (err) {
+    console.error("[notify] user notice email failed", (err as Error)?.message);
+  }
+  return added;
 }
 
 export async function sendWelcomeEmail(email: string, lang: Lang): Promise<void> {
@@ -164,6 +213,17 @@ export async function notifyPaymentReceived(business: BusinessRow, sessionId: st
     if (!paid) return true;
     if (!(await claimPaymentNotice(sessionId, business.id))) return true;
     claimed = true;
+    await alertOwner(`pay:${sessionId}`, `Pago recibido: ${money(paid.amountCents)}`, [
+      `${business.name} cobró ${money(paid.amountCents)} por "${paid.title || business.name}" con un link de pago de Sevrii.`,
+      `Comisión de Sevrii: ${money(sevriiFeeCents(paid.amountCents))} · Stripe y Sevrii en total: ${money(paid.feeCents)}.`,
+    ], { kind: "payment", userId: business.userId });
+    await notifyUser(business.userId, {
+      kind: "payment",
+      key: `pay:${sessionId}`,
+      title: `Recibiste un pago de ${money(paid.amountCents)}`,
+      body: `${paid.name || paid.email || "Un cliente"} te pagó por "${paid.title || business.name}". Recibes aprox. ${money(Math.max(0, paid.amountCents - paid.feeCents))} después de comisiones.`,
+      link: "/dashboard?view=payments",
+    });
     const owner = await getUserById(business.userId);
     if (!owner?.email) return true;
     const t = TEXT[owner.lang === "en" || owner.lang === "es" ? owner.lang : business.site.lang === "en" ? "en" : "es"];

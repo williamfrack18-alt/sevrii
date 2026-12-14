@@ -326,7 +326,7 @@ type Sub = {
   current_period_start?: number;
   current_period_end?: number;
   metadata?: { userId?: string; plan?: string; billing?: string };
-  items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string } }[] };
+  items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string; unit_amount?: number | null } }[] };
 };
 
 function planFromPrice(priceId: string | undefined): PlanId | null {
@@ -396,12 +396,71 @@ export async function applySubscription(subOrId: Sub | string): Promise<void> {
     cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
     stripeSubscriptionId: live ? sub.id : null,
   });
+  // Sevrii's owner hears about it: a new plan, a cancellation, a plan that ended.
+  const { alertOwner, notifyUser } = await import("./notify");
+  const PERIOD: Record<string, string> = { quarter: "trimestral", semester: "semestral", year: "anual" };
+  const period = PERIOD[sub.metadata?.billing || ""] || "";
+  const listPrice = item?.price?.unit_amount ? `$${(item.price.unit_amount / 100).toFixed(2).replace(/\.00$/, "")}` : "";
+  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("es-US", { day: "numeric", month: "long", year: "numeric" }) : "");
+  if (live && plan !== "free" && user.stripeSubscriptionId !== sub.id) {
+    let paidNow = "";
+    try {
+      const invId = typeof sub.latest_invoice === "string" ? sub.latest_invoice : null;
+      if (invId) {
+        const inv = await stripe<{ amount_paid?: number }>("GET", `invoices/${encodeURIComponent(invId)}`);
+        if (typeof inv.amount_paid === "number") paidNow = `$${(inv.amount_paid / 100).toFixed(2)}`;
+      }
+    } catch {}
+    await alertOwner(`plan-on:${sub.id}`, "Nueva suscripción", [
+      `${user.email} activó el plan ${PLANS[plan].id === "starter" ? "Starter" : plan}${period ? ` ${period}` : ""}.`,
+      ...(listPrice ? [`Precio del plan: ${listPrice}${period ? ` (${period})` : ""}.`] : []),
+      ...(paidNow ? [`Pagó hoy: ${paidNow}${listPrice && paidNow !== `$${(item!.price!.unit_amount! / 100).toFixed(2)}` ? " (con cupón o descuento)" : ""}.`] : []),
+      ...(renewsAt ? [`Se renueva el ${day(renewsAt)}.`] : []),
+    ], { kind: "plan", userId: user.id });
+    await notifyUser(user.id, {
+      kind: "plan",
+      key: `plan-on:${sub.id}`,
+      title: "Tu plan Starter está activo",
+      body: `Tu plan${period ? ` ${period}` : ""} ya está activo${renewsAt ? ` y se renueva el ${day(renewsAt)}` : ""}. Ya puedes publicar tu página, cobrar con links de pago y anunciarte con Sevrii.`,
+      link: "/dashboard?view=plans",
+    });
+  } else if (live && sub.cancel_at_period_end && !user.cancelAtPeriodEnd && user.stripeSubscriptionId === sub.id) {
+    await alertOwner(`plan-cancel:${sub.id}`, "Suscripción cancelada", [`${user.email} canceló su plan${period ? ` ${period}` : ""}. Sigue activo hasta el ${day(renewsAt)} y no se renueva.`], { kind: "cancel", userId: user.id });
+    await notifyUser(user.id, {
+      kind: "plan",
+      key: `plan-cancel:${sub.id}`,
+      title: "Cancelaste tu plan",
+      body: `Tu plan sigue activo hasta el ${day(renewsAt)} y ya no se renueva. Si cambias de idea, puedes reactivarlo desde Planes.`,
+      link: "/dashboard?view=plans",
+    });
+  } else if (!live && user.stripeSubscriptionId === sub.id && user.plan && user.plan !== "free") {
+    await alertOwner(`plan-end:${sub.id}`, "Plan terminado", [`El plan de ${user.email} terminó (${sub.status}). La cuenta pasó al plan gratis.`], { kind: "cancel", userId: user.id });
+    await notifyUser(user.id, {
+      kind: "plan",
+      key: `plan-end:${sub.id}`,
+      title: "Tu plan terminó",
+      body: "Tu cuenta pasó al plan gratis: tu página ya no está publicada y no puedes cobrar con links. Activa un plan para volver a tenerlo todo.",
+      link: "/dashboard?view=plans",
+      email: true,
+    });
+  }
   // A new paid plan: "your plan is on" email, once per subscription (the
   // webhook and the return from Checkout can both get here).
   if (live && plan !== "free" && user.stripeSubscriptionId !== sub.id && (await allow(`mail:plan:${sub.id}`, 1, 400 * 24 * 60 * 60))) {
     const { sendPlanActiveEmail } = await import("./notify");
     const lang = await getOwnerLang(user.id, "es");
     await sendPlanActiveEmail(user.email, lang, sub.metadata?.billing || "quarter", sub.status === "past_due" ? null : renewsAt);
+  }
+}
+
+// For the internal panel: how a client pays (period and price), straight from Stripe.
+export async function subscriptionInfo(subId: string | null | undefined): Promise<{ billing: string; amountCents: number | null; status: string } | null> {
+  if (!subId || !process.env.STRIPE_SECRET_KEY) return null;
+  try {
+    const sub = await stripe<Sub>("GET", `subscriptions/${encodeURIComponent(subId)}`);
+    return { billing: sub.metadata?.billing || "", amountCents: sub.items?.data?.[0]?.price?.unit_amount ?? null, status: sub.status };
+  } catch {
+    return null;
   }
 }
 

@@ -5,7 +5,7 @@ import { hasOpenClaim, recordFlag } from "@/lib/offPlatform";
 import { listAdOrders } from "@/lib/sevriiAds";
 import { cookies } from "next/headers";
 import { after } from "next/server";
-import { sendWelcomeEmail } from "@/lib/notify";
+import { alertOwner, sendWelcomeEmail } from "@/lib/notify";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -78,6 +78,7 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   await startSession(user.id);
   const lang = await getLang();
   after(() => sendWelcomeEmail(user.email, lang));
+  after(() => alertOwner(`signup:${user.id}`, "Cuenta nueva", [`Se registró ${user.email} (con correo y contraseña).`], { kind: "signup", userId: user.id }));
   // Chose to pay on sevrii.com/precios: straight to paying, not to the free start.
   const jarS = await cookies();
   const nextS = jarS.get(NEXT_COOKIE)?.value;

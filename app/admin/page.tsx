@@ -1,4 +1,6 @@
 import { adminOverview } from "@/lib/adminStats";
+import { listAdminEvents } from "@/lib/adminEvents";
+import { KIND } from "./ui";
 
 // Sevrii's internal panel: the day's numbers at a glance. (Admins only: see layout.)
 export const dynamic = "force-dynamic";
@@ -24,7 +26,7 @@ function Bars({ data, k, color }: { data: { day: string; users: number; visits: 
 }
 
 export default async function AdminHome() {
-  const o = await adminOverview();
+  const [o, events] = await Promise.all([adminOverview(), listAdminEvents({ limit: 6 })]);
   const d = new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
   const today = d.charAt(0).toUpperCase() + d.slice(1);
   const tiles: [string, string, string][] = [
@@ -63,6 +65,30 @@ export default async function AdminHome() {
             <span className="text-[40px] md:text-[48px] font-[300] leading-none text-white">{usd(o.salesMonthCents)}</span>
             <span className="text-[12.5px]" style={{ color: "rgba(255,255,255,.55)" }}>{n(o.salesMonthCount)} pagos con Payments</span>
           </div>
+        </div>
+
+        <div className="rounded-[22px] overflow-hidden" style={CARD}>
+          <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid rgba(10,10,10,.06)" }}>
+            <b className="text-[15px] text-[#0A0A0A]">Últimos avisos</b>
+            <a href="/admin/avisos" className="text-[13.5px] font-semibold text-[#15803D]">Ver todos →</a>
+          </div>
+          {events.length === 0 ? (
+            <p className="px-5 py-5 text-[14px] text-[#A1A1AA]">Todavía no hay avisos.</p>
+          ) : (
+            events.map((e, i) => (
+              <a key={e.id} href={e.userId ? `/admin/clientes/${e.userId}` : "/admin/avisos"} className="flex items-center gap-3 px-5 py-3 hover:bg-[#FAFAF8]" style={{ borderTop: i ? "1px solid rgba(10,10,10,.06)" : undefined }}>
+                <span className="shrink-0 w-8 h-8 rounded-full grid place-items-center text-[15px]" style={{ background: KIND[e.kind].bg }} aria-hidden="true">{KIND[e.kind].icon}</span>
+                <span className="min-w-0 grow">
+                  <span className="flex items-center gap-2">
+                    {!e.read && <span className="w-2 h-2 rounded-full bg-[#16A34A] shrink-0" />}
+                    <b className="text-[14px] text-[#0A0A0A] truncate">{e.title}</b>
+                  </span>
+                  <span className="block text-[12.5px] text-[#71717A] truncate">{e.body.split("\n")[0]}</span>
+                </span>
+                <span className="text-[12px] text-[#A1A1AA] shrink-0">{ago(e.createdAt)}</span>
+              </a>
+            ))
+          )}
         </div>
 
         {o.adsPending > 0 && (

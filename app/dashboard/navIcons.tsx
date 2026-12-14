@@ -2,6 +2,12 @@ import type { DashboardView } from "./types";
 
 // The side menu's icons (the panel and the first-time panel share them).
 export const ICONS: Record<DashboardView, React.JSX.Element> = {
+  notices: (
+    <>
+      <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9" />
+      <path d="M10 19a2 2 0 0 0 4 0" />
+    </>
+  ),
   stats: (
     <>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />

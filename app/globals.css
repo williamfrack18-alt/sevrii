@@ -1554,3 +1554,23 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 .store-tabs button.on { background: #fff; color: #0a0a0a; }
 .store-tabs-bar { position: sticky; top: 0; z-index: 20; padding: 10px 12px; background: #020a07; }
 @media (min-width: 768px) { .store-tabs-bar { padding: 14px 24px; } }
+
+/* Notificaciones (the bell): messages from Sevrii and account notices. */
+.nt-item { display: flex; gap: 14px; padding: 16px 18px; align-items: flex-start; }
+@media (min-width: 768px) { .nt-item { padding: 20px 22px; } }
+.nt-ico { width: 40px; height: 40px; flex: none; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #3ddc84;
+  background: radial-gradient(circle at 30% 25%, rgba(61, 220, 132, 0.22), transparent 60%), #04170d; }
+.nt-ico-lg { width: 56px; height: 56px; }
+.nt-sevrii .nt-ico { background: radial-gradient(circle at 30% 25%, rgba(61, 220, 132, 0.35), transparent 60%), #04170d; }
+.nt-sevrii { box-shadow: inset 3px 0 0 #16A34A, 0 1px 2px rgba(10, 10, 10, 0.06); }
+.nt-tag { font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; color: #04170d; background: #e7f6ee; padding: 2px 9px; border-radius: 999px; }
+.nt-dot { width: 8px; height: 8px; border-radius: 999px; background: #16A34A; }
+.nt-new { background: #fbfffc; }
+.nt-link { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 14px; border-radius: 999px;
+  background: #04170d; color: #fff; font-size: 13.5px; font-weight: 500; }
+.nt-link:hover { background: #0a2a18; }
+.nt-rail-dot { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #16A34A; color: #fff;
+  font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; box-shadow: 0 0 0 2px #04100a; }
+.nt-bell { color: rgba(255, 255, 255, 0.85); }
+.nt-bell.on { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.nt-bell .dash-tab-badge { top: 4px; left: 24px; }

@@ -291,7 +291,8 @@ export async function markAdOrderPaid(session: Record<string, unknown>): Promise
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
   await notifyAdmins(
     "Sevrii · Anuncio pagado por aprobar",
-    `Un cliente pagó un anuncio de $${(order.budgetCents / 100).toFixed(2)} por ${order.days} días.\n${order.flags.length ? `Avisos: ${order.flags.join(", ")}\n` : ""}Revísalo y apruébalo en ${root}/admin/anuncios`
+    `Un cliente pagó un anuncio de $${(order.budgetCents / 100).toFixed(2)} por ${order.days} días.\n${order.flags.length ? `Avisos: ${order.flags.join(", ")}\n` : ""}Revísalo y apruébalo en ${root}/admin/anuncios`,
+    { kind: "ad", userId: order.userId, link: "/admin/anuncios" }
   );
 }
 
@@ -442,11 +443,28 @@ export async function launchAdOrder(order: AdOrder, business: BusinessRow): Prom
     const rows = (await sql`
       UPDATE ad_orders SET status = 'active', meta = ${JSON.stringify(meta)}::jsonb, "launchedAt" = now(), "endsAt" = now() + make_interval(days => ${days}), note = ''
       WHERE id = ${order.id} AND status = 'in_review' RETURNING *`) as Record<string, unknown>[];
+    if (rows[0]) await tellAdOwner(order, "live");
     return rows[0] ? row(rows[0]) : order;
   } catch (err) {
     for (const id of [...created, creativeId].filter(Boolean)) await graph("DELETE", id, {}, token).catch(() => {});
     throw err instanceof MetaError ? err : new MetaError("Couldn't create the ad on Meta.");
   }
+}
+
+// The owner sees what happened to their ad in their panel (Notificaciones).
+async function tellAdOwner(o: AdOrder, kind: "live" | "refunded" | "stopped", extra = ""): Promise<void> {
+  try {
+    const { notifyUser } = await import("./notify");
+    const name = o.headline ? `“${o.headline.slice(0, 80)}”` : "tu anuncio";
+    const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+    const t =
+      kind === "live"
+        ? { title: "Tu anuncio ya está activo", body: `Sevrii aprobó ${name} y ya se muestra en Facebook e Instagram durante ${o.days} días. Mira los resultados en Marketing.`, email: true }
+        : kind === "refunded"
+          ? { title: "Tu anuncio no fue aprobado", body: `Sevrii no pudo publicar ${name}. Motivo: ${extra || "no cumple las reglas de publicidad"}. Te devolvimos todo tu dinero (${usd(o.budgetCents + o.feeCents)}); puede tardar de 5 a 10 días en verse en tu tarjeta.`, email: true }
+          : { title: "Tu anuncio se detuvo", body: `${name} se detuvo. ${extra}`.trim(), email: true };
+    await notifyUser(o.userId, { kind: "ad", key: `ad-${kind}:${o.id}`, link: "/dashboard?view=marketing", ...t });
+  } catch {}
 }
 
 // Where the ad should show, in words, for whoever creates it in Ads Manager.
@@ -468,6 +486,7 @@ export async function markAdOrderLive(order: AdOrder, link: string): Promise<AdO
     UPDATE ad_orders SET status = 'active', meta = ${JSON.stringify(meta)}::jsonb, "launchedAt" = now(), "endsAt" = now() + make_interval(days => ${order.days}), note = ''
     WHERE id = ${order.id} AND status = 'in_review' RETURNING *`) as Record<string, unknown>[];
   if (!rows[0]) throw new Error("This ad isn't waiting for approval.");
+  await tellAdOwner(order, "live");
   return row(rows[0]);
 }
 
@@ -495,6 +514,7 @@ export async function refundAdOrder(order: AdOrder, note: string): Promise<AdOrd
   const rows = (await sql`
     UPDATE ad_orders SET status = 'refunded', note = ${note.slice(0, 500)}
     WHERE id = ${order.id} AND status IN ('in_review', 'failed') RETURNING *`) as Record<string, unknown>[];
+  if (rows[0]) await tellAdOwner(order, "refunded", note);
   return rows[0] ? row(rows[0]) : order;
 }
 
@@ -560,5 +580,6 @@ export async function stopAdOrder(order: AdOrder, reason: string, spentUsd?: num
   const rows = (await sql`
     UPDATE ad_orders SET status = 'stopped', note = ${note}, stats = stats || ${JSON.stringify({ spend: spentCents / 100, at: new Date().toISOString() })}::jsonb
     WHERE id = ${order.id} AND status IN ('active', 'paused') RETURNING *`) as Record<string, unknown>[];
+  if (rows[0]) await tellAdOwner(order, "stopped", `${reason.slice(0, 300).replace(/\.?$/, ".")} Te devolvimos $${(refundCents / 100).toFixed(2)} del presupuesto que no se gastó.`);
   return { order: rows[0] ? row(rows[0]) : order, refundedCents: refundCents };
 }

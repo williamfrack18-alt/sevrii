@@ -142,6 +142,10 @@ export async function saveAffiliateSettingsAction(input: AffiliateSettings): Pro
   if (!b.published || !limitsFor(user).canPublish || !limitsFor(user).affiliates || b.payStatus !== "ready") return { ok: false, settings: b.affiliate, error: "requirements" };
   const settings = parseAffiliate(input);
   await setBusinessAffiliate(b.id, settings);
+  if (settings.enabled && !b.affiliate.enabled) {
+    const { alertOwner } = await import("@/lib/notify");
+    await alertOwner(`aff-on:${b.id}:${Date.now()}`, "Afiliados activado", [`${b.name} activó su programa de Afiliados (${settings.percent}% de comisión).`, `Dueño: ${user.email}`], { kind: "affiliate", userId: user.id });
+  }
   return { ok: true, settings };
 }
 

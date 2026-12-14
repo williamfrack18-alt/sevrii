@@ -8,7 +8,7 @@ import { emailReady, sendEmail, simpleEmail } from "@/lib/email";
 import { getLang } from "@/lib/lang";
 import { siteUrl } from "@/lib/billing";
 import { CLAIM_REASONS, openClaim, type ClaimReason } from "@/lib/offPlatform";
-import { notifyAdmins } from "@/lib/notify";
+import { notifyAdmins, notifyUser } from "@/lib/notify";
 import { getBusinessById, getUserById } from "@/lib/db";
 import { after } from "next/server";
 
@@ -116,7 +116,13 @@ export async function openClaimAction(input: { sessionId: string; reason: string
   const who = `${c.name || c.email} (${c.email})`;
   after(async () => {
     const b = await getBusinessById(r.businessId).catch(() => undefined);
-    await notifyAdmins(`Garantía Sevrii: reclamo nuevo · ${b?.name || r.businessId}`, `${who} abrió un reclamo por "${r.title}" (${amount}).\nMotivo: ${reason}\n${details}\n\nRevísalo en ${siteUrl()}/admin/confianza`);
+    await notifyAdmins(`Garantía Sevrii: reclamo nuevo · ${b?.name || r.businessId}`, `${who} abrió un reclamo por "${r.title}" (${amount}).\nMotivo: ${reason}\n${details}\n\nRevísalo en ${siteUrl()}/admin/confianza`, { kind: "claim", userId: b?.userId ?? null, link: "/admin/confianza" });
+    if (b) await notifyUser(b.userId, {
+      kind: "claim",
+      title: `Reclamo de Garantía Sevrii: ${r.title}`,
+      body: `${c.name || "Tu cliente"} abrió un reclamo por “${r.title}” (${amount}). Motivo: ${({ not_done: "el servicio no se hizo", different: "fue distinto a lo ofrecido", no_show: "no se presentó", other: "otro" } as Record<string, string>)[reason] || reason}.${details ? ` “${details.slice(0, 300)}”` : ""} Sevrii lo va a revisar. Si ya lo resolviste con tu cliente o quieres darnos tu versión, responde al correo que te enviamos o escríbenos a sevrii@sevrii.com.`,
+      link: "/dashboard?view=notices",
+    });
     const owner = b ? await getUserById(b.userId).catch(() => undefined) : undefined;
     if (b && owner?.email) {
       const es = b.site.lang !== "en";

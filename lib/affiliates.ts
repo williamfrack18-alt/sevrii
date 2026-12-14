@@ -61,8 +61,9 @@ export async function recordAffiliateSession(business: BusinessRow, s: SessionLi
   if (amount <= 0) return false;
   const sub = idOf(s.subscription);
   const inv = idOf(s.invoice);
-  return addAffiliateSale({
-    key: sub && inv ? `inv:${inv}` : `cs:${s.id}`,
+  const key = sub && inv ? `inv:${inv}` : `cs:${s.id}`;
+  const added = await addAffiliateSale({
+    key,
     businessId: business.id,
     affiliateUserId: affId,
     kind: sub ? "subscription" : s.metadata?.sevriiKind === "agent" ? "agent" : "link",
@@ -73,6 +74,15 @@ export async function recordAffiliateSession(business: BusinessRow, s: SessionLi
     subscriptionId: sub,
     payableAt: payableAt(),
   });
+  if (added) await alertAffiliateSale(key, business, amount, commissionOf(amount, pct), (s.metadata?.sevriiTitle || "").slice(0, 120));
+  return added;
+}
+
+// Sevrii's owner hears about every sale that came through an affiliate.
+async function alertAffiliateSale(key: string, business: BusinessRow, amountCents: number, commissionCents: number, title: string): Promise<void> {
+  const { alertOwner } = await import("./notify");
+  const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+  await alertOwner(`aff-sale:${key}`, `Venta por afiliado: ${usd(amountCents)}`, [`${business.name} vendió ${title ? `"${title}" ` : ""}por ${usd(amountCents)} gracias a un afiliado.`, `Comisión del afiliado: ${usd(commissionCents)} (se le paga a los ${AFF_HOLD_DAYS} días).`], { kind: "affiliate", userId: business.userId });
 }
 
 export async function recordAffiliateSessionById(business: BusinessRow, sessionId: string): Promise<void> {
@@ -126,7 +136,10 @@ export async function syncRenewals(deadline: number): Promise<number> {
           subscriptionId: s.subscriptionId,
           payableAt: payableAt(),
         });
-        if (added) n++;
+        if (added) {
+          n++;
+          await alertAffiliateSale(`inv:${i.id}`, business, amount, commissionOf(amount, pct), s.title);
+        }
       }
     } catch (err) {
       console.error("[affiliates] renewals failed", s.subscriptionId, (err as Error)?.message);
