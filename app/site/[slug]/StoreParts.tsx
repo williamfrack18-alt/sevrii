@@ -253,6 +253,15 @@ export function BuyActions({
 // package (photo, price, name, what it includes) with its button. Works the
 // same for several services with their prices or one service sold in packages.
 export type PriceCard = { id: string; name: string; price: string; description: string; img: string; payHref?: string };
+// The arrow in a white circle at the end of a package's button.
+const BTN_ARROW = (
+  <span className="pc-btn-ar" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  </span>
+);
+
 export function PriceCarousel({
   items,
   title,
@@ -304,9 +313,9 @@ export function PriceCarousel({
               <strong className="pc-name">{s.name}</strong>
               {s.description && <span className="pc-desc">{s.description}</span>}
               {s.payHref ? (
-                <a href={s.payHref} className="pc-btn">{labels.pay}</a>
+                <a href={s.payHref} className="pc-btn"><span>{labels.pay}</span>{BTN_ARROW}</a>
               ) : chat ? (
-                <ChatLink service={s.name} className="pc-btn">{labels.ask}</ChatLink>
+                <ChatLink service={s.name} className="pc-btn"><span>{labels.ask}</span>{BTN_ARROW}</ChatLink>
               ) : null}
             </div>
           </article>

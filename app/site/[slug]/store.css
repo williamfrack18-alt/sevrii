@@ -1042,29 +1042,48 @@
 .mt .pc-aside .safe-pay p { color: rgba(255, 255, 255, 0.75); }
 .mt .pc-aside .safe-pay a { color: #fff; }
 
-/* The chat: all in the starry green; the customer's messages, the send
-   button and the business's initial in white */
-.mt .pc-chat { box-shadow: 0 24px 50px -24px rgba(0, 0, 0, 0.55); }
-.mt .pc-chat .cw-panel { background: var(--sv-night); border: 0; color: #fff; }
-.mt .pc-chat .cw-head { background: transparent; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.mt .pc-chat .cw-avatar { background: #fff; color: #04120d; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+/* The chat: pearl gray (Dec 2026). The business's messages in white, the
+   customer's in black, the send button in emerald. */
+.mt .pc-chat { box-shadow: 0 30px 60px -36px rgba(0, 0, 0, 0.45); }
+.mt .pc-chat .cw-panel { background: radial-gradient(ellipse 70% 50% at 80% 0%, rgba(255, 255, 255, 0.8), transparent 70%), #dcdddb; border: 0; color: #0b0b0b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }
+.mt .pc-chat .cw-head { background: transparent; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.mt .pc-chat .cw-name { color: #0b0b0b; }
+.mt .pc-chat .cw-status { color: #4b4f49; }
+.mt .pc-chat .cw-avatar { background: #0b0b0b; color: #fff; box-shadow: 0 0 0 3px #fff; }
 .mt .pc-chat .cw-list { background: transparent; }
-.mt .pc-chat .cw-msg.ai { background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.08); color: #fff; }
-.mt .pc-chat .cw-msg.owner { background: rgba(255, 255, 255, 0.13); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff; }
-.mt .pc-chat .cw-msg.visitor { background: #fff; color: #04120d; }
-.mt .pc-chat .cw-mini { background: #fff; color: #04120d; }
-.mt .pc-chat .cw-from, .mt .pc-chat .cw-from.owner { color: rgba(255, 255, 255, 0.75); }
-.mt .pc-chat .cw-real { background: rgba(255, 255, 255, 0.14); color: #fff; }
-.mt .pc-chat .cw-wait, .mt .pc-chat .cw-joined { color: rgba(255, 255, 255, 0.6); }
-.mt .pc-chat .cw-typing span { background: rgba(255, 255, 255, 0.6); }
-.mt .pc-chat .cw-link { color: #fff; }
-.mt .pc-chat .cw-error { background: transparent; color: #fda4af; }
-.mt .pc-chat .cw-form { background: transparent; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.mt .pc-chat .cw-form textarea { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
-.mt .pc-chat .cw-form textarea::placeholder { color: rgba(255, 255, 255, 0.5); }
-.mt .pc-chat .cw-form textarea:focus { border-color: rgba(255, 255, 255, 0.55); box-shadow: none; }
-.mt .pc-chat .cw-form button { background: #fff; color: #04120d; }
-.mt .pc-chat .cw-form button.cw-attach { background: transparent; color: rgba(255, 255, 255, 0.75); }
-.mt .pc-chat .cw-form button.cw-attach:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-.mt .pc-chat .cw-note { background: transparent; color: rgba(255, 255, 255, 0.45); }
-.mt .pc-chat .cw-photo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.mt .pc-chat .cw-msg.ai, .mt .pc-chat .cw-msg.owner { background: #fff; border: 0; color: #0b0b0b; box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.3); }
+.mt .pc-chat .cw-msg.visitor { background: #0b0b0b; color: #fff; }
+.mt .pc-chat .cw-mini { background: #0b0b0b; color: #fff; }
+.mt .pc-chat .cw-from, .mt .pc-chat .cw-from.owner { color: #55605a; }
+.mt .pc-chat .cw-real { background: rgba(0, 0, 0, 0.06); color: #0b0b0b; }
+.mt .pc-chat .cw-wait, .mt .pc-chat .cw-joined { color: #55605a; }
+.mt .pc-chat .cw-typing span { background: rgba(0, 0, 0, 0.4); }
+.mt .pc-chat .cw-link { color: #14532d; }
+.mt .pc-chat .cw-error { background: transparent; color: #b91c1c; }
+.mt .pc-chat .cw-form { background: transparent; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+.mt .pc-chat .cw-form textarea { background: #fff; border-color: rgba(0, 0, 0, 0.08); color: #0b0b0b; }
+.mt .pc-chat .cw-form textarea::placeholder { color: #8a8f88; }
+.mt .pc-chat .cw-form textarea:focus { border-color: #14532d; box-shadow: none; }
+.mt .pc-chat .cw-form button { background: #14532d; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+.mt .pc-chat .cw-form button.cw-attach { background: transparent; color: #0b0b0b; box-shadow: none; }
+.mt .pc-chat .cw-form button.cw-attach:hover { background: rgba(0, 0, 0, 0.05); color: #0b0b0b; }
+.mt .pc-chat .cw-note { background: transparent; color: #55605a; }
+.mt .pc-chat .cw-photo { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+
+/* Emerald buttons (Dec 2026): the package button across the card with an
+   arrow, and the floating chat button. Solid, no gradient. */
+.mt .pc-btn { align-self: stretch; height: 48px; padding: 0 6px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14.5px; font-weight: 650; border-radius: 999px; background: #14532d; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -12px rgba(20, 83, 45, 0.8); transition: background 0.2s ease; }
+.mt .pc-btn:hover { background: #0f4024; }
+.mt .pc-btn-ar { width: 36px; height: 36px; border-radius: 50%; background: #fff; color: #14532d; display: flex; align-items: center; justify-content: center; flex: none; transition: transform 0.2s ease; }
+.mt .pc-btn:hover .pc-btn-ar { transform: translateX(3px); }
+.mt .cw-fab { background: #14532d; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 30px -12px rgba(20, 83, 45, 0.75); }
+.mt .cw-fab:hover { background: #0f4024; }
+
+/* Business details as tiles: an icon, the label and the value. */
+.mt .info-card.info-tiles { background: #fff; border: 0; border-radius: 24px; padding: 22px; gap: 16px; box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.06), 0 24px 48px -36px rgba(0, 0, 0, 0.35); }
+.mt .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.mt .info-tile { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: #f4f4f2; color: inherit; text-decoration: none; min-width: 0; }
+.mt a.info-tile:hover { background: #ecece9; }
+.mt .info-ic { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #0b0b0b; color: #fff; display: flex; align-items: center; justify-content: center; }
+.mt .info-tile .k { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #71717a; }
+.mt .info-tile .v { display: block; font-size: 15.5px; font-weight: 600; color: #0b0b0b; margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }

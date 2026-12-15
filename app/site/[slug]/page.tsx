@@ -1035,25 +1035,54 @@ export default async function PublicBusinessPage({
 
             {reviewsNode}
             {(area || site.hours || site.googleReviewsUrl) && (
-              <div className="info-card">
+              <div className="info-card info-tiles">
                 <div className="eyebrow grad-text">{t.infoTitle}</div>
-                {area && (
-                  <div className="info-row">
-                    <span className="k">{t.serviceArea}</span>
-                    <span className="v">{area}</span>
-                  </div>
-                )}
-                {site.hours && (
-                  <div className="info-row">
-                    <span className="k">{t.hours}</span>
-                    <span className="v">{site.hours}</span>
-                  </div>
-                )}
-                {site.googleReviewsUrl && (
-                  <a className="btn ghost" href={site.googleReviewsUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ width: "fit-content" }}>
-                    ★ {t.googleReviews}
-                  </a>
-                )}
+                <div className="info-grid">
+                  {area && (
+                    <div className="info-tile">
+                      <span className="info-ic" aria-hidden="true">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="k">{t.serviceArea}</span>
+                        <span className="v">{area}</span>
+                      </span>
+                    </div>
+                  )}
+                  {site.hours && (
+                    <div className="info-tile">
+                      <span className="info-ic" aria-hidden="true">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="k">{t.hours}</span>
+                        <span className="v">{site.hours}</span>
+                      </span>
+                    </div>
+                  )}
+                  {!isJobPage && (
+                    <div className="info-tile">
+                      <span className="info-ic" aria-hidden="true">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="k">{site.lang === "en" ? "Payments" : "Pagos"}</span>
+                        <span className="v">{site.lang === "en" ? "Protected by Sevrii" : "Pago protegido por Sevrii"}</span>
+                      </span>
+                    </div>
+                  )}
+                  {site.googleReviewsUrl && (
+                    <a className="info-tile" href={site.googleReviewsUrl} target="_blank" rel="noopener noreferrer nofollow">
+                      <span className="info-ic" aria-hidden="true">
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="k">Google</span>
+                        <span className="v">{t.googleReviews}</span>
+                      </span>
+                    </a>
+                  )}
+                </div>
               </div>
             )}
           </div>
