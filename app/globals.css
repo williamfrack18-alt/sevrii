@@ -690,6 +690,7 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 /* On a white panel the logo is dark, with the same green light */
 .dash-panel .sevrii-loader-logo,
 .bg-white .sevrii-loader-logo,
+.pay-embed .sevrii-loader-logo,
 .p-card .sevrii-loader-logo {
   background: linear-gradient(115deg, #0A0A0A 0%, #0A0A0A 35%, #16A34A 50%, #0A0A0A 65%, #0A0A0A 100%);
   background-size: 300% 100%;
@@ -1315,6 +1316,19 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 .glow-card .glow-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 9999px; font-size: 11px; font-weight: 550; color: #fff; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); }
 .glow-card .glow-h { font-size: 34px; font-weight: 330; letter-spacing: -0.02em; line-height: 1.08; color: #fff; overflow-wrap: anywhere; }
 @media (min-width: 768px) { .glow-card .glow-h { font-size: 50px; } }
+/* Payments hero: fits a laptop screen without scrolling. */
+@media (min-width: 1024px) { .glow-card.pay-hero .glow-h { font-size: 40px; } .glow-card.pay-hero .glow-lead { font-size: 15px; } }
+.glow-card .pay-back { height: 40px; padding: 0 18px; font-size: 14px; }
+.glow-card .pay-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font-size: 13px; color: rgba(255, 255, 255, 0.66); }
+.glow-card .pay-steps em { font-style: normal; color: #3ddc84; margin-right: 6px; }
+.glow-card .pay-embed { margin-top: 22px; background: #fff; color: #0b0b0b; border-radius: 20px; padding: 18px; min-height: 200px; box-shadow: 0 20px 40px -24px rgba(0, 0, 0, 0.6); }
+@media (min-width: 768px) { .glow-card .pay-embed { padding: 20px 22px; } }
+.glow-card .pay-embed .sevrii-loader-ring::before { box-shadow: inset 0 0 0 2px rgba(10, 10, 10, 0.06); }
+.glow-card .pay-embed .sevrii-loader-label { color: #52525b; }
+.glow-card .pay-safe { display: flex; gap: 12px; align-items: center; width: 100%; background: rgba(255, 255, 255, 0.96); color: #0b0b0b; border-radius: 16px; padding: 14px 16px; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.6); }
+.glow-card .pay-safe i { width: 36px; height: 36px; border-radius: 50%; background: #14532d; display: grid; place-items: center; flex: none; }
+.glow-card .pay-safe b { display: block; font-size: 14px; font-weight: 600; }
+.glow-card .pay-safe span { font-size: 12.5px; color: #5f6461; }
 .glow-card .glow-lead { font-size: 16.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.72); max-width: 540px; }
 .glow-card .glow-points { list-style: none; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .glow-card .glow-points li { padding: 16px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }

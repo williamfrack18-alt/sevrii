@@ -127,7 +127,7 @@ export default function PaymentsView({ business, services, onPlans }: { business
 
   return (
     <div className="px-4 md:px-10 pb-6 md:pb-12 max-w-[1180px]">
-      {(ready || (embedOpen && state.publishableKey)) && (
+      {ready && (
       <div className="dash-head flex flex-wrap items-center gap-3 mb-5">
         <span className="dash-title text-[15px] font-medium" style={{ color: ACCENT }}>
           03 · Payments
@@ -140,46 +140,72 @@ export default function PaymentsView({ business, services, onPlans }: { business
       </div>
       )}
 
-      <div className={ready || (embedOpen && state.publishableKey) ? "dash-panel p-5 md:p-8" : "pt-6 md:pt-12"}>
+      <div className={ready ? "dash-panel p-5 md:p-8" : "pt-6 md:pt-12 lg:pt-5"}>
       {state.error && <p className="mb-6 text-[14px] text-red-600">{t.errLoad}</p>}
 
       {!ready && embedOpen && state.publishableKey ? (
-        <div className="max-w-[820px] min-w-0">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
-            <div className="min-w-0">
-              <h1 className="font-serif text-[28px] md:text-[36px] leading-[1.1] mb-2">{lang === "es" ? "Activa tus cobros" : "Turn on payments"}</h1>
-              <p className="text-[14px] text-muted leading-relaxed max-w-[560px]">
-                {lang === "es"
-                  ? "Lo haces aquí mismo, sin salir de Sevrii. Stripe pide tus datos y tu cuenta de banco para enviarte el dinero; Sevrii nunca ve tus datos bancarios."
-                  : "Right here, without leaving Sevrii. Stripe asks for your details and bank account to send you the money; Sevrii never sees your bank details."}
-              </p>
+        // Same card as the intro: photo on the left, Stripe's form in a white box on the right.
+        <div className="glow-card pay-hero p-5 md:p-10 lg:px-9 lg:py-7 grid grid-cols-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-10 lg:gap-11 items-center lg:items-stretch">
+          <div className="min-w-0 lg:order-2 lg:self-center">
+            <div className="flex items-center justify-between gap-3 mb-5 lg:mb-3.5">
+              <div className="glow-n">03 · Payments</div>
+              <button type="button" onClick={() => setEmbedOpen(false)} className="glow-ghost pay-back">
+                {lang === "es" ? "← Volver" : "← Back"}
+              </button>
             </div>
-            <button type="button" onClick={() => setEmbedOpen(false)} className="btn-ghost shrink-0">
-              {lang === "es" ? "← Volver" : "← Back"}
-            </button>
+            <h1 className="glow-h mb-4 lg:mb-3">{lang === "es" ? "Activa tus cobros" : "Turn on payments"}</h1>
+            <p className="glow-lead">
+              {lang === "es"
+                ? "Lo haces aquí mismo, sin salir de Sevrii. Stripe pide tus datos y tu cuenta de banco para enviarte el dinero. Toma unos 5 minutos."
+                : "Right here, without leaving Sevrii. Stripe asks for your details and bank account to send you the money. It takes about 5 minutes."}
+            </p>
+            <div className="pay-steps">
+              {(lang === "es" ? ["Tus datos", "Tu banco", "Empieza a cobrar"] : ["Your details", "Your bank", "Start charging"]).map((x, i) => (
+                <span key={x}>
+                  <em>{i + 1}</em>
+                  {x}
+                </span>
+              ))}
+            </div>
+            <div className="pay-embed">
+              <StripeOnboarding
+                publishableKey={state.publishableKey}
+                businessId={business.id}
+                lang={lang}
+                onExit={() => {
+                  setEmbedOpen(false);
+                  reload();
+                }}
+              />
+            </div>
           </div>
-          <StripeOnboarding
-            publishableKey={state.publishableKey}
-            businessId={business.id}
-            lang={lang}
-            onExit={() => {
-              setEmbedOpen(false);
-              reload();
-            }}
-          />
+          <div className="soon-stage photo hidden lg:flex lg:min-h-[540px] lg:order-1" style={{ backgroundImage: `url(${PAY_PHOTO})` }}>
+            <div className="pay-safe">
+              <i aria-hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+              </i>
+              <div>
+                <b>{lang === "es" ? "Tus datos bancarios quedan en Stripe" : "Your bank details stay with Stripe"}</b>
+                <span>{lang === "es" ? "Sevrii nunca los ve" : "Sevrii never sees them"}</span>
+              </div>
+            </div>
+          </div>
         </div>
       ) : ready ? (
         <ReadyView state={state} setState={setState} services={services} business={business} />
       ) : (
-        <div className="glow-card p-5 md:p-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-10 lg:gap-14 items-center">
-          <div className="min-w-0 lg:order-2">
-            <div className="glow-n mb-5">03 · Payments</div>
+        <div className="glow-card pay-hero p-5 md:p-10 lg:px-9 lg:py-7 grid grid-cols-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-10 lg:gap-11 items-center lg:items-stretch">
+          <div className="min-w-0 lg:order-2 lg:self-center">
+            <div className="glow-n mb-5 lg:mb-3.5">03 · Payments</div>
             {state.publishableKey && state.status !== "none" && (
               <div className="mb-6">
                 <StripeBanner publishableKey={state.publishableKey} businessId={business.id} lang={lang} />
               </div>
             )}
-            <h1 className="glow-h mb-4">{t.title}</h1>
+            <h1 className="glow-h mb-4 lg:mb-3">{t.title}</h1>
             <p className="glow-lead">{t.lead}</p>
 
             {state.blocked ? (
@@ -205,15 +231,15 @@ export default function PaymentsView({ business, services, onPlans }: { business
               </div>
             ) : (
               <>
-                <ol className="mt-8 border-t border-border">
+                <ol className="mt-8 lg:mt-5 border-t border-border">
                   {t.steps.map(([title, text], i) => (
-                    <li key={title} className="py-4 border-b border-border flex gap-4">
+                    <li key={title} className="py-4 lg:py-[11px] border-b border-border flex gap-4">
                       <span className="text-[14px] font-medium w-5 shrink-0" style={{ color: "#3ddc84" }}>
                         {i + 1}
                       </span>
                       <div>
-                        <div className="text-[16px] font-[450] mb-1">{title}</div>
-                        <div className="text-[14px] text-muted">
+                        <div className="text-[16px] lg:text-[15px] font-[450] mb-1 lg:mb-0.5">{title}</div>
+                        <div className="text-[14px] lg:text-[13.5px] text-muted">
                           {/* The example uses this project's own service and price. */}
                           {i === 1 && example.title
                             ? lang === "es"
@@ -231,7 +257,7 @@ export default function PaymentsView({ business, services, onPlans }: { business
                     type="button"
                     onClick={goStripe}
                     disabled={busy}
-                    className="glow-btn mt-6"
+                    className="glow-btn mt-6 lg:mt-5"
                   >
                     {busy ? t.opening : state.status === "pending" ? t.continue : t.start}
                   </button>
@@ -250,13 +276,13 @@ export default function PaymentsView({ business, services, onPlans }: { business
             )}
             {err && <p className="mt-4 text-[14px] text-red-600">{err}</p>}
 
-            <div className="glow-box mt-8 p-4">
+            <div className="glow-box mt-8 lg:mt-[18px] p-4 lg:py-3">
               <div className="text-[14px] font-medium mb-1">{t.feeTitle}</div>
               <div className="text-[13.5px] text-muted leading-relaxed">{t.feeText}</div>
             </div>
           </div>
 
-          <div className="soon-stage photo min-h-[420px] lg:min-h-[560px] lg:order-1" style={{ backgroundImage: `url(${PAY_PHOTO})` }}>
+          <div className="soon-stage photo min-h-[420px] lg:min-h-0 lg:order-1" style={{ backgroundImage: `url(${PAY_PHOTO})` }}>
             <div className="soon-mock">
               <div className="soon-toast">
                 <b>✓</b>
