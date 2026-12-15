@@ -147,6 +147,8 @@ const priceCents = (raw: string | null): number | null => {
   return Number.isFinite(c) && c > 0 ? c : null;
 };
 type SetupStep = { step: string; done: boolean; note?: string };
+// Sevrii Work: a person's profile to get hired (not a business).
+const JOB_TYPE = "Sevrii Work job profile (to find a job: companies message them and invite them to video interviews; no payments)";
 async function setupStatus(user: UserRow, b: BusinessRow): Promise<{ steps: SetupStep[]; next_step: string; payments_ready: boolean; packages_without_pay_link: { name: string; price: string | null }[] }> {
   const isJob = b.site.kind === "job";
   const [services, links, plan] = await Promise.all([
@@ -167,8 +169,10 @@ async function setupStatus(user: UserRow, b: BusinessRow): Promise<{ steps: Setu
   const photos = [b.site.coverUrl, ...(b.site.gallery || [])].filter(Boolean).length;
   const payUrl = `${siteUrl()}/dashboard?view=payments`;
   const steps: SetupStep[] = [
-    { step: "1. Page created (title, description, at least one package)", done: created && services.length > 0 },
-    { step: "2. Sevrii plan active (needed to publish and to charge)", done: hasPlan },
+    isJob
+      ? { step: "1. Work profile created (job title, summary, expected pay)", done: created && services.length > 0 }
+      : { step: "1. Page created (title, description, at least one package)", done: created && services.length > 0 },
+    { step: isJob ? "2. Sevrii plan active (needed to publish)" : "2. Sevrii plan active (needed to publish and to charge)", done: hasPlan },
     { step: "3. Page published", done: published },
     ...(isJob
       ? []
@@ -176,10 +180,24 @@ async function setupStatus(user: UserRow, b: BusinessRow): Promise<{ steps: Setu
           { step: "4. Payments turned on (the owner signs up with Stripe inside Sevrii → Payments)", done: payReady, note: payReady ? undefined : b.payStatus === "pending" ? "Started but not finished: Stripe still needs some details." : "Not started." },
           { step: "5. A payment link for each package (same name and price), so each package shows a Pay button", done: payReady && services.length > 0 && missing.length === 0 },
         ]),
-    { step: `${isJob ? "4" : "6"}. Photos and video on the page`, done: photos >= 3, note: `${photos} photo(s) now.` },
-    { step: `${isJob ? "5" : "7"}. Marketing: strategy saved, then videos and ads`, done: Boolean(plan) },
+    isJob
+      ? { step: "4. A profile photo (and photos of their work, if it can be shown)", done: photos >= 1, note: `${photos} photo(s) now.` }
+      : { step: "6. Photos and video on the page", done: photos >= 3, note: `${photos} photo(s) now.` },
+    isJob
+      ? { step: "5. Reaching companies: share the profile link and a campaign to the businesses that hire this work", done: Boolean(plan) }
+      : { step: "7. Marketing: strategy saved, then videos and ads", done: Boolean(plan) },
   ];
   let next: string;
+  if (isJob) {
+    if (!created || services.length === 0)
+      next = "This is a Sevrii Work job profile: the person wants a job, and Sevrii is made for that. Build the profile first: follow get_playbook perfil-empleo (ask the job they want, their experience, skills, studies, availability and expected pay, one question at a time; never invent anything).";
+    else if (!hasPlan) next = `To publish the profile they need a Sevrii plan: they choose it in Sevrii → Planes (${siteUrl()}/dashboard?view=plans).`;
+    else if (!published) next = "Show them a summary of the profile and, when they say so, publish it with publish_page. No Payments step: a job profile doesn't charge.";
+    else if (photos < 1) next = "NEXT: a good profile photo (face, clear light, plain background) and, if their work can be shown, 2–3 photos of it. They upload them in Sevrii → Store → Editar. Then reaching companies.";
+    else if (!plan) next = "NEXT: reach companies. Help them send the profile link to the businesses that hire their kind of work, and plan a campaign that takes the profile to them (get_playbook perfil-empleo, step 5).";
+    else next = "Everything is set up. Keep the profile current, answer companies fast (list_conversations, draft the reply, send it with their OK) and prepare them for the video interviews companies request in the chat.";
+    return { steps, next_step: next, payments_ready: false, packages_without_pay_link: [] };
+  }
   if (!created || services.length === 0) next = "Build the page first: follow get_playbook armar-pagina (title, description, packages).";
   else if (!hasPlan) next = `The owner needs a Sevrii plan to publish and charge: they choose it in Sevrii → Planes (${siteUrl()}/dashboard?view=plans).`;
   else if (!published) next = "Show the owner a summary of the page and, when they say so, publish it with publish_page.";
@@ -206,7 +224,7 @@ const TOOLS: Tool[] = [
     name: "get_next_step",
     title: "What to do next",
     description:
-      "The owner's setup checklist in Sevrii's order (page → plan → publish → Payments → a payment link for each package → photos → marketing) and the exact next step. Call it at the start of a conversation, after publishing and after each step, and follow next_step: never skip ahead (e.g. never start marketing before Payments and the packages' payment links are ready).",
+      "The owner's setup checklist in Sevrii's order (business: page → plan → publish → Payments → a payment link for each package → photos → marketing; Sevrii Work job profile: profile → plan → publish → photo → reaching companies, no Payments) and the exact next step. Call it at the start of a conversation, after publishing and after each step, and follow next_step: never skip ahead (e.g. never start marketing before Payments and the packages' payment links are ready).",
     inputSchema: { type: "object", properties: { ...projectProp }, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (user, args) => {
@@ -217,14 +235,14 @@ const TOOLS: Tool[] = [
   {
     name: "list_projects",
     title: "List businesses",
-    description: "List the owner's businesses on Sevrii (name, slug, page link, published or not, number of packages).",
+    description: "List the owner's profiles on Sevrii: each one's type (a business that sells services, or a Sevrii Work job profile for finding a job), name, slug, page link, published or not and number of packages.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
     run: async (user) => {
       const all = await listProjects(user.id);
       if (!all.length) return "No businesses yet.";
       return JSON.stringify(
-        all.map((p) => ({ id: p.id, name: p.name, slug: p.slug, page: `${siteUrl()}/site/${p.slug}`, published: p.published, packages: p.services, city: p.city })),
+        all.map((p) => ({ id: p.id, type: p.kind === "job" ? JOB_TYPE : "business (services)", name: p.name, slug: p.slug, page: `${siteUrl()}/site/${p.slug}`, published: p.published, packages: p.services, city: p.city })),
         null,
         2
       );
@@ -1073,6 +1091,7 @@ const TOOLS: Tool[] = [
       return JSON.stringify(
         {
           business: b.name,
+          type: site.kind === "job" ? JOB_TYPE : "business (services)",
           category: b.category,
           page: `${siteUrl()}/site/${b.slug}`,
           published: Boolean(b.published),
