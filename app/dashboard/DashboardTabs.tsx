@@ -32,6 +32,7 @@ import SevriiLoader from "@/components/SevriiLoader";
 import { unreadChatsAction } from "@/app/chatActions";
 import { unreadNoticesAction } from "@/app/noticeActions";
 import NoticesView, { BellIcon } from "./NoticesView";
+import { StoreTabs, MarketingTabs, STORE_TABS, type StoreTab } from "./SectionTabs";
 import { BRAND_BTN } from "@/lib/panel";
 import { projectLabel } from "@/lib/site";
 
@@ -85,8 +86,9 @@ export default function DashboardTabs({
   const bt = PLANS_TEXT[lang];
   const limits = PLANS[plan.id].limits;
   const [view, setViewState] = useState<DashboardView>(BRAIN_OFF && initialView === "plan" ? "store" : initialView);
-  // Store opens a small sub-menu with the chats ("Conversaciones").
-  const [storeOpen, setStoreOpen] = useState(true);
+  // The menu's button for an area stays lit on every tab inside it.
+  const inArea = (id: DashboardView) =>
+    id === "store" ? (STORE_TABS as DashboardView[]).includes(view) : id === "marketing" ? view === "marketing" || view === "mkvideos" || view === "mkagent" : view === id;
   // Switching profiles happens on /perfiles (Netflix-style); kept for the loader.
   const [switching] = useTransition();
   // Claude comes first in the menu; until it's connected it shows as a
@@ -176,7 +178,6 @@ export default function DashboardTabs({
       movingTimers.current = [setTimeout(() => setMoving("leaving"), 260), setTimeout(() => setMoving(""), 460)];
     }
     setViewState(next);
-    if (next === "store" || next === "editpage" || next === "chats" || next === "stats" || next === "customers") setStoreOpen(true);
     // Keep the URL in sync so a refresh or a shared link opens the same section.
     window.history.replaceState(null, "", next === "projects" ? "/dashboard" : `/dashboard?view=${next}`);
     // On a computer the section scrolls inside its frame; on a phone, the page.
@@ -204,12 +205,13 @@ export default function DashboardTabs({
     // First thing in the menu: connect Sevrii to Claude.
     { id: "claude", label: claudeLabel, isNew: true },
     { id: "projects", label: homeLabel },
-    { id: "notices", label: lang === "es" ? "Notificaciones" : "Notifications" },
     // The Brain is off for now (lib/brainOff.ts): not in the menu.
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
     // By importance: Claude, Home, Store, Payments, Marketing, Affiliates, Capital.
+    // One button per area: what's inside (edit, preview, chats, numbers,
+    // customers, videos) is in the tabs at the top of that area.
     // A Sevrii Work profile (looking for work) doesn't charge: no Payments nor Capital.
     ...(isWork ? [] : [{ id: "payments" as DashboardView, label: "Payments" }]),
     { id: "marketing", label: t.dashboard.marketing },
@@ -448,6 +450,17 @@ export default function DashboardTabs({
               <img src="/assets/sevrii-logo.png" alt="" className="h-7 w-7 object-contain" />
               {railOpen && <span className="text-[19px] font-medium tracking-[-0.02em] text-pfg whitespace-nowrap">{isWork ? "Sevrii Work" : "Sevrii"}</span>}
             </a>
+            <div className={`flex items-center ${railOpen ? "gap-0.5" : "flex-col gap-4"}`}>
+            <button
+              type="button"
+              onClick={() => setView("notices")}
+              aria-label={`${lang === "es" ? "Notificaciones" : "Notifications"}${unreadNotices ? ` (${unreadNotices})` : ""}`}
+              title={lang === "es" ? "Notificaciones" : "Notifications"}
+              className={`rail-bell ${view === "notices" ? "on" : ""}`}
+            >
+              <BellIcon size={19} />
+              {unreadNotices > 0 && <span className="rail-bell-n">{unreadNotices > 9 ? "9+" : unreadNotices}</span>}
+            </button>
             <button
               type="button"
               onClick={toggleRail}
@@ -461,6 +474,7 @@ export default function DashboardTabs({
                 {railOpen ? <path d="M15.5 10l-2 2 2 2" /> : <path d="M13.5 10l2 2-2 2" />}
               </svg>
             </button>
+            </div>
           </div>
 
           {/* The open profile, like Netflix: tapping it opens every profile
@@ -493,29 +507,25 @@ export default function DashboardTabs({
           </a>
 
           <nav className="flex flex-col gap-1">
-            {items.map((it, i) => (
+            {items.map((it) => (
               <div key={it.id}>
-                {railOpen && (i === 1 || i === 3) && <div className={i === 1 ? "h-2" : "h-3"} />}
-                {!railOpen && (i === 1 || i === 3) && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
+                {railOpen && (it.id === "projects" || it.id === "store") && <div className={it.id === "projects" ? "h-2" : "h-3"} />}
+                {!railOpen && (it.id === "projects" || it.id === "store") && <div className="h-px bg-black/[0.06] my-2 mx-2" />}
                 <button
                   type="button"
-                  onClick={() => (it.id === "store" && (view === "store" || view === "editpage") && railOpen ? setStoreOpen((o) => !o) : setView(it.id))}
+                  onClick={() => setView(it.id)}
                   onMouseEnter={() => warm(it.id)}
                   onFocus={() => warm(it.id)}
                   title={railOpen ? undefined : it.label}
                   aria-label={it.label}
-                  aria-current={view === it.id ? "page" : undefined}
-                  aria-expanded={it.id === "store" ? storeOpen : undefined}
-                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${(it.id === "store" ? railOpen && !storeOpen && (view === "store" || view === "editpage") : view === it.id) ? "on" : ""} ${it.id === "claude" && claudeOn === false ? "dash-nav-cta dash-blink" : ""}`}
+                  aria-current={inArea(it.id) ? "page" : undefined}
+                  className={`dash-nav w-full ${railOpen ? "" : "!justify-center !px-0 relative h-11"} ${inArea(it.id) ? "on" : ""} ${it.id === "claude" && claudeOn === false ? "dash-nav-cta dash-blink" : ""}`}
                 >
                   <NavIcon id={it.id} />
                   {!railOpen && <span className="rail-tip">{it.label}</span>}
                   {railOpen && <span className="grow text-left whitespace-nowrap truncate">{it.label}</span>}
-                  {railOpen && it.id === "store" && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="opacity-50 transition-transform" style={{ transform: storeOpen ? "rotate(180deg)" : "none" }}>
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  )}
+                  {/* Unread chats live in Store's Conversaciones tab: the count shows on Store. */}
+                  {it.id === "store" && unreadChats > 0 && (railOpen ? <span className="dash-badge">{unreadChats > 99 ? "99+" : unreadChats}</span> : <span className="absolute top-2 right-3 h-2 w-2 rounded-full bg-pgreen" />)}
                   {railOpen && it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
                   {railOpen && it.isNew && claudeOn !== false && (
                     <span className="dash-new inline-flex items-center gap-1">
@@ -523,95 +533,9 @@ export default function DashboardTabs({
                       {it.id === "claude" && claudeOn ? (lang === "es" ? "Conectado" : "Connected") : lang === "es" ? "Nuevo" : "New"}
                     </span>
                   )}
-                  {it.id === "notices" && unreadNotices > 0 && (railOpen ? <span className="dash-badge">{unreadNotices > 99 ? "99+" : unreadNotices}</span> : <span className="nt-rail-dot">{unreadNotices > 9 ? "9+" : unreadNotices}</span>)}
                   {!railOpen && it.isNew && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full" style={{ background: "#3ddc84" }} />}
                   {!railOpen && it.soon && <span className="absolute top-2 right-3 h-1.5 w-1.5 rounded-full bg-pfaint" />}
                 </button>
-                {it.id === "marketing" && (view === "marketing" || view === "mkvideos" || view === "mkagent" || !railOpen) &&
-                  ([
-                    ["mkvideos", lang === "es" ? "Videos" : "Videos"],
-                  ] as const).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setView(id)}
-                      title={railOpen ? undefined : label}
-                      aria-label={label}
-                      aria-current={view === id ? "page" : undefined}
-                      className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === id ? "on" : ""}`}
-                    >
-                      <NavIcon id={id} />
-                      {!railOpen && <span className="rail-tip">{label}</span>}
-                      {railOpen && <span className="grow text-left whitespace-nowrap truncate">{label}</span>}
-                    </button>
-                  ))}
-                {/* Store's two tabs: edit the page, see it as customers do */}
-                {it.id === "store" &&
-                  (storeOpen || !railOpen) &&
-                  ([
-                    ["editpage", lang === "es" ? "Editar" : "Edit"],
-                    ["store", lang === "es" ? "Vista previa" : "Preview"],
-                  ] as const).map(([id, label]) => (
-                    <button
-                      key={`sub-${id}`}
-                      type="button"
-                      onClick={() => setView(id)}
-                      title={railOpen ? undefined : label}
-                      aria-label={label}
-                      aria-current={view === id ? "page" : undefined}
-                      className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === id ? "on" : ""}`}
-                    >
-                      {id === "store" ? (
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
-                          <circle cx="12" cy="12" r="2.5" />
-                        </svg>
-                      ) : (
-                        <NavIcon id={id} />
-                      )}
-                      {!railOpen && <span className="rail-tip">{label}</span>}
-                      {railOpen && <span className="grow text-left whitespace-nowrap truncate">{label}</span>}
-                    </button>
-                  ))}
-                {it.id === "store" && (storeOpen || !railOpen) && (
-                  <button
-                    type="button"
-                    onClick={() => setView("chats")}
-                    onMouseEnter={() => warm("chats")}
-                    onFocus={() => warm("chats")}
-                    title={railOpen ? undefined : chatsLabel}
-                    aria-label={chatsLabel}
-                    aria-current={view === "chats" ? "page" : undefined}
-                    className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === "chats" ? "on" : ""}`}
-                  >
-                    <NavIcon id="chats" />
-                    {!railOpen && <span className="rail-tip">{chatsLabel}</span>}
-                    {railOpen && <span className="grow text-left whitespace-nowrap truncate">{chatsLabel}</span>}
-                    {railOpen && unreadChats > 0 && <span className="dash-badge">{unreadChats}</span>}
-                    {!railOpen && unreadChats > 0 && <span className="absolute top-2 right-3 h-2 w-2 rounded-full bg-pgreen" />}
-                  </button>
-                )}
-                {/* Under Conversaciones: the page's numbers and the customers */}
-                {it.id === "store" &&
-                  (storeOpen || !railOpen) &&
-                  ([
-                    ["stats", lang === "es" ? "Estadísticas" : "Analytics"],
-                    ["customers", lang === "es" ? "Clientes" : "Customers"],
-                  ] as const).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setView(id)}
-                      title={railOpen ? undefined : label}
-                      aria-label={label}
-                      aria-current={view === id ? "page" : undefined}
-                      className={`dash-nav w-full mt-1 ${railOpen ? "dash-sub" : "!justify-center !px-0 relative h-11"} ${view === id ? "on" : ""}`}
-                    >
-                      <NavIcon id={id} />
-                      {!railOpen && <span className="rail-tip">{label}</span>}
-                      {railOpen && <span className="grow text-left whitespace-nowrap truncate">{label}</span>}
-                    </button>
-                  ))}
               </div>
             ))}
           </nav>
@@ -717,6 +641,12 @@ export default function DashboardTabs({
             }}
           />
         )}
+        {/* Store's tabs on top of Conversaciones, Estadísticas and Clientes (Editar and Vista previa draw their own). */}
+        {(view === "chats" || view === "stats" || view === "customers") && (
+          <div className="store-tabs-bar">
+            <StoreTabs active={view as StoreTab} lang={lang === "en" ? "en" : "es"} unreadChats={unreadChats} onGo={setView} />
+          </div>
+        )}
         {view === "chats" && (
           <ChatsView businessId={currentBusiness.id} published={currentBusiness.published} onStore={() => setView("store")} />
         )}
@@ -737,6 +667,8 @@ export default function DashboardTabs({
           <StoreView
             tab={view === "editpage" ? "edit" : "preview"}
             onTab={(k) => setView(k === "edit" ? "editpage" : "store")}
+            onSection={setView}
+            unreadChats={unreadChats}
             onChats={() => setView("chats")}
             onPayments={() => setView("payments")}
             onBrain={() => setView("plan")}
@@ -770,6 +702,11 @@ export default function DashboardTabs({
               setCurrentServices(s);
             }}
           />
+        )}
+        {(view === "marketing" || view === "mkvideos") && !storeLocked(currentBusiness) && (
+          <div className="store-tabs-bar">
+            <MarketingTabs active={view} lang={lang === "en" ? "en" : "es"} onGo={setView} />
+          </div>
         )}
         {(view === "marketing" || view === "mkvideos" || view === "mkagent") && storeLocked(currentBusiness) && (
           <StrategyGate area="marketing" business={currentBusiness} lang={lang} onBrain={() => setView("plan")} />

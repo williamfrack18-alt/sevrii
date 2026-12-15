@@ -8,7 +8,7 @@ import SevriiLoader from "@/components/SevriiLoader";
 // Notificaciones: messages from Sevrii's team and what happened in the account
 // (claims, refunds, payments, plan, ads). Opening it marks them read.
 
-const ICON: Record<NoticeKind, React.ReactNode> = {
+export const NOTICE_ICON: Record<NoticeKind, React.ReactNode> = {
   message: <path d="M4 5h16v11H8l-4 4z" />,
   claim: <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM12 8v4M12 15.5h.01" />,
   refund: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v8M14.5 9.5c-.5-.6-1.4-1-2.5-1-1.4 0-2.5.7-2.5 1.8 0 2.4 5 1.3 5 3.7 0 1.1-1.1 1.9-2.5 1.9-1.2 0-2.1-.4-2.6-1.1" />,
@@ -85,7 +85,7 @@ export default function NoticesView({ lang, onRead, onNavigate }: { lang: "es" |
                     <img src="/assets/sevrii-logo.png" alt="" className="h-5 w-5 object-contain" />
                   ) : (
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      {ICON[n.kind]}
+                      {NOTICE_ICON[n.kind]}
                     </svg>
                   )}
                 </span>

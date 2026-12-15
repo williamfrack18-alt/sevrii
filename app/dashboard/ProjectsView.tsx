@@ -1,6 +1,7 @@
 "use client";
 
 import HomeHero from "./HomeHero";
+import HomeNotices from "./HomeNotices";
 import { useClaudeStatus } from "./useClaudeStatus";
 import { BRAIN_OFF } from "@/lib/brainOff";
 import { useState, useTransition } from "react";
@@ -171,6 +172,9 @@ export default function ProjectsView({
       <div className="max-w-[1120px] mx-auto px-4 md:px-10 pt-5 md:pt-14 pb-12 md:pb-20 flex flex-col gap-5 md:gap-6">
         {/* The page's numbers, the greeting and the visitors' map */}
         <HomeHero businessId={business.id} name={name} lang={lang} />
+
+        {/* The latest notifications (all of them: the bell at the top of the menu) */}
+        <HomeNotices lang={lang === "en" ? "en" : "es"} onOpen={() => onNavigate("notices")} />
 
         {/* New: run Sevrii from Claude (MCP connector) */}
         <button

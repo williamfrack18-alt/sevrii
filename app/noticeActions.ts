@@ -18,3 +18,9 @@ export async function openNoticesAction(): Promise<UserNotice[]> {
   if (list.some((n) => !n.read)) await markUserNoticesRead(u.id);
   return list;
 }
+
+// Home shows the latest few without marking them read (that happens in Notificaciones).
+export async function latestNoticesAction(): Promise<UserNotice[]> {
+  const u = await getCurrentUser();
+  return u ? listUserNotices(u.id, 3) : [];
+}

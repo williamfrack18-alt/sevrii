@@ -9,6 +9,7 @@ import ClaudeAssist from "./ClaudeAssist";
 import ReviewsPanel from "./ReviewsPanel";
 import type { ChatChip } from "./ChatPanel";
 import { useT, useLang } from "@/components/LangProvider";
+import { StoreTabs } from "./SectionTabs";
 import { STORE_TEXT } from "@/lib/storeI18n";
 import { PLANS_TEXT } from "@/lib/plansI18n";
 import { toClientBusiness, type ClientBusiness, type ClientService } from "./types";
@@ -41,8 +42,13 @@ export default function StoreView({
   onClaude,
   tab = "preview",
   onTab,
+  onSection,
+  unreadChats = 0,
 }: {
   tab?: "edit" | "preview";
+  /** Store's other tabs (Conversaciones, Estadísticas, Clientes): shown next to Editar and Vista previa. */
+  onSection?: (view: "chats" | "stats" | "customers") => void;
+  unreadChats?: number;
   onTab?: (tab: "edit" | "preview") => void;
   onMarketing?: () => void;
   onClaude?: () => void;
@@ -234,7 +240,14 @@ export default function StoreView({
   const editing = onTab ? tab === "edit" : formOpen;
   const openEdit = () => (onTab ? onTab("edit") : setFormOpen(true));
   const closeEdit = () => (onTab ? onTab("preview") : setFormOpen(false));
-  const tabs = onTab ? (
+  const tabs = onTab && onSection ? (
+    <StoreTabs
+      active={editing ? "editpage" : "store"}
+      lang={es ? "es" : "en"}
+      unreadChats={unreadChats}
+      onGo={(id) => (id === "editpage" ? openEdit() : id === "store" ? closeEdit() : onSection(id))}
+    />
+  ) : onTab ? (
     <div className="store-tabs" role="tablist" aria-label={es ? "Tu página" : "Your page"}>
       {(["edit", "preview"] as const).map((k) => (
         <button key={k} type="button" role="tab" aria-selected={(k === "edit") === editing} className={(k === "edit") === editing ? "on" : ""} onClick={() => ((k === "edit") !== editing ? (k === "edit" ? openEdit() : closeEdit()) : undefined)}>
