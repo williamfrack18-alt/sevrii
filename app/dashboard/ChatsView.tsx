@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cachedView, loadView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
 import Dictate from "./Dictate";
+import { InterviewCard } from "@/components/InterviewParts";
+import { candidateCalendarAction, candidateInterviewAction } from "@/app/interviewActions";
 import {
   listInboxAction,
   openInboxConversationAction,
@@ -343,7 +345,7 @@ export default function ChatsView({ businessId, published, onStore }: { business
     .filter((c) => !query || `${c.name} ${c.phone} ${c.email} ${c.lastMessage}`.toLowerCase().includes(query));
   const line = "1px solid rgba(40,32,16,0.08)";
   const initial = (n: string) => (n || "?").trim().slice(0, 1).toUpperCase();
-  const clean = (m: string) => m.replace(/\s*\[\[(pay|case:[A-Za-z0-9_-]+)\]\]\s*$/, "").replace(/^📷\s+https:\/\/\S+$/, lang === "es" ? "📷 Foto" : "📷 Photo");
+  const clean = (m: string) => m.replace(/\s*\[\[(pay|case:[A-Za-z0-9_-]+|iv:[A-Za-z0-9_-]+)\]\]\s*$/, "").replace(/^📷\s+https:\/\/\S+$/, lang === "es" ? "📷 Foto" : "📷 Photo");
   // A soft color per person, always the same for the same name.
   const tone = (n: string) => {
     const tones = [
@@ -566,6 +568,15 @@ export default function ChatsView({ businessId, published, onStore }: { business
                               {m.role === "visitor" ? current.name || t.visitor : m.role === "owner" ? (me?.name ? `${t.you} · ${me.name}` : t.you) : VISITOR_AI_OFF ? t.auto : t.ai}
                             </span>
                           )}
+                          {/\[\[iv:[A-Za-z0-9_-]{6,40}\]\]\s*$/.test(m.content) ? (
+                            <InterviewCard
+                              lang={lang === "en" ? "en" : "es"}
+                              side="candidate"
+                              who={current.name || t.visitor}
+                              run={(act, startsAt) => candidateInterviewAction({ id: /\[\[iv:([A-Za-z0-9_-]{6,40})\]\]/.exec(m.content)![1], act, startsAt })}
+                              calendar={() => candidateCalendarAction(/\[\[iv:([A-Za-z0-9_-]{6,40})\]\]/.exec(m.content)![1])}
+                            />
+                          ) : (
                           <div
                             className="max-w-[85%] md:max-w-[78%] px-3.5 py-2.5 text-[15px] md:text-[14px] leading-[1.5] md:leading-[1.55] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                             style={
@@ -585,6 +596,7 @@ export default function ChatsView({ businessId, published, onStore }: { business
                               m.content.replace(/\s*\[\[(pay|case:[A-Za-z0-9_-]+)\]\]\s*$/, "").replace(/\*\*(.+?)\*\*/g, "$1")
                             )}
                           </div>
+                          )}
                         </div>
                       );
                     })}

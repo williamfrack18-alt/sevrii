@@ -9,10 +9,10 @@ import { randomBytes } from "node:crypto";
 const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED || "";
 const sql = neon(connectionString || "postgres://invalid@localhost/none");
 
-export type NoticeKind = "message" | "claim" | "refund" | "payment" | "plan" | "ad" | "review" | "account";
+export type NoticeKind = "message" | "claim" | "refund" | "payment" | "plan" | "ad" | "review" | "account" | "interview";
 export type UserNotice = { id: string; kind: NoticeKind; title: string; body: string; link: string; fromSevrii: boolean; createdAt: string; read: boolean };
 
-const KINDS = new Set<NoticeKind>(["message", "claim", "refund", "payment", "plan", "ad", "review", "account"]);
+const KINDS = new Set<NoticeKind>(["message", "claim", "refund", "payment", "plan", "ad", "review", "account", "interview"]);
 
 let ready: Promise<void> | null = null;
 function ensure(): Promise<void> {

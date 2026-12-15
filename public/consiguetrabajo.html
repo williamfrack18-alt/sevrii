@@ -687,6 +687,27 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   header .btn-primary{background:#fff!important;color:#0a0a0a!important;}
   header .btn-primary:hover{background:#ededeb!important;}
 </style>
+
+<style>
+  /* 03 · Video interviews inside Sevrii (Dec 2026) */
+  #entrevistas .iv-stage{background:#0b0f0c;}
+  .iv-stage{position:relative;height:100%;border-radius:16px;overflow:hidden;
+    background:radial-gradient(1px 1px at 12% 18%,#fff8,transparent),radial-gradient(1px 1px at 78% 12%,#fff9,transparent),radial-gradient(1px 1px at 36% 82%,#fff6,transparent),radial-gradient(1.5px 1.5px at 64% 44%,#9ff5c4,transparent),radial-gradient(1px 1px at 90% 70%,#fff7,transparent),
+    radial-gradient(ellipse 70% 60% at 30% 10%,rgba(61,220,132,.22),transparent 70%),#03120a;}
+  .iv-call{position:absolute;left:7%;right:7%;top:10%;bottom:24%;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#25372e,#0b1510);box-shadow:0 30px 70px -20px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;}
+  .iv-call .who{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;}
+  .iv-call .tag,.iv-call .rec{z-index:1;}
+  .iv-call .tag{position:absolute;left:14px;bottom:14px;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:5px 11px;border-radius:9999px;}
+  .iv-call .rec{position:absolute;left:14px;top:14px;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:5px 11px;border-radius:9999px;display:flex;align-items:center;gap:6px;}
+  .iv-call .rec i{width:7px;height:7px;border-radius:50%;background:#3ddc84;}
+  .iv-call .me{position:absolute;z-index:1;right:14px;bottom:14px;width:104px;height:138px;border-radius:12px;overflow:hidden;background:#26302b;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 12px 24px -8px rgba(0,0,0,.6);}
+  .iv-call .me img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;}
+  .iv-call .me span{position:absolute;left:6px;bottom:6px;font-size:11px;color:#fff;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:9999px;}
+  .iv-ctrls{position:absolute;left:0;right:0;bottom:8%;display:flex;justify-content:center;gap:12px;}
+  .iv-ctrls span{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;}
+  .iv-ctrls span.end{width:58px;background:#e5484d;}
+  @media (max-width:860px){.iv-call{left:5%;right:5%;top:7%;bottom:22%;}.iv-call .me{width:78px;height:104px;}}
+</style>
 </head>
 <body>
 
@@ -785,8 +806,9 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
       <a href="#cerebro" data-pillar="cerebro"><span>00</span>Cerebro</a>
       <a href="#store" data-pillar="store"><span>01</span>Tu perfil</a>
       <a href="#chats" data-pillar="chats"><span>02</span>Chats</a>
-      <a href="#marketing" data-pillar="marketing"><span>03</span>Marketing</a>
-      <a href="#afiliados" data-pillar="afiliados"><span>04</span>Afiliados</a>
+      <a href="#entrevistas" data-pillar="entrevistas"><span>03</span>Entrevistas</a>
+      <a href="#marketing" data-pillar="marketing"><span>04</span>Marketing</a>
+      <a href="#afiliados" data-pillar="afiliados"><span>05</span>Afiliados</a>
     </div>
   </nav>
 
@@ -852,7 +874,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
         <div class="n">02 · Chats</div>
         <h2 class="s-h2">Las empresas te escriben directo.</h2>
         <p class="s-lead">Cada perfil trae su chat. La empresa entra con su cuenta y te escribe; a ti te llega el aviso al celular y contestas tú o con Claude. Si la empresa cierra la página, tu respuesta le llega por correo.</p>
-        <ul class="s-points"><li><b>Primer contacto en Sevrii Work</b><span>La empresa te escribe aquí, con su nombre y su correo verificado.</span></li><li><b>Te avisa al momento</b><span>Te llega la notificación al celular y al correo, para que no se te escape ninguna.</span></li><li><b>Agendan la entrevista</b><span>Quedan en una reunión privada y hablan del pago directo con la empresa.</span></li></ul>
+        <ul class="s-points"><li><b>Primer contacto en Sevrii Work</b><span>La empresa te escribe aquí, con su nombre y su correo verificado.</span></li><li><b>Te avisa al momento</b><span>Te llega la notificación al celular y al correo, para que no se te escape ninguna.</span></li><li><b>Entrevista por video aquí mismo</b><span>La empresa te invita a una entrevista por video dentro de Sevrii y hablan del pago directo con ella.</span></li></ul>
       </div>
       <div class="s-media reveal">
         <img class="s-photo" src="https://images.pexels.com/photos/8986141/pexels-photo-8986141.jpeg?auto=compress&cs=tinysrgb&w=1240" alt="Persona revisando un mensaje en su teléfono" loading="lazy">
@@ -869,11 +891,30 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
     </div>
   </section>
 
+  <!-- 03. Video interviews -->
+  <section class="s-pillar is-pearl flip" id="entrevistas">
+    <div class="s-wrap s-pillar-grid">
+      <div class="s-pillar-text reveal">
+        <div class="n">03 · Entrevistas <span class="s-tag">Nuevo</span></div>
+        <h2 class="s-h2">La entrevista, por video y dentro de Sevrii.</h2>
+        <p class="s-lead">Cuando una empresa quiere conocerte, te invita a una entrevista por video desde el chat de tu perfil. Tú la aceptas o propones otra hora, y a la hora se ven aquí mismo, sin instalar nada.</p>
+        <ul class="s-points"><li><b>Te invitan desde el chat</b><span>La empresa elige el día y la hora, o te llama al momento. Te llega el aviso al celular y al correo.</span></li><li><b>Tú eliges la hora</b><span>Aceptas con un toque o propones otra hora. Cada uno la ve en su propio horario, y la puedes guardar en tu calendario.</span></li><li><b>Video sin instalar nada</b><span>Desde el celular o la computadora. La sala es privada: solo entran tú y la empresa.</span></li></ul>
+        <div class="s-actions"><a href="/empezar?path=job" class="s-btn s-btn-white">Crear mi perfil</a></div>
+      </div>
+      <div class="s-media reveal" role="img" aria-label="Ilustración de una entrevista por video en Sevrii">
+        <div class="iv-stage">
+          <div class="iv-call"><span class="rec"><i></i>En vivo · 12:48</span><img class="who" src="https://images.pexels.com/photos/8204406/pexels-photo-8204406.jpeg?auto=compress&cs=tinysrgb&w=1000" alt="Entrevistador de la empresa en la videollamada" loading="lazy"><span class="tag">Hotel Sunrise</span><div class="me"><img src="https://images.pexels.com/photos/7625292/pexels-photo-7625292.jpeg?auto=compress&cs=tinysrgb&w=400" alt="Tú, en la entrevista por video" loading="lazy"><span>Tú</span></div></div>
+          <div class="iv-ctrls"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3"/></svg></span><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h16v11H8l-4 4z"/></svg></span><span class="end"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M3 14c5-4 13-4 18 0l-2 3-4-1v-2a10 10 0 0 0-6 0v2l-4 1z"/></svg></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 03. Marketing -->
   <section class="s-pillar is-glow flip" id="marketing">
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">03 · Marketing <span class="s-tag">Lo diferente</span></div>
+        <div class="n">04 · Marketing <span class="s-tag">Lo diferente</span></div>
         <h2 class="s-h2">No esperes a que te llamen: búscalas tú.</h2>
         <p class="s-lead">En las bolsas de empleo normales esperas. En Sevrii Work tu agente crea campañas que llevan tu perfil a las empresas que necesitan a alguien como tú.</p>
         <ul class="s-points"><li><b>Encuentra empresas</b><span>Define a qué negocios te quieres ofrecer: tu industria, tu ciudad o en línea.</span></li><li><b>Videos que te presentan</b><span>Te propone videos cortos para grabar con tu celular y presentarte.</span></li><li><b>Campañas listas</b><span>Te deja el anuncio escrito y Sevrii lo publica, dentro de las reglas de Meta para anuncios de empleo.</span></li></ul>
@@ -898,7 +939,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   <section class="s-pillar is-pearl" id="afiliados">
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">04 · Afiliados</div>
+        <div class="n">05 · Afiliados</div>
         <h2 class="s-h2">Gana recomendando Sevrii.</h2>
         <p class="s-lead">Comparte tu link de afiliado con amigos que también buscan trabajo o con negocios que ofrecen servicios. Ganas comisión cuando se unen y pagan su plan.</p>
         <ul class="s-points"><li><b>Tu propio link</b><span>Lo compartes en tus redes, en grupos o por WhatsApp.</span></li><li><b>Comisión por cada plan</b><span>Ganas cuando alguien que llegó con tu link paga su plan de Sevrii.</span></li><li><b>Se paga a los 30 días</b><span>Así los reembolsos no cuentan.</span></li></ul>
@@ -944,7 +985,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
       </div>
       <div>
         <h4>Sevrii Work</h4>
-        <ul><li><a href="#cerebro">Cerebro</a></li><li><a href="#store">Tu perfil</a></li><li><a href="#chats">Chats</a></li><li><a href="#marketing">Marketing</a></li><li><a href="#afiliados">Afiliados</a></li></ul>
+        <ul><li><a href="#cerebro">Cerebro</a></li><li><a href="#store">Tu perfil</a></li><li><a href="#chats">Chats</a></li><li><a href="#entrevistas">Entrevistas</a></li><li><a href="#marketing">Marketing</a></li><li><a href="#afiliados">Afiliados</a></li></ul>
       </div>
       <div>
         <h4>Empieza</h4>

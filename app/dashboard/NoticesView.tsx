@@ -17,6 +17,7 @@ const ICON: Record<NoticeKind, React.ReactNode> = {
   ad: <path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6" />,
   review: <path d="M12 4l2.3 4.7 5.2.8-3.8 3.6.9 5.1L12 15.8 7.4 18.2l.9-5.1L4.5 9.5l5.2-.8z" />,
   account: <path d="M12 8.5a3.5 3.5 0 1 0 0 .01M5 20a7 7 0 0 1 14 0" />,
+  interview: <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h10A1.5 1.5 0 0 1 16 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 3 16.5zM16 10.5l5-3v9l-5-3" />,
 };
 
 export default function NoticesView({ lang, onRead, onNavigate }: { lang: "es" | "en"; onRead: () => void; onNavigate: (link: string) => void }) {

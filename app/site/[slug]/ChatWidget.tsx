@@ -5,6 +5,8 @@ import { advanceCaseAction, agentCheckoutAction, agentClaimAction, agentReviewAc
 import { prepareImage } from "@/lib/clientImage";
 import CustomerLogin from "@/components/CustomerLogin";
 import "@/app/pay/[id]/pay.css";
+import { InterviewCard, InterviewPicker, VideoIcon } from "@/components/InterviewParts";
+import { employerInterviewAction, requestInterviewAction } from "@/app/interviewActions";
 
 // A photo the customer sent ("📷 <url>").
 const PHOTO = /^📷\s+(https:\/\/\S+)$/;
@@ -14,6 +16,8 @@ export type ChatAgent = { name: string; greeting: string; offers: { id: string; 
 const PAY = /\s*\[\[pay\]\]\s*$/;
 // The file of a task the agent is doing ("[[case:<id>]]" at the end of its message).
 const CASE = /\s*\[\[case:([A-Za-z0-9_-]{6,64})\]\]\s*$/;
+// A video interview invitation (Sevrii Work): "[[iv:<id>]]" at the end of the message.
+const IV = /\s*\[\[iv:([A-Za-z0-9_-]{6,40})\]\]\s*$/;
 // Official links the agent cites (and the owner's WhatsApp) open in a new tab.
 const URL_RE = /(https?:\/\/[^\s<>()]+[^\s<>().,;:!?¿¡"'])/g;
 function Linked({ text }: { text: string }) {
@@ -219,7 +223,10 @@ export default function ChatWidget({
   room = false,
   hello,
   signin = null,
+  interviews = false,
 }: {
+  // Sevrii Work: the company can ask for a video interview from the chat.
+  interviews?: boolean;
   // Sevrii Work: the employer signs in (Google or an email code) before writing,
   // so the candidate's reply reaches their email if they leave the page.
   signin?: { google: boolean } | null;
@@ -245,6 +252,8 @@ export default function ChatWidget({
   const [sending, setSending] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
+  const [ivOpen, setIvOpen] = useState(false);
+  const [ivBusy, setIvBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const scrolledOnce = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -547,7 +556,16 @@ export default function ChatWidget({
                       <span>{agent ? agent.name : t.assistant(businessName)}</span>
                     </div>
                   )}
-                  {m.role === "visitor" && PHOTO.test(m.content) ? (
+                  {IV.test(m.content) ? (
+                    token ? (
+                      <InterviewCard
+                        lang={lang}
+                        side="employer"
+                        who={ownerName || businessName}
+                        run={(act) => employerInterviewAction({ slug, token, id: IV.exec(m.content)![1], act: act === "accept" || act === "cancel" ? act : undefined })}
+                      />
+                    ) : null
+                  ) : m.role === "visitor" && PHOTO.test(m.content) ? (
                     <a className="cw-photo" href={PHOTO.exec(m.content)![1]} target="_blank" rel="noopener noreferrer">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={PHOTO.exec(m.content)![1]} alt="" loading="lazy" />
@@ -590,6 +608,14 @@ export default function ChatWidget({
           {error && <div className="cw-error">{error}</div>}
           {listening && <div className="cw-wait">🎙 {t.listening}</div>}
           {uploading && <div className="cw-wait">{t.uploading} {t.photoTip}</div>}
+          {interviews && !signin && (
+            <div className="cw-ivbar">
+              <button type="button" className="cw-iv" onClick={() => setIvOpen(true)}>
+                <VideoIcon size={17} />
+                {lang === "es" ? "Pedir entrevista por video" : "Ask for a video interview"}
+              </button>
+            </div>
+          )}
           {signin ? (
             <div className="cw-signin">
               <p className="cw-signin-why">{t.signinWhy(ownerName || businessName)}</p>
@@ -648,6 +674,32 @@ export default function ChatWidget({
               </svg>
             </button>
           </form>
+          )}
+          {ivOpen && (
+            <InterviewPicker
+              lang={lang}
+              who={ownerName || businessName}
+              mode="invite"
+              busy={ivBusy}
+              onClose={() => setIvOpen(false)}
+              onPick={async (startsAt) => {
+                setIvBusy(true);
+                try {
+                  const r = await requestInterviewAction({ slug, token, startsAt });
+                  if (r.ok) {
+                    setIvOpen(false);
+                    if (r.token && r.token !== token) {
+                      setToken(r.token);
+                      storeSet(key, r.token);
+                      const res = await visitorChatPollAction({ slug, token: r.token, after: 0 });
+                      if (res.ok) setMsgs(res.messages);
+                    } else poll();
+                  } else setError(lang === "es" ? "No se pudo enviar la invitación. Inténtalo otra vez." : "Couldn't send the invitation. Try again.");
+                } finally {
+                  setIvBusy(false);
+                }
+              }}
+            />
           )}
           {ownerHere && <div className="cw-note">{`${t.talkingWith(ownerLabel)} · ${t.ownerOf(businessName)}`}</div>}
           {agent && token && <AgentReview slug={slug} token={token} name={agent.name} lang={lang} refreshKey={msgs.length} />}

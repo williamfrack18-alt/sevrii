@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",
+    "@daily-co/daily-js": "0.95.0",
     "@neondatabase/serverless": "^1.1.0",
     "@stripe/connect-js": "3.5.0",
     "@stripe/react-connect-js": "3.5.1",
