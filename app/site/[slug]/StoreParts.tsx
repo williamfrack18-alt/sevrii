@@ -57,8 +57,12 @@ export function Gallery({ items, alt, empty, lang }: { items: MediaItem[]; alt: 
             <span className="stage-chip">▶ {cur.label}</span>
           </>
         ) : cur.kind === "photo" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cur.src} alt={alt} />
+          // The whole photo always shows (never cut): a soft blurred copy fills the frame behind it.
+          <>
+            <span key={`b-${cur.src}`} className="stage-blur" style={{ backgroundImage: `url("${cur.src}")` }} aria-hidden="true" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img key={cur.src} src={cur.src} alt={alt} className="stage-fit" />
+          </>
         ) : (
           <div className={`slide ${cur.tone}`}>
             <span className="stage-kicker">{cur.kicker}</span>

@@ -1094,15 +1094,6 @@
 .mt { --pb-mint: #eff6f1; --pb-mint-2: #e4efe8; --pb-em: #14532d; --pb-line: rgba(18, 19, 15, 0.1); }
 .mt .pb-top { grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr); gap: 32px 48px; padding-top: 14px; }
 .mt .pb-name { font-size: 22px; font-weight: 700; color: #12130f; text-align: center; letter-spacing: 0.005em; }
-/* Photos: thumbnails in a column on the left of the big one */
-@media (min-width: 961px) {
-  .mt .pb-top .pc-gallery .gallery { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
-  .mt .pb-top .pc-gallery .gallery > .stage { grid-column: 2; grid-row: 1; }
-  .mt .pb-top .pc-gallery .thumbs-row { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; width: 64px; }
-  .mt .pb-top .pc-gallery .thumbs-nav { display: none; }
-  .mt[data-design] .pb-top .pc-gallery .gallery .thumbs { flex-direction: column; overflow-x: hidden; overflow-y: auto; max-height: min(520px, 60vh); gap: 10px; }
-  .mt[data-design] .pb-top .pc-gallery .gallery .thumb { width: 60px; height: 60px; flex: none; border-radius: 12px; }
-}
 .mt .pb-top .stage { border-radius: 20px; }
 /* The buy box */
 .mt .pb-top .pc-aside { gap: 12px; }
@@ -1180,3 +1171,21 @@
   .mt[data-design] .pb-top .pc-gallery .gallery .stage { aspect-ratio: 5 / 4; max-height: 78vh; }
   .mt .pb-top .pc-gallery .gallery .thumbs { max-height: min(640px, 76vh); }
 }
+
+/* Pearl instead of pale green (Dec 2026): the page's surfaces are pearl white,
+   the accents stay emerald. */
+.mt[data-design] { --surface: #f4f4f2 !important; --surface-2: #ececea !important; --accent-bg: rgba(20, 83, 45, 0.07) !important; --accent-border: rgba(20, 83, 45, 0.22) !important; --pb-mint: #f4f4f2; --pb-mint-2: #ececea; }
+.mt .steps-block { background: radial-gradient(ellipse 70% 120% at 50% 0%, #ffffff 0%, #f1f1ef 55%, #e7e8e5 100%); }
+.mt .final-cta { background: radial-gradient(ellipse 70% 140% at 50% 0%, #ffffff 0%, #efefed 55%, #e2e3e0 100%) !important; }
+.mt .services-block { background: linear-gradient(180deg, #f4f4f2 0%, #fff 100%); }
+.mt details { background: #fff; box-shadow: 0 10px 28px -22px rgba(10, 10, 10, 0.35); }
+.mt details[open] { background: #fff; }
+.mt .safe-pay { background: #f4f4f2; box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.08); }
+/* Photos: one big frame, the thumbnails in a row under it (no gap at the side) */
+.mt .stage .stage-blur { position: absolute; inset: -24px; background: #111 center / cover no-repeat; filter: blur(26px) brightness(0.78) saturate(1.1); transform: scale(1.08); z-index: 0; }
+.mt .stage img.stage-fit { object-fit: contain; background: transparent; z-index: 1; }
+.mt .stage .stage-nav, .mt .stage .stage-count, .mt .stage .stage-chip { z-index: 2; }
+.mt .pb-top .pc-gallery .thumbs-row { margin-top: 12px; }
+.mt .pb-top .thumbs-row .thumbs > :first-child { margin-left: auto; }
+.mt .pb-top .thumbs-row .thumbs > :last-child { margin-right: auto; }
+.mt .final-cta .final-meta { color: #71717a !important; }
