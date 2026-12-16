@@ -477,6 +477,8 @@ export type CreatePageInput = {
   mainPhoto: string;
   packages: { id?: string; name: string; price: string; description: string; imageUrl?: string }[];
   offer: null | { label: string; oldPrice: string; newPrice: string; endsAt: string };
+  // The ✓ points under the description in the page's buy box.
+  keyPoints?: { title: string; text: string }[];
   sections?: PageCardsInput;
   // Where it shows in the marketplace (one of MARKET_CATEGORIES).
   marketCategory?: string;
@@ -585,6 +587,11 @@ export async function createPageAction(input: CreatePageInput): Promise<CreatePa
   // The cards below the fixed top (only when the form sent them).
   const cards = input?.sections;
   const below: Partial<SiteData> = {};
+  if (Array.isArray(input?.keyPoints))
+    below.keyPoints = input.keyPoints
+      .map((k) => ({ title: clip(k?.title, LIMITS.pointTitle), text: clip(k?.text, LIMITS.pointText) }))
+      .filter((k) => k.title || k.text)
+      .slice(0, LIMITS.keyPoints) as Point[];
   if (cards && typeof cards === "object") {
     below.features = (Array.isArray(cards.features) ? cards.features : []).map((f) => clip(f, LIMITS.feature)).filter(Boolean).slice(0, LIMITS.features);
     below.steps = (Array.isArray(cards.steps) ? cards.steps : []).map((x) => ({ title: clip(x?.title, LIMITS.pointTitle), text: clip(x?.text, LIMITS.pointText) })).filter((x) => x.title || x.text).slice(0, LIMITS.steps) as Point[];

@@ -1170,3 +1170,13 @@
 .mt .cx-cards .cx-card::before { display: none; }
 .mt[data-design] .pb-card .pb-title, .mt .pb-card h1.pb-title { font-weight: 500; letter-spacing: -0.02em; color: #12130f; }
 @media (max-width: 960px) { .mt .pb-card .pc-offer, .mt .pb-card .pc-about-side, .mt .pb-card > * { order: 0; } }
+/* The chat inside the buy box, where the package picker was */
+.mt .pb-card .pb-chat { border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px var(--pb-line); margin-top: 2px; scroll-margin-top: 20px; }
+.mt .pb-card .pb-chat .cw-panel { height: 440px; }
+@media (max-width: 960px) { .mt .pb-top .pb-card .pb-chat { order: 0; } }
+/* Bigger photos: the left column takes the room; the box on the right keeps a set width */
+@media (min-width: 961px) {
+  .mt .pb-top { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); gap: 32px 40px; }
+  .mt[data-design] .pb-top .pc-gallery .gallery .stage { aspect-ratio: 5 / 4; max-height: 78vh; }
+  .mt .pb-top .pc-gallery .gallery .thumbs { max-height: min(640px, 76vh); }
+}

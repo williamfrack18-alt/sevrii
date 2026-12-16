@@ -19,7 +19,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { BuyBox, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
@@ -1005,15 +1005,6 @@ export default async function PublicBusinessPage({
               </div>
             )}
 
-            {hasChat && !editing && (
-              <div id="chat" className="pc-chat pc-chat-main">
-                <div className="pc-chat-head">
-                  <span className="eyebrow grad-text">{es ? "Chat" : "Chat"}</span>
-                  <h2>{isJobPage ? (es ? "Escríbeme aquí" : "Message me here") : es ? "Escríbenos aquí" : "Message us here"}</h2>
-                </div>
-                <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={isJobPage && !isOwner} />
-              </div>
-            )}
             {reviewsNode}
             {(area || site.hours || site.googleReviewsUrl) && (
               <div className="info-card info-tiles">
@@ -1159,25 +1150,11 @@ export default async function PublicBusinessPage({
                   })()}
                 </div>
               )}
-              {!editing && (ordered.length > 0 || hasChat) && (
-                <BuyBox
-                  items={ordered.map((sv) => {
-                    const pay = payFor(sv.name);
-                    return { id: sv.id, name: sv.name, price: sv.price || "", payHref: pay ? `/pay/${pay.id}` : undefined };
-                  })}
-                  lang={site.lang}
-                  chat={hasChat}
-                  reviews={reviews.count > 0}
-                  labels={{
-                    choose: isJobPage ? (es ? "¿Qué te interesa?" : "What are you interested in?") : es ? "¿Qué necesitas?" : "What do you need?",
-                    selected: es ? "Seleccionado" : "Selected",
-                    priceOnRequest: t.priceOnRequest,
-                    pay: payText.button,
-                    ask: t.packagesAsk,
-                    write: chatLong,
-                    seeReviews: es ? "Ver reseñas verificadas" : "See verified reviews",
-                  }}
-                />
+              {/* The chat, right in the buy box: customers ask and the owner answers here. */}
+              {hasChat && !editing && (
+                <div id="chat" className="pc-chat pb-chat">
+                  <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={isJobPage && !isOwner} />
+                </div>
               )}
               {site.ctaNote && (
                 <div className="micro">

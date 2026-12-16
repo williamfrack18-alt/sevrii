@@ -42,19 +42,24 @@ const T = {
     mainTag: "Principal",
     uploading: "Subiendo…",
     name: "Nombre de tu negocio o tu nombre",
-    nameHelp: "Opcional. Sale arriba de tu página.",
+    nameHelp: "Opcional. Sale centrado arriba de tus fotos.",
     namePh: "Ej. Limpiezas Ana",
     category: "Categoría",
-    categoryHelp: "Dónde te encuentran los clientes en sevrii.com. Escoge la que más se parece a lo que haces.",
+    categoryHelp: "No sale en tu página: es dónde te encuentran los clientes en sevrii.com. Escoge la que más se parece a lo que haces.",
     categoryPh: "Escoge tu categoría",
     headline: "Título",
-    headlineHelp: "Qué vendes, claro y con gancho.",
+    headlineHelp: "Sale grande en el recuadro de la derecha, debajo de la oferta. Qué vendes, claro y con gancho.",
     headlinePh: "Ej. Limpieza profunda de sofás a domicilio en Houston",
-    pitch: "Sobre este servicio",
-    pitchHelp: "Sale a la derecha de tu página, debajo de la oferta. En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
+    pitch: "Descripción",
+    pitchHelp: "Sale en el recuadro de la derecha, debajo del título. En 2 o 3 frases: qué haces, para quién y por qué elegirte.",
+    points: "Puntos clave (con ✓)",
+    pointsHelp: "Salen con ✓ debajo de la descripción, en el recuadro de la derecha. 3 a 5 puntos cortos: un título y una línea. Solo cosas reales.",
+    pointTitlePh: ["Ej. Precio fijo", "Ej. Productos seguros", "Ej. Atención en español", "Ej. Garantía", "Ej. Rápido"],
+    pointTextPh: ["Ej. sabes cuánto pagas antes de empezar.", "Ej. para niños y mascotas.", "Ej. te respondo por el chat.", "Ej. si algo queda mal, lo arreglo.", "Ej. listo en 2 horas."],
+    addPoint: "+ Agregar otro punto",
     pitchPh: "Ej. Dejamos tu sofá como nuevo en 2 horas, sin mudarlo de lugar. Productos seguros para niños y mascotas.",
     packages: "Todo lo que ofreces: paquetes y precios",
-    packagesHelp: "Mínimo uno. Salen como tarjetas debajo de tus fotos, en «Todo lo que te ofrezco». Cada servicio o paquete con su precio y, si quieres, una foto. Si vendes un solo servicio, agrega sus paquetes (por ejemplo 1 clase, 5 clases, 10 clases).",
+    packagesHelp: "Mínimo uno. Salen como tarjetas debajo de tus fotos, cada una con su botón Pagar cuando creas su link de pago. Si vendes un solo servicio, agrega sus paquetes (por ejemplo 1 clase, 5 clases, 10 clases).",
     pkgPhoto: "Foto",
     pkgName: "Nombre del paquete",
     pkgNamePh: "Ej. Sofá de 3 puestos",
@@ -65,7 +70,7 @@ const T = {
     addPkg: "+ Agregar otro paquete",
     remove: "Quitar",
     offer: "Oferta",
-    offerHelp: "Sale arriba a la derecha de tu página, en rojo. Una oferta real vende más (por ejemplo para clientes nuevos o por tiempo limitado). Si no quieres, marca que no.",
+    offerHelp: "Sale en la barra roja arriba del recuadro de la derecha, encima del título. Una oferta real vende más (por ejemplo para clientes nuevos o por tiempo limitado). Si no quieres, marca que no.",
     offerYes: "Sí, tengo una oferta",
     offerNo: "No por ahora",
     offerLabel: "La oferta",
@@ -78,7 +83,7 @@ const T = {
     required: "Obligatorio",
     missing: {
       headline: "Escribe el título.",
-      pitch: "Escribe «Sobre este servicio».",
+      pitch: "Escribe la descripción.",
       photo: "Sube la foto principal.",
       packages: "Agrega al menos un paquete con nombre y precio.",
       offer: "Elige si tienes oferta; si es sí, escribe cuál es.",
@@ -111,19 +116,24 @@ const T = {
     mainTag: "Main",
     uploading: "Uploading…",
     name: "Your business name or your name",
-    nameHelp: "Optional. It shows at the top of your page.",
+    nameHelp: "Optional. It shows centered above your photos.",
     namePh: "e.g. Ana's Cleaning",
     category: "Category",
-    categoryHelp: "Where customers find you on sevrii.com. Pick the one closest to what you do.",
+    categoryHelp: "It doesn't show on your page: it's where customers find you on sevrii.com. Pick the one closest to what you do.",
     categoryPh: "Pick your category",
     headline: "Title",
-    headlineHelp: "What you sell, clear and catchy.",
+    headlineHelp: "It shows big in the box on the right, under the offer. What you sell, clear and catchy.",
     headlinePh: "e.g. Deep sofa cleaning at your home in Houston",
-    pitch: "About this service",
-    pitchHelp: "It shows on the right of your page, under the offer. In 2 or 3 sentences: what you do, for whom and why choose you.",
+    pitch: "Description",
+    pitchHelp: "It shows in the box on the right, under the title. In 2 or 3 sentences: what you do, for whom and why choose you.",
+    points: "Key points (with ✓)",
+    pointsHelp: "They show with ✓ under the description, in the box on the right. 3 to 5 short points: a title and one line. Real things only.",
+    pointTitlePh: ["e.g. Fixed price", "e.g. Safe products", "e.g. Spanish spoken", "e.g. Guarantee", "e.g. Fast"],
+    pointTextPh: ["e.g. you know the price before we start.", "e.g. for kids and pets.", "e.g. I reply in the chat.", "e.g. if something's off, I fix it.", "e.g. done in 2 hours."],
+    addPoint: "+ Add another point",
     pitchPh: "e.g. We make your sofa look new in 2 hours, without moving it. Products safe for kids and pets.",
     packages: "Everything you offer: packages and prices",
-    packagesHelp: "At least one. They show as cards under your photos, in «Everything I offer». Each service or package with its price and, if you like, a photo. If you sell one service, add its packages (e.g. 1 class, 5 classes, 10 classes).",
+    packagesHelp: "At least one. They show as cards under your photos, each with a Pay button once you create its payment link. Each service or package with its price and, if you like, a photo. If you sell one service, add its packages (e.g. 1 class, 5 classes, 10 classes).",
     pkgPhoto: "Photo",
     pkgName: "Package name",
     pkgNamePh: "e.g. 3-seat sofa",
@@ -134,7 +144,7 @@ const T = {
     addPkg: "+ Add another package",
     remove: "Remove",
     offer: "Offer",
-    offerHelp: "It shows at the top right of your page, in red. A real offer sells more (for new customers or for a limited time, for example). If you don't want one, choose no.",
+    offerHelp: "It shows in the red bar at the top of the box on the right, above the title. A real offer sells more (for new customers or for a limited time, for example). If you don't want one, choose no.",
     offerYes: "Yes, I have an offer",
     offerNo: "Not for now",
     offerLabel: "The offer",
@@ -147,7 +157,7 @@ const T = {
     required: "Required",
     missing: {
       headline: "Write the title.",
-      pitch: "Write «About this service».",
+      pitch: "Write the description.",
       photo: "Upload the main photo.",
       packages: "Add at least one package with a name and price.",
       offer: "Choose whether you have an offer; if yes, write what it is.",
@@ -168,7 +178,11 @@ const JOB_T = {
     headlineHelp: "El trabajo que buscas, claro, como lo buscaría una empresa.",
     headlinePh: "Ej. Ayudante de Shopify por horas, remoto",
     pitch: "Resumen",
-    pitchHelp: "Sale a la derecha de tu página, en «Sobre mí». En 2 o 3 frases: qué sabes hacer, tu experiencia y tu disponibilidad.",
+    pitchHelp: "Sale en el recuadro de la derecha, debajo de tu puesto. En 2 o 3 frases: qué sabes hacer, tu experiencia y tu disponibilidad.",
+    points: "Lo más importante (con ✓)",
+    pointsHelp: "Salen con ✓ debajo de tu resumen. 3 a 5 puntos: disponibilidad, idiomas, experiencia, herramientas.",
+    pointTitlePh: ["Ej. Disponibilidad", "Ej. Idiomas", "Ej. Experiencia", "Ej. Herramientas", "Ej. Transporte"],
+    pointTextPh: ["Ej. lunes a viernes, mañanas.", "Ej. español e inglés.", "Ej. 3 años en tiendas.", "Ej. Shopify y Canva.", "Ej. tengo carro."],
     pitchPh: "Ej. Llevo 3 años manejando tiendas Shopify. Puedo trabajar 20 horas por semana, remoto y en español.",
     packages: "Pago esperado",
     packagesHelp: "Cuánto esperas ganar (por hora, por día o por mes) y, si quieres, tu disponibilidad. Mínimo uno.",
@@ -188,7 +202,11 @@ const JOB_T = {
     headlineHelp: "The job you're looking for, clearly, the way a company would search for it.",
     headlinePh: "e.g. Part-time remote Shopify assistant",
     pitch: "Summary",
-    pitchHelp: "It shows on the right of your page, in «About me». In 2 or 3 sentences: what you can do, your experience and your availability.",
+    pitchHelp: "It shows in the box on the right, under your role. In 2 or 3 sentences: what you can do, your experience and your availability.",
+    points: "What matters most (with ✓)",
+    pointsHelp: "They show with ✓ under your summary. 3 to 5 points: availability, languages, experience, tools.",
+    pointTitlePh: ["e.g. Availability", "e.g. Languages", "e.g. Experience", "e.g. Tools", "e.g. Transport"],
+    pointTextPh: ["e.g. weekdays, mornings.", "e.g. Spanish and English.", "e.g. 3 years in retail.", "e.g. Shopify and Canva.", "e.g. I have a car."],
     pitchPh: "e.g. I've run Shopify stores for 3 years. I can work 20 hours a week, remotely, in Spanish and English.",
     packages: "Expected pay",
     packagesHelp: "What you expect to earn (per hour, day or month) and, if you like, your availability. At least one.",
@@ -213,6 +231,12 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
   const [name, setName] = useState(isPlaceholderName(business.name) ? "" : business.name);
   const [headline, setHeadline] = useState(business.site.headline || "");
   const [pitch, setPitch] = useState(business.pitch || "");
+  // The ✓ points under the description in the page's buy box.
+  const [points, setPoints] = useState<{ title: string; text: string }[]>(() => {
+    const list = (business.site.keyPoints || []).map((k) => ({ title: k.title || "", text: k.text || "" }));
+    while (list.length < 3) list.push({ title: "", text: "" });
+    return list.slice(0, 5);
+  });
   const [cat, setCat] = useState<string>(isMarketCategory(business.marketCategory) ? business.marketCategory : "");
   // Packages Claude (or the chat) already added come in filled.
   const [pkgs, setPkgs] = useState<Pkg[]>(
@@ -317,6 +341,7 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
         mainPhoto: main,
         packages: pkgs,
         offer: hasOffer ? offer : null,
+        keyPoints: points.map((k) => ({ title: k.title.trim(), text: k.text.trim() })).filter((k) => k.title || k.text),
         sections: cardsPayload(cards, lang),
         marketCategory: cat,
       });
@@ -395,28 +420,10 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
             </div>
           </section>
 
-          {/* Title, name, description */}
-          <section className={`cp-sec ${bad("headline") ? "bad" : ""}`}>
-            <Head title={t.headline} req={t.required} help={t.headlineHelp} />
-            <input value={headline} onChange={(e) => setHeadline(e.target.value.slice(0, 200))} placeholder={t.headlinePh} className="cp-input text-[17px] font-semibold" />
-          </section>
+          {/* In the order of the page: the name over the photos; in the buy box the offer, the title, the description and the ✓ points */}
           <section className="cp-sec">
             <Head title={t.name} help={t.nameHelp} />
             <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder={t.namePh} className="cp-input" />
-          </section>
-
-          <section className={`cp-sec ${bad("category") ? "bad" : ""}`}>
-            <Head title={t.category} req={t.required} help={t.categoryHelp} />
-            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t.category} className={`cp-input cp-select ${cat ? "" : "empty"}`}>
-              <option value="" disabled>
-                {t.categoryPh}
-              </option>
-              {categoryOptions(lang).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
-              ))}
-            </select>
           </section>
 
           {/* Offer (not on a Sevrii Work profile): on the page it sits at the top right */}
@@ -453,9 +460,36 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
             </section>
           )}
 
+          <section className={`cp-sec ${bad("headline") ? "bad" : ""}`}>
+            <Head title={t.headline} req={t.required} help={t.headlineHelp} />
+            <input value={headline} onChange={(e) => setHeadline(e.target.value.slice(0, 200))} placeholder={t.headlinePh} className="cp-input text-[17px] font-semibold" />
+          </section>
           <section className={`cp-sec ${bad("pitch") ? "bad" : ""}`}>
             <Head title={t.pitch} req={t.required} help={t.pitchHelp} />
             <textarea value={pitch} onChange={(e) => setPitch(e.target.value.slice(0, 700))} placeholder={t.pitchPh} rows={3} className="cp-input py-3 resize-y" />
+          </section>
+
+          {/* The ✓ points under the description, in the buy box */}
+          <section className="cp-sec">
+            <Head title={t.points} help={t.pointsHelp} />
+            <div className="flex flex-col gap-3">
+              {points.map((k, i) => (
+                <div key={i} className="cp-pkg">
+                  <input value={k.title} onChange={(e) => setPoints((l) => l.map((x, j) => (j === i ? { ...x, title: e.target.value.slice(0, 60) } : x)))} placeholder={t.pointTitlePh[i] ?? ""} aria-label={`${t.points} ${i + 1}`} className="cp-input font-semibold" />
+                  <input value={k.text} onChange={(e) => setPoints((l) => l.map((x, j) => (j === i ? { ...x, text: e.target.value.slice(0, 200) } : x)))} placeholder={t.pointTextPh[i] ?? ""} aria-label={`${t.points} ${i + 1}`} className="cp-input" />
+                  {points.length > 1 && (
+                    <button type="button" onClick={() => setPoints((l) => l.filter((_, j) => j !== i))} className="cp-link self-end">
+                      {t.remove}
+                    </button>
+                  )}
+                </div>
+              ))}
+              {points.length < 5 && (
+                <button type="button" onClick={() => setPoints((l) => [...l, { title: "", text: "" }])} className="cp-link self-start">
+                  {t.addPoint}
+                </button>
+              )}
+            </div>
           </section>
 
           {/* Packages */}
@@ -491,6 +525,20 @@ export default function CreatePage({ business, services = [], lang, onDone, onCl
                 </button>
               )}
             </div>
+          </section>
+
+          <section className={`cp-sec ${bad("category") ? "bad" : ""}`}>
+            <Head title={t.category} req={t.required} help={t.categoryHelp} />
+            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t.category} className={`cp-input cp-select ${cat ? "" : "empty"}`}>
+              <option value="" disabled>
+                {t.categoryPh}
+              </option>
+              {categoryOptions(lang).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </section>
 
           <PageCards value={cards} onChange={setCards} lang={lang} job={business.site.kind === "job"} />
