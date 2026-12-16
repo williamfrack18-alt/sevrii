@@ -672,6 +672,8 @@ async function migrate(): Promise<void> {
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "conversationId" TEXT`;
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "affiliateUserId" TEXT`;
       await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "affiliatePct" INTEGER`;
+      // A link that isn't a package shows on the page only when the owner says so.
+      await sql`ALTER TABLE payment_links ADD COLUMN IF NOT EXISTS "onPage" BOOLEAN NOT NULL DEFAULT false`;
       // A page's old address keeps working after the owner changes it.
       await sql`CREATE TABLE IF NOT EXISTS slug_redirects (slug TEXT PRIMARY KEY, "businessId" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now())`;
       await sql`UPDATE chat_messages SET content = regexp_replace(regexp_replace(content, 'en tu tarjeta de estrategia,? (justo )?aqu[ií] en el chat', 'al final del panel «Tu estrategia de marketing», junto al chat', 'gi'), 'in your strategy card,? (right )?here in the chat', 'at the bottom of the "Your marketing strategy" panel next to the chat', 'gi') WHERE channel = 'brain' AND (content ~* 'tarjeta de estrategia,? (justo )?aqu[ií] en el chat' OR content ~* 'strategy card,? (right )?here in the chat')`;
@@ -1930,6 +1932,10 @@ export type PaymentLinkRow = {
   conversationId: string | null;
   affiliateUserId: string | null;
   affiliatePct: number | null;
+  // Shown on the page as its own card ("Paga en línea"). A link named like a
+  // package is that package's Pay button anyway; any other link is private
+  // (sent by the owner) unless this is on.
+  onPage: boolean;
 };
 
 function toLink(r: Record<string, unknown>): PaymentLinkRow {
@@ -1944,6 +1950,7 @@ function toLink(r: Record<string, unknown>): PaymentLinkRow {
     conversationId: r.conversationId ? String(r.conversationId) : null,
     affiliateUserId: r.affiliateUserId ? String(r.affiliateUserId) : null,
     affiliatePct: r.affiliatePct == null ? null : Number(r.affiliatePct),
+    onPage: Boolean(r.onPage),
   };
 }
 
@@ -1961,13 +1968,14 @@ export async function createPaymentLink(
   title: string,
   amountCents: number,
   description: string | null,
-  chat: { conversationId: string; affiliateUserId: string | null; affiliatePct: number | null } | null = null
+  chat: { conversationId: string; affiliateUserId: string | null; affiliatePct: number | null } | null = null,
+  onPage = false
 ): Promise<PaymentLinkRow> {
   await ensureSchema();
   const id = linkId();
   const rows = (await sql`
-    INSERT INTO payment_links (id, "businessId", title, "amountCents", description, "conversationId", "affiliateUserId", "affiliatePct")
-    VALUES (${id}, ${businessId}, ${title}, ${amountCents}, ${description}, ${chat?.conversationId ?? null}, ${chat?.affiliateUserId ?? null}, ${chat?.affiliatePct ?? null})
+    INSERT INTO payment_links (id, "businessId", title, "amountCents", description, "conversationId", "affiliateUserId", "affiliatePct", "onPage")
+    VALUES (${id}, ${businessId}, ${title}, ${amountCents}, ${description}, ${chat?.conversationId ?? null}, ${chat?.affiliateUserId ?? null}, ${chat?.affiliatePct ?? null}, ${onPage})
     RETURNING *
   `) as Record<string, unknown>[];
   return toLink(rows[0]);
@@ -2004,6 +2012,11 @@ export async function getPaymentLink(id: string): Promise<PaymentLinkRow | undef
 export async function setPaymentLinkActive(id: string, businessId: string, active: boolean): Promise<void> {
   await ensureSchema();
   await sql`UPDATE payment_links SET active = ${active} WHERE id = ${id} AND "businessId" = ${businessId}`;
+}
+
+export async function setPaymentLinkOnPage(id: string, businessId: string, onPage: boolean): Promise<void> {
+  await ensureSchema();
+  await sql`UPDATE payment_links SET "onPage" = ${onPage} WHERE id = ${id} AND "businessId" = ${businessId}`;
 }
 
 // ---------- Payment notices ----------

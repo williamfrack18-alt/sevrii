@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { limitsFor } from "@/lib/billing";
-import { countPaymentLinks, createPaymentLink, getBusinessById, listPaymentLinks, listServices, setPaymentLinkActive, type PayStatus } from "@/lib/db";
+import { countPaymentLinks, createPaymentLink, getBusinessById, listPaymentLinks, listServices, setPaymentLinkActive, setPaymentLinkOnPage, type PayStatus } from "@/lib/db";
 import { notifyPaymentsReady } from "@/lib/notify";
 import { packagesWithoutPayLink } from "@/lib/payMatch";
 import { allow } from "@/lib/guard";
@@ -20,7 +20,7 @@ import {
   type ReceivedPayment,
 } from "@/lib/payments";
 
-export type ClientPayLink = { id: string; title: string; amountCents: number; description: string | null; active: boolean; url: string };
+export type ClientPayLink = { id: string; title: string; amountCents: number; description: string | null; active: boolean; url: string; onPage: boolean };
 export type PaymentsState = {
   ready: boolean; // Stripe keys are set on Sevrii
   status: PayStatus;
@@ -40,8 +40,8 @@ async function requireBusiness() {
   return { user, business: user.business };
 }
 
-function toClient(l: { id: string; title: string; amountCents: number; description: string | null; active: boolean }): ClientPayLink {
-  return { id: l.id, title: l.title, amountCents: l.amountCents, description: l.description, active: l.active, url: payLinkUrl(l.id) };
+function toClient(l: { id: string; title: string; amountCents: number; description: string | null; active: boolean; onPage: boolean }): ClientPayLink {
+  return { id: l.id, title: l.title, amountCents: l.amountCents, description: l.description, active: l.active, url: payLinkUrl(l.id), onPage: l.onPage };
 }
 
 // Everything the Payments screen needs. Reads the account status and the
@@ -114,6 +114,8 @@ export async function createPayLinkAction(input: {
   title: string;
   amount: string;
   description?: string;
+  // Show it on the page as its own card (only matters when it isn't a package).
+  onPage?: boolean;
 }): Promise<{ ok: true; links: ClientPayLink[] } | { ok: false; error: "title" | "amount" | "limit" | "rate" | "not_ready" | "plan" }> {
   const { user, business } = await requireBusiness();
   if (!limitsFor(user).payments) return { ok: false, error: "plan" };
@@ -125,7 +127,7 @@ export async function createPayLinkAction(input: {
   if (!(await allow(`payments:link:${business.id}`, 40, 60 * 60))) return { ok: false, error: "rate" };
   if ((await countPaymentLinks(business.id)) >= 100) return { ok: false, error: "limit" };
   const description = clip(input.description, 240) || null;
-  await createPaymentLink(business.id, title, cents, description);
+  await createPaymentLink(business.id, title, cents, description, null, Boolean(input?.onPage));
   return { ok: true, links: (await listPaymentLinks(business.id)).map(toClient) };
 }
 
@@ -143,4 +145,11 @@ export async function missingPayLinksAction(): Promise<{ name: string; price: st
   if (!business || business.site.kind === "job" || business.payStatus !== "ready" || !business.stripeAccountId) return [];
   const [services, links] = await Promise.all([listServices(business.id), listPaymentLinks(business.id)]);
   return packagesWithoutPayLink(services, links).map((s) => ({ name: s.name, price: s.price }));
+}
+
+// A link that isn't a package: on the page as its own card, or private.
+export async function setPayLinkOnPageAction(id: string, onPage: boolean): Promise<ClientPayLink[]> {
+  const { business } = await requireBusiness();
+  await setPaymentLinkOnPage(String(id), business.id, Boolean(onPage));
+  return (await listPaymentLinks(business.id)).map(toClient);
 }

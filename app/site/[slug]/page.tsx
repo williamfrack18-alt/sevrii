@@ -316,7 +316,9 @@ export default async function PublicBusinessPage({
         ? endsIn <= 0 ? "Ends today" : endsIn === 1 ? "Ends tomorrow" : `Ends in ${endsIn} days`
         : endsIn <= 0 ? "Finaliza hoy" : endsIn === 1 ? "Finaliza mañana" : `Finaliza en ${endsIn} días`;
   // Payment links that don't belong to a listed service get their own section.
-  const extraPayLinks = payLinks.filter((l) => !ordered.some((sv) => payFor(sv.name)?.id === l.id));
+  // Links that aren't a package show only when the owner chose to (the rest are
+  // private: quotes, tests, one-off charges sent by the owner).
+  const extraPayLinks = payLinks.filter((l) => l.onPage && !ordered.some((sv) => payFor(sv.name)?.id === l.id));
 
   // The language badge says what the owner told the Brain: Spanish only, or both.
   const profile = business.plan?.profile;

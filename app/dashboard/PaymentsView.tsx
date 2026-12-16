@@ -12,6 +12,7 @@ import {
   createPayLinkAction,
   loadPaymentsAction,
   setPayLinkActiveAction,
+  setPayLinkOnPageAction,
   startOnboardingAction,
   type ClientPayLink,
   type PaymentsState,
@@ -413,9 +414,14 @@ function ReadyView({
   })();
   const activeLinks = state.links.filter((l) => l.active);
   const offLinks = state.links.filter((l) => !l.active);
-  // A link whose name is a package shows as that package's Pay button on the page.
-  const onPage = (l: ClientPayLink) => services.some((s) => hasPayLink(s.name, [l]));
+  // A link whose name is a package shows as that package's Pay button on the
+  // page; any other link is private unless the owner puts it on the page.
+  const isPkg = (l: { title: string; active: boolean }) => services.some((s) => hasPayLink(s.name, [l]));
+  const onPage = (l: ClientPayLink) => isPkg(l) || l.onPage;
   const onPageCount = activeLinks.filter(onPage).length;
+  const [newOnPage, setNewOnPage] = useState(false);
+  const newIsPkg = title.trim() !== "" && isPkg({ title, active: true });
+  const newPkgName = newIsPkg ? services.find((s) => hasPayLink(s.name, [{ title, active: true }]))?.name ?? "" : "";
   // Packages with no payment link: no Pay button on the page yet.
   const unpaid = packagesWithoutPayLink(services, state.links);
   const unpaidPriced = unpaid.filter((s) => priceFromService(s.price));
@@ -435,6 +441,7 @@ function ReadyView({
     setTitle(first?.title ?? "");
     setAmount(first?.amount ?? "");
     setDesc(first?.desc ?? "");
+    setNewOnPage(false);
     setFormOpen(true);
   }
 
@@ -464,7 +471,7 @@ function ReadyView({
     setBusy(true);
     setErr(null);
     try {
-      const res = await createPayLinkAction({ title, amount, description: desc });
+      const res = await createPayLinkAction({ title, amount, description: desc, onPage: !newIsPkg && newOnPage });
       if (res.ok) {
         setState({ ...state, links: res.links });
         setFormOpen(false);
@@ -481,6 +488,14 @@ function ReadyView({
     setMenuFor(null);
     try {
       const links = await setPayLinkActiveAction(l.id, !l.active);
+      setState({ ...state, links });
+    } catch {}
+  }
+
+  async function togglePage(l: ClientPayLink) {
+    setMenuFor(null);
+    try {
+      const links = await setPayLinkOnPageAction(l.id, !l.onPage);
       setState({ ...state, links });
     } catch {}
   }
@@ -510,6 +525,7 @@ function ReadyView({
         <div className="pay-row-t">
           <span className="truncate">{l.title}</span>
           {l.active && onPage(l) && <span className="pay-tag">{es ? "En tu página" : "On your page"}</span>}
+          {l.active && !onPage(l) && <span className="pay-tag private">{es ? "Privado" : "Private"}</span>}
           {!l.active && <span className="pay-tag muted">{t.off}</span>}
         </div>
         <div className="pay-row-u">{l.url.replace(/^https?:\/\//, "")}</div>
@@ -541,6 +557,11 @@ function ReadyView({
                   <a href={l.url} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setMenuFor(null)}>
                     {es ? "Abrir el link" : "Open the link"} ↗
                   </a>
+                  {!isPkg(l) && (
+                    <button type="button" role="menuitem" onClick={() => togglePage(l)}>
+                      {l.onPage ? (es ? "Quitar de mi página" : "Remove from my page") : es ? "Mostrar en mi página" : "Show on my page"}
+                    </button>
+                  )}
                   <button type="button" role="menuitem" onClick={() => toggle(l)} className="danger">
                     {es ? "Desactivar" : "Turn off"}
                   </button>
@@ -818,12 +839,32 @@ function ReadyView({
             </div>
             <label className="block text-[13px] text-pmuted mb-1.5">{t.desc}</label>
             <textarea className="input w-full mb-4 min-h-[72px]" value={desc} maxLength={240} onChange={(e) => setDesc(e.target.value)} placeholder={t.descPh} />
+            {!newIsPkg && (
+              <label className="pay-switch">
+                <input type="checkbox" checked={newOnPage} onChange={(e) => setNewOnPage(e.target.checked)} />
+                <span className="pay-switch-ui" aria-hidden="true" />
+                <span className="min-w-0">
+                  <b>{es ? "Mostrar en mi página" : "Show on my page"}</b>
+                  <small>
+                    {newOnPage
+                      ? es ? "Sale en tu página, en «Paga en línea»." : "It shows on your page, in «Pay online»."
+                      : es ? "Privado: solo lo ve quien recibe el link (ideal para cotizaciones, cobros especiales o pruebas)." : "Private: only whoever gets the link sees it (great for quotes, one-off charges or tests)."}
+                  </small>
+                </span>
+              </label>
+            )}
             {err && <p className="mb-3 text-[13.5px] text-red-600">{err}</p>}
             <button type="submit" disabled={busy} className="pay-btn w-full justify-center">
               {busy ? t.creating : t.create}
             </button>
             <p className="mt-3 text-[12px] text-pmuted leading-relaxed">
-              {es ? "Si el nombre es igual al de un paquete, tu página le pone el botón Pagar." : "If the name matches a package, your page gives it a Pay button."}
+              {newIsPkg
+                ? es
+                  ? `Este link será el botón Pagar de «${newPkgName}» en tu página.`
+                  : `This link will be the Pay button of “${newPkgName}” on your page.`
+                : es
+                  ? "Si el nombre es igual al de un paquete, será el botón Pagar de ese paquete en tu página."
+                  : "If the name matches a package, it becomes that package's Pay button on your page."}
             </p>
           </form>
         </div>
