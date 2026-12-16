@@ -333,12 +333,36 @@ footer a:hover{color:#fff}
 /* Headings like the hero of Ofrecer servicios: light, tight, sentence case */
 h1.w,h2.w,h3.w,p.w:not(.word),.t.w{font-weight:300;letter-spacing:-.025em;text-transform:none;line-height:1.08}
 .word.w{font-weight:300}
+
+/* Every robot of the future: not just humanoids */
+.fleet{background:#000;padding-top:120px;padding-bottom:120px}
+.fleet .fl-top{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:end;margin-top:22px}
+.fleet .fl-h{font-weight:300;font-size:clamp(34px,4.4vw,68px);line-height:1.02;letter-spacing:-.03em;margin:0;color:#fff}
+.fleet .fl-top p{color:#cfcfcf;font-size:16.5px;line-height:1.6;margin:0;max-width:520px}
+.fl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:56px}
+.fl-card{position:relative;overflow:hidden;border-radius:22px;aspect-ratio:4/5;background:#0d0d0d;isolation:isolate}
+.fl-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.02);transition:transform 1.2s cubic-bezier(.2,.7,.2,1),filter .6s ease;filter:saturate(.9)}
+.fl-card:hover img{transform:scale(1.08);filter:saturate(1.05)}
+.fl-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 46%,rgba(0,0,0,.88) 100%);z-index:1}
+.fl-tag{position:absolute;z-index:2;top:16px;left:16px;height:26px;padding:0 11px;border-radius:999px;display:inline-flex;align-items:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.fl-n{position:absolute;z-index:2;top:16px;right:18px;font-size:13px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.fl-txt{position:absolute;z-index:2;left:22px;right:22px;bottom:22px}
+.fl-txt h3{font-weight:400;font-size:clamp(22px,1.9vw,28px);letter-spacing:-.02em;line-height:1.1;margin:0;color:#fff}
+.fl-txt p{margin:8px 0 0;font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.78)}
+.fleet .fine{font-size:12.5px;color:#8a8a8a;margin-top:22px}
+@media (max-width:900px){
+  .fleet{padding-top:72px;padding-bottom:72px}
+  .fleet .fl-top{grid-template-columns:1fr;gap:18px}
+  .fl-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:36px -16px 0;padding:0 16px 6px;scrollbar-width:none}
+  .fl-grid::-webkit-scrollbar{display:none}
+  .fl-card{flex:0 0 78%;scroll-snap-align:start;border-radius:18px}
+}
 </style>
 </head>
 <body>
 <header class="nav" id="top"><div class="navin">
   <a class="brand" href="/en"><img src="/assets/sevrii-logo.png" alt="Sevrii">Sevrii<small>Robotics</small></a>
-  <nav class="links"><a href="#vision">Vision</a><a href="#ganar">Earn with a robot</a><a href="#como">How we imagine it</a><a href="#ruta">Roadmap</a><a href="#faq">FAQ</a><a class="lang" href="/sevriirobotics">ES</a></nav>
+  <nav class="links"><a href="#vision">Vision</a><a href="#robots">Robots</a><a href="#ganar">Earn with a robot</a><a href="#como">How we imagine it</a><a href="#ruta">Roadmap</a><a href="#faq">FAQ</a><a class="lang" href="/sevriirobotics">ES</a></nav>
   <div class="navr"><a class="pill" href="/signup">Get Started</a></div>
 </div>
 </header>
@@ -349,7 +373,7 @@ h1.w,h2.w,h3.w,p.w:not(.word),.t.w{font-weight:300;letter-spacing:-.025em;text-t
     <div>
       <div class="label w tag">Sevrii Robotics</div>
       <h1 class="h w">The future of service will have hands too</h1>
-      <p class="p">Today Sevrii is the brain of your business. Tomorrow, that same intelligence could work alongside you as a robot.</p>
+      <p class="p">Today Sevrii is the brain of your business. Tomorrow, that same intelligence could work alongside you as robots: humanoids, drones, vehicles and machines that work on their own.</p>
     </div>
     <a class="btn" href="#vision">See the vision <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 11L11 3M5 3h6v6"/></svg></a>
   </div>
@@ -373,15 +397,35 @@ h1.w,h2.w,h3.w,p.w:not(.word),.t.w{font-weight:300;letter-spacing:-.025em;text-t
     <span class="man-new rv">And making money with it.</span>
   </h2>
   <div class="man-foot rv">
-    <p>We want anyone to be able to own their own Sevrii robot and earn money offering services with it: cleaning, repairs, moving, installations and much more.</p>
+    <p>We want anyone to be able to own their own Sevrii robot and earn money offering services with it: cleaning, deliveries, transport, cooking, gardens, farming and much more. A humanoid, a drone, a vehicle: the robot you choose.</p>
     <a class="btn" href="#formas">See the two ways to earn <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M7 2v10M3 8l4 4 4-4"/></svg></a>
   </div>
+</section>
+
+<section class="fleet pad" id="robots">
+  <div class="label w rv">Every robot</div>
+  <div class="fl-top rv">
+    <h2 class="fl-h w">Not just humanoids.<br>Every robot of the future.</h2>
+    <p>Drones, vehicles, arms and machines that will do the work on their own. We imagine any of them finding work on Sevrii: you own it, Sevrii finds it customers and you get paid.</p>
+  </div>
+  <div class="fl-grid">
+      <article class="fl-card rv"><img src="/assets/robotics/bedroom.jpg" alt="Reference · Humanoids" loading="lazy" decoding="async"><span class="fl-tag">Home and office</span><span class="fl-n">01</span><div class="fl-txt"><h3>Humanoids</h3><p>They clean, tidy, install and care in homes and businesses, with hands like ours.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/2100075/pexels-photo-2100075.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Drones" loading="lazy" decoding="async"><span class="fl-tag">Air</span><span class="fl-n">02</span><div class="fl-txt"><h3>Drones</h3><p>They deliver packages, check roofs and watch over job sites from the air, with no pilot.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/8566562/pexels-photo-8566562.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Delivery robots" loading="lazy" decoding="async"><span class="fl-tag">Street</span><span class="fl-n">03</span><div class="fl-txt"><h3>Delivery robots</h3><p>They bring food and groceries down the sidewalk, door to door.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/35076211/pexels-photo-35076211.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Self-driving vehicles" loading="lazy" decoding="async"><span class="fl-tag">Road</span><span class="fl-n">04</span><div class="fl-txt"><h3>Self-driving vehicles</h3><p>Cars and trucks that carry people and cargo with no one at the wheel.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/7641488/pexels-photo-7641488.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Cleaning robots" loading="lazy" decoding="async"><span class="fl-tag">Home</span><span class="fl-n">05</span><div class="fl-txt"><h3>Cleaning robots</h3><p>They vacuum, mop and clean windows and pools while you&#x27;re away.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/9028913/pexels-photo-9028913.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Kitchen arms" loading="lazy" decoding="async"><span class="fl-tag">Kitchen</span><span class="fl-n">06</span><div class="fl-txt"><h3>Kitchen arms</h3><p>They slice, cook and serve in restaurants and homes, with the exact recipe.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/37288742/pexels-photo-37288742.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Farm robots" loading="lazy" decoding="async"><span class="fl-tag">Field</span><span class="fl-n">07</span><div class="fl-txt"><h3>Farm robots</h3><p>They plant, water and tend whole fields from the air or the ground.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/36522028/pexels-photo-36522028.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Warehouse robots" loading="lazy" decoding="async"><span class="fl-tag">Warehouse</span><span class="fl-n">08</span><div class="fl-txt"><h3>Warehouse robots</h3><p>They sort, pack and ship orders day and night.</p></div></article>
+      <article class="fl-card rv"><img src="https://images.pexels.com/photos/19319639/pexels-photo-19319639.jpeg?auto=compress&cs=tinysrgb&w=900" alt="Reference · Inspection robots" loading="lazy" decoding="async"><span class="fl-tag">Industry</span><span class="fl-n">09</span><div class="fl-txt"><h3>Inspection robots</h3><p>They walk factories, job sites and dangerous places to check and patrol.</p></div></article>
+  </div>
+  <p class="fine rv">Reference images of robots that already exist today; they are not Sevrii products. Sevrii Robotics is a vision for the future.</p>
 </section>
 
 <section class="earn pad" id="formas">
   <div class="label w rv">Two ways to earn</div>
   <div class="ways">
-      <div class="way rv"><figure class="way-vid"><video class="card-v" muted playsinline loop preload="none" poster="/assets/robotics/bedroom.jpg" aria-label="Concept · A Sevrii robot making a bed"><source src="/assets/robotics/bedroom-sm.mp4" type="video/mp4" media="(max-width: 900px)"><source src="/assets/robotics/bedroom.mp4" type="video/mp4"></video><figcaption class="w">Concept · A Sevrii robot making a bed</figcaption></figure><span class="n w">01</span><h3 class="w">Own your robot</h3><p>You have your own Sevrii robot and put it to work. Sevrii finds it cleaning, moving, installation and other service jobs, and you get paid for each one.</p><ul><li>Your robot is listed on the Sevrii marketplace</li><li>Sevrii finds customers and manages the schedule</li><li>You get paid for every job it does</li></ul></div>
+      <div class="way rv"><figure class="way-vid"><video class="card-v" muted playsinline loop preload="none" poster="/assets/robotics/bedroom.jpg" aria-label="Concept · A Sevrii robot making a bed"><source src="/assets/robotics/bedroom-sm.mp4" type="video/mp4" media="(max-width: 900px)"><source src="/assets/robotics/bedroom.mp4" type="video/mp4"></video><figcaption class="w">Concept · A Sevrii robot making a bed</figcaption></figure><span class="n w">01</span><h3 class="w">Own your robot</h3><p>You have your own robot (a humanoid, a drone, a vehicle or whichever you choose) and put it to work. Sevrii finds it cleaning, delivery, transport and other jobs, and you get paid for each one.</p><ul><li>Your robot is listed on the Sevrii marketplace</li><li>Sevrii finds customers and manages the schedule</li><li>You get paid for every job it does</li></ul></div>
       <div class="way rv"><figure class="way-vid"><video class="card-v" muted playsinline loop preload="none" poster="/assets/robotics/remote.jpg" aria-label="Concept · A professional operates the robot while it learns the trade"><source src="/assets/robotics/remote-sm.mp4" type="video/mp4" media="(max-width: 900px)"><source src="/assets/robotics/remote.mp4" type="video/mp4"></video><figcaption class="w">Concept · A professional operates the robot while it learns the trade</figcaption></figure><span class="n w">02</span><h3 class="w">Teach it your trade</h3><p>If you know a trade, you control a robot remotely and in real time while it learns the skill. You get paid for every job, and every job you do teaches it to do the work on its own.</p><ul><li>You control the robot remotely while it learns</li><li>Serve customers in other cities without traveling</li><li>Over time, the robot can do that service by itself</li></ul></div>
   </div>
   <p class="fine rv">Future concept. Not an available service yet.</p>
@@ -402,7 +446,7 @@ h1.w,h2.w,h3.w,p.w:not(.word),.t.w{font-weight:300;letter-spacing:-.025em;text-t
   <div class="rows">
       <div class="row rv"><span class="n w">01</span><span class="t w">Software</span><p>Store, Payments and Marketing to sell your service.</p><span class="tagx on">Available today</span></div>
       <div class="row rv"><span class="n w">02</span><span class="t w">Agents</span><p>Create an AI agent that delivers your service and charges for you. <a href="/en/agentes" style="color:inherit;text-decoration:underline;text-underline-offset:3px">Learn about agents</a></p><span class="tagx on">Available today</span></div>
-      <div class="row rv dim"><span class="n w">03</span><span class="t w">Robots</span><p>Robots that learn any trade and deliver services.</p><span class="tagx">Vision</span></div>
+      <div class="row rv dim"><span class="n w">03</span><span class="t w">Robots</span><p>Humanoids, drones, vehicles and machines that work on their own and deliver services.</p><span class="tagx">Vision</span></div>
   </div>
 </section>
 
@@ -411,6 +455,7 @@ h1.w,h2.w,h3.w,p.w:not(.word),.t.w{font-weight:300;letter-spacing:-.025em;text-t
   <div class="rv">
       <details><summary><span>Can I buy or hire a Sevrii robot today?</span><span>+</span></summary><p>No. Sevrii Robotics is our vision for the future and is not an available product or service yet. The images on this page are concepts.</p></details>
       <details><summary><span>What can I do with Sevrii today?</span><span>+</span></summary><p>Use the software: Store creates your sales page and Marketing prepares your campaigns. You can start free.</p></details>
+      <details><summary><span>Will there only be humanoid robots?</span><span>+</span></summary><p>No. We imagine every robot that's coming: delivery drones, self-driving vehicles, sidewalk delivery robots, cleaning, kitchen, farm, warehouse and inspection robots. Any of them could find work on Sevrii.</p></details>
       <details><summary><span>Will robots replace professionals?</span><span>+</span></summary><p>That&#x27;s not the idea. We imagine robots that help professionals do more and do it better, with the person always in charge.</p></details>
       <details><summary><span>Why is the robot controlled remotely?</span><span>+</span></summary><p>So it can learn. We imagine robots that can learn any skill: while a professional operates it remotely, the robot learns the trade, and over time it can do it on its own.</p></details>
       <details><summary><span>Will I be able to own a robot and make money with it?</span><span>+</span></summary><p>That&#x27;s the vision: anyone could own a robot and put it to work on the Sevrii marketplace, or teach it their trade by operating it remotely. It isn&#x27;t available yet.</p></details>
