@@ -47,7 +47,7 @@ export default function StoreView({
 }: {
   tab?: "edit" | "preview";
   /** Store's other tabs (Conversaciones, Estadísticas, Clientes): shown next to Editar and Vista previa. */
-  onSection?: (view: "chats" | "calls" | "stats" | "customers") => void;
+  onSection?: (view: "chats" | "calls" | "reviews" | "stats" | "customers") => void;
   unreadChats?: number;
   onTab?: (tab: "edit" | "preview") => void;
   onMarketing?: () => void;
@@ -423,7 +423,7 @@ export default function StoreView({
                       >
                         {editMode ? (es ? "Terminar de editar sobre la página" : "Stop editing on the page") : es ? "Editar textos sobre la página" : "Edit text on the page"}
                       </button>
-                      <button type="button" role="menuitem" onClick={() => { setMenu(false); setShowReviews(true); }}>
+                      <button type="button" role="menuitem" onClick={() => { setMenu(false); if (onSection) onSection("reviews"); else setShowReviews(true); }}>
                         {es ? "Reseñas" : "Reviews"}
                       </button>
                       <button type="button" role="menuitem" onClick={() => { setMenu(false); setLinkOpen(true); }}>

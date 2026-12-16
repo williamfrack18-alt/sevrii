@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { saveMetaPixelAction, webStatsAction, type WebStatsState } from "@/app/pageStatsActions";
+import { webStatsAction, type WebStatsState } from "@/app/pageStatsActions";
 import { cachedView, loadView, putView } from "./viewCache";
 import SevriiLoader from "@/components/SevriiLoader";
 import AreaChart from "./AreaChart";
 
 // Estadísticas: the page's numbers (visits, visitors, chats, contacts, "Pedir"
 // taps, orders, sales, conversion), a chart day by day, where visitors come
-// from, and the owner's Meta pixel. Same look as Inicio: the numbers and an
+// from. Same look as Inicio: the numbers and an
 // explorable chart over the stars, then green cards.
 
 type Days = 7 | 30 | 90;
@@ -100,9 +100,6 @@ export default function StatsView({ businessId, lang }: { businessId: string; la
   const [metric, setMetric] = useState<MetricKey>("sessions");
   const key = `webstats:${businessId}:${days}`;
   const [state, setState] = useState<WebStatsState | null>(() => cachedView<WebStatsState>(key));
-  const [pixel, setPixel] = useState("");
-  const [saving, setSaving] = useState<"" | "busy" | "ok">("");
-  const [err, setErr] = useState("");
   const [hoverStep, setHoverStep] = useState<number | null>(null);
 
   useEffect(() => {
@@ -113,32 +110,12 @@ export default function StatsView({ businessId, lang }: { businessId: string; la
         if (!alive || !s) return;
         setState(s);
         putView(key, s);
-        setPixel((p) => p || s.pixelId);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, [key, days]);
-
-  async function save(value: string) {
-    setSaving("busy");
-    setErr("");
-    try {
-      const r = await saveMetaPixelAction(value);
-      if (!r.ok) {
-        setErr(r.error === "invalid" ? t.invalid : t.failed);
-        setSaving("");
-        return;
-      }
-      setPixel(r.pixelId);
-      setState((s) => (s ? { ...s, pixelId: r.pixelId } : s));
-      setSaving("ok");
-    } catch {
-      setErr(t.failed);
-      setSaving("");
-    }
-  }
 
   const loc = lang === "es" ? "es-US" : "en-US";
   const nf = new Intl.NumberFormat(loc);
@@ -296,37 +273,6 @@ export default function StatsView({ businessId, lang }: { businessId: string; la
               </section>
             </div>
 
-            <section className="p-card p-5 md:p-7 flex flex-col gap-3">
-              <span className="text-[18px] md:text-[20px] font-medium tracking-[-0.01em] text-pfg">{t.pixel}</span>
-              <p className="text-[13.5px] text-pmuted leading-relaxed max-w-[720px]">{s.pixelId ? t.pixelOn(s.pixelId) : t.pixelHelp}</p>
-              <form
-                className="flex flex-wrap gap-2 max-w-[620px]"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  save(pixel);
-                }}
-              >
-                <input
-                  value={pixel}
-                  onChange={(e) => {
-                    setPixel(e.target.value.replace(/[^\d]/g, "").slice(0, 20));
-                    setSaving("");
-                  }}
-                  inputMode="numeric"
-                  placeholder={t.pixelPh}
-                  className="st-input flex-1 min-w-[180px]"
-                />
-                <button type="submit" disabled={saving === "busy"} className="p-btn sm disabled:opacity-50">
-                  {saving === "busy" ? t.saving : saving === "ok" ? t.saved : t.save}
-                </button>
-                {s.pixelId && (
-                  <button type="button" disabled={saving === "busy"} onClick={() => save("")} className="p-btn sm light disabled:opacity-50">
-                    {t.remove}
-                  </button>
-                )}
-              </form>
-              {err && <p className="text-[12.5px]" style={{ color: "#fca5a5" }}>{err}</p>}
-            </section>
             <p className="text-[12px] text-pmuted" style={{ color: "#71717A" }}>{t.note}</p>
           </div>
         )}

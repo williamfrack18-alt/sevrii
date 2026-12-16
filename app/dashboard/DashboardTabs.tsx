@@ -35,6 +35,7 @@ import { missingPayLinksAction } from "@/app/paymentsActions";
 import NoticesView, { BellIcon } from "./NoticesView";
 import { StoreTabs, MarketingTabs, STORE_TABS, type StoreTab } from "./SectionTabs";
 import CallsView from "./CallsView";
+import ReviewsView from "./ReviewsView";
 import { BRAND_BTN } from "@/lib/panel";
 import { projectLabel } from "@/lib/site";
 
@@ -651,7 +652,7 @@ export default function DashboardTabs({
           />
         )}
         {/* Store's tabs on top of Conversaciones, Estadísticas and Clientes (Editar and Vista previa draw their own). */}
-        {(view === "chats" || view === "calls" || view === "stats" || view === "customers") && (
+        {(view === "chats" || view === "calls" || view === "reviews" || view === "stats" || view === "customers") && (
           <div className="store-tabs-bar">
             <StoreTabs active={view as StoreTab} lang={lang === "en" ? "en" : "es"} unreadChats={unreadChats} onGo={setView} />
           </div>
@@ -659,6 +660,7 @@ export default function DashboardTabs({
         {view === "chats" && (
           <ChatsView businessId={currentBusiness.id} published={currentBusiness.published} onStore={() => setView("store")} calls={!isWork} />
         )}
+        {view === "reviews" && <ReviewsView key={currentBusiness.id} businessId={currentBusiness.id} lang={lang === "en" ? "en" : "es"} slug={currentBusiness.slug} />}
         {view === "calls" && (
           <CallsView
             key={currentBusiness.id}

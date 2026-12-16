@@ -69,12 +69,12 @@ export async function saveReviewAction(input: { businessId: string; token?: stri
 // ---------- the owner ----------
 export type OwnerReview = { id: string; rating: number; text: string; name: string; reply: string; reported: boolean; hidden: boolean; createdAt: string };
 
-export async function ownerReviewsAction(): Promise<{ list: OwnerReview[]; avg: number | null; count: number } | null> {
+export async function ownerReviewsAction(): Promise<{ list: OwnerReview[]; avg: number | null; count: number; stars: number[] } | null> {
   const user = await getCurrentUser();
   const b = user?.business;
   if (!b) return null;
   const r = await listBusinessReviews(b.id, 100, true);
-  return { avg: r.avg, count: r.count, list: r.list.map((x) => ({ id: x.id, rating: x.rating, text: x.text, name: x.name, reply: x.reply, reported: x.reported, hidden: x.hidden, createdAt: x.createdAt })) };
+  return { avg: r.avg, count: r.count, stars: r.stars, list: r.list.map((x) => ({ id: x.id, rating: x.rating, text: x.text, name: x.name, reply: x.reply, reported: x.reported, hidden: x.hidden, createdAt: x.createdAt })) };
 }
 
 export async function replyReviewAction(id: string, reply: string): Promise<boolean> {

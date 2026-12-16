@@ -80,6 +80,7 @@ function dollarPrefix(price: string): string {
 // Every page is white with Sevrii's green (the fixed template), whatever
 // accent color an older page had.
 const SEVRII_GREEN = "#15803D";
+const OWNER_PIXEL = false;
 
 // A service agent can work on the official pages during a chat request.
 export const maxDuration = 300;
@@ -230,7 +231,8 @@ export default async function PublicBusinessPage({
   // Real visitors of a live page: "Pedir" taps are counted and, if the owner
   // added their Meta pixel, it measures the visit (never the owner's own views).
   const visitor = live && !isOwner;
-  const pixel = visitor && site.metaPixelId ? <MetaPixel id={site.metaPixelId} /> : null;
+  // The owners' own Meta pixel is off (Sevrii runs the marketing outside the page).
+  const pixel = OWNER_PIXEL && visitor && site.metaPixelId ? <MetaPixel id={site.metaPixelId} /> : null;
   if (business.plan.mode === "agent" || sa.name)
     return (
       <>

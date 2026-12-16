@@ -22,6 +22,8 @@ import MetaPixel from "@/app/site/[slug]/MetaPixel";
 import Script from "next/script";
 import { payAction } from "./actions";
 import "./pay.css";
+// The owners' own Meta pixel is off (Sevrii runs the marketing outside the page).
+const OWNER_PIXEL = false;
 
 const TEXT = {
   es: {
@@ -154,7 +156,7 @@ export default async function PayPage({
     <div className="pay" lang={lang} style={{ ["--accent" as string]: accent } as React.CSSProperties}>
       {business?.affiliate.enabled && <AffRef businessId={business.id} slug={business.slug} />}
       {/* The owner's Meta pixel counts the purchase (once per payment). */}
-      {state === "paid" && business?.site.metaPixelId && link && (
+      {OWNER_PIXEL && state === "paid" && business?.site.metaPixelId && link && (
         <>
           <MetaPixel id={business.site.metaPixelId} />
           <Script id="meta-purchase" strategy="afterInteractive">
