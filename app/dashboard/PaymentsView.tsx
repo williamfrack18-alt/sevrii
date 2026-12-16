@@ -69,6 +69,9 @@ export default function PaymentsView({ business, services, onPlans }: { business
   const [err, setErr] = useState<string | null>(null);
   // Stripe's sign-up open right here, inside Sevrii (like Shopify Payments).
   const [embedOpen, setEmbedOpen] = useState(false);
+  // Just sent the details to Stripe: Stripe takes a moment to process them, so
+  // the screen says it's reviewing (not "continue") and checks again shortly.
+  const [sent, setSent] = useState(false);
   useEffect(() => {
     if (state) putView(cacheKey, state);
   }, [state, cacheKey]);
@@ -174,12 +177,14 @@ export default function PaymentsView({ business, services, onPlans }: { business
                 lang={lang}
                 onExit={() => {
                   setEmbedOpen(false);
+                  setSent(true);
                   reload();
+                  [5000, 15000, 40000].forEach((ms) => setTimeout(reload, ms));
                 }}
               />
             </div>
           </div>
-          <div className="soon-stage photo hidden lg:flex lg:min-h-[540px] lg:order-1" style={{ backgroundImage: `url(${PAY_PHOTO})` }}>
+          <div className="soon-stage photo hidden lg:flex lg:self-start lg:h-[560px] lg:min-h-0 lg:order-1" style={{ backgroundImage: `url(${PAY_PHOTO})` }}>
             <div className="pay-safe">
               <i aria-hidden>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -221,7 +226,7 @@ export default function PaymentsView({ business, services, onPlans }: { business
                   </button>
                 </div>
               </div>
-            ) : state.status === "review" ? (
+            ) : state.status === "review" || (sent && state.status === "pending") ? (
               <div className="mt-8 card p-5">
                 <div className="text-[16px] font-[500] mb-1">{t.reviewTitle}</div>
                 <p className="text-[14px] text-muted mb-4">{t.reviewNote}</p>

@@ -225,11 +225,15 @@ export async function refreshPayState(business: BusinessRow): Promise<PayState> 
   } else {
     const card = a.configuration?.merchant?.capabilities?.card_payments?.status;
     const entries = a.requirements?.entries || [];
-    const due = entries.some((e) => ["currently_due", "past_due"].includes(e.minimum_deadline?.status || ""));
-    const stripeChecking = entries.some((e) => {
+    const fromStripe = (e: (typeof entries)[number]) => {
       const from = e.awaiting_action_from;
       return (typeof from === "string" ? from : from?.type) === "stripe";
-    });
+    };
+    // Due only counts what the owner still has to give: details Stripe is
+    // verifying right after the owner confirms are Stripe's, not the owner's
+    // (they used to send the owner back to "Continuar la activación").
+    const due = entries.some((e) => ["currently_due", "past_due"].includes(e.minimum_deadline?.status || "") && !fromStripe(e));
+    const stripeChecking = entries.some(fromStripe);
     if (card === "active") state = { status: "ready", blocked: false };
     else if (due) state = { status: "pending", blocked: false };
     else if (card === "unsupported" || (card === "restricted" && !stripeChecking)) state = { status: "pending", blocked: true };
