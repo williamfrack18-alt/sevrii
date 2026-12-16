@@ -5,7 +5,7 @@ import { advanceCaseAction, agentCheckoutAction, agentClaimAction, agentReviewAc
 import { prepareImage } from "@/lib/clientImage";
 import CustomerLogin from "@/components/CustomerLogin";
 import "@/app/pay/[id]/pay.css";
-import { InterviewCard, InterviewPicker, VideoIcon } from "@/components/InterviewParts";
+import { InterviewCard, InterviewPicker, IvLayer, VideoIcon } from "@/components/InterviewParts";
 import { employerInterviewAction, requestInterviewAction } from "@/app/interviewActions";
 
 // A photo the customer sent ("📷 <url>").
@@ -224,9 +224,16 @@ export default function ChatWidget({
   hello,
   signin = null,
   interviews = false,
+  ivKind = "job",
+  ivLogin = null,
 }: {
   // Sevrii Work: the company can ask for a video interview from the chat.
+  // A service page: the customer can ask the business for a video call.
   interviews?: boolean;
+  ivKind?: "job" | "service";
+  // Service page, customer not signed in yet: the video call asks them to sign
+  // in first (so the confirmation and the room link reach their email).
+  ivLogin?: { google: boolean } | null;
   // Sevrii Work: the employer signs in (Google or an email code) before writing,
   // so the candidate's reply reaches their email if they leave the page.
   signin?: { google: boolean } | null;
@@ -254,6 +261,59 @@ export default function ChatWidget({
   const [error, setError] = useState("");
   const [ivOpen, setIvOpen] = useState(false);
   const [ivBusy, setIvBusy] = useState(false);
+  // What the visitor wanted before signing in: call right now, or pick a time.
+  const [ivWant, setIvWant] = useState<"now" | "pick">("pick");
+  // Back from signing in to ask for a video call: call now, or open the picker.
+  const ivBack = useRef(false);
+  useEffect(() => {
+    if (!interviews || ivLogin || ivBack.current) return;
+    try {
+      const u = new URL(window.location.href);
+      const v = u.searchParams.get("video");
+      if (v === "1" || v === "now") {
+        ivBack.current = true;
+        u.searchParams.delete("video");
+        window.history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
+        if (v === "now") setTimeout(() => askCall(null), 400);
+        else setIvOpen(true);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [interviews, ivLogin]);
+
+  // Ask the owner for a video call: right now (null) or at a day and time.
+  async function askCall(startsAt: string | null): Promise<boolean> {
+    setIvBusy(true);
+    setError("");
+    try {
+      // Right after the page loads the saved chat may not be in state yet: read it.
+      const current = token || storeGet(key) || "";
+      const r = await requestInterviewAction({ slug, token: current, startsAt });
+      if (!r.ok) {
+        setError(lang === "es" ? "No se pudo enviar. Inténtalo otra vez." : "Couldn't send it. Try again.");
+        return false;
+      }
+      if (r.token) {
+        if (r.token !== token) {
+          setToken(r.token);
+          storeSet(key, r.token);
+        }
+        const res = await visitorChatPollAction({ slug, token: r.token, after: 0 });
+        if (res.ok) setMsgs(res.messages);
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setIvBusy(false);
+    }
+  }
+  function callNow() {
+    if (ivLogin) {
+      setIvWant("now");
+      setIvOpen(true);
+    } else askCall(null);
+  }
   const listRef = useRef<HTMLDivElement>(null);
   const scrolledOnce = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -353,6 +413,21 @@ export default function ChatWidget({
     window.addEventListener("sevrii:chat", onOpen);
     return () => window.removeEventListener("sevrii:chat", onOpen);
   }, [t]);
+
+  // "Agendar videollamada" elsewhere on the page: bring the visitor here and open the picker.
+  useEffect(() => {
+    if (!interviews) return;
+    const onVideo = (e: Event) => {
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if ((e as CustomEvent<string>).detail === "now") callNow();
+      else {
+        setIvWant("pick");
+        setIvOpen(true);
+      }
+    };
+    window.addEventListener("sevrii:video", onVideo);
+    return () => window.removeEventListener("sevrii:video", onVideo);
+  }, [interviews]);
 
   const poll = useCallback(async () => {
     if (!token) return;
@@ -563,6 +638,7 @@ export default function ChatWidget({
                         side="employer"
                         who={ownerName || businessName}
                         run={(act) => employerInterviewAction({ slug, token, id: IV.exec(m.content)![1], act: act === "accept" || act === "cancel" ? act : undefined })}
+                        onReady={() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" })}
                       />
                     ) : null
                   ) : m.role === "visitor" && PHOTO.test(m.content) ? (
@@ -610,10 +686,26 @@ export default function ChatWidget({
           {uploading && <div className="cw-wait">{t.uploading} {t.photoTip}</div>}
           {interviews && !signin && (
             <div className="cw-ivbar">
-              <button type="button" className="cw-iv" onClick={() => setIvOpen(true)}>
-                <VideoIcon size={17} />
-                {lang === "es" ? "Pedir entrevista por video" : "Ask for a video interview"}
-              </button>
+              {ivKind === "service" ? (
+                <>
+                  <button type="button" className="cw-iv now" disabled={ivBusy} onClick={callNow}>
+                    <VideoIcon size={17} />
+                    {lang === "es" ? "Videollamada ahora" : "Video call now"}
+                  </button>
+                  <button type="button" className="cw-iv" disabled={ivBusy} onClick={() => { setIvWant("pick"); setIvOpen(true); }}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+                      <path d="M3.5 10h17M8 3v4M16 3v4" />
+                    </svg>
+                    {lang === "es" ? "Agendar" : "Schedule"}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="cw-iv" onClick={() => setIvOpen(true)}>
+                  <VideoIcon size={17} />
+                  {lang === "es" ? "Pedir entrevista por video" : "Ask for a video interview"}
+                </button>
+              )}
             </div>
           )}
           {signin ? (
@@ -675,29 +767,34 @@ export default function ChatWidget({
             </button>
           </form>
           )}
-          {ivOpen && (
+          {ivOpen && ivLogin && (
+            <IvLayer label={lang === "es" ? "Videollamada" : "Video call"} onClose={() => setIvOpen(false)}>
+                <div className="iv-sheet-head">
+                  <h3>{lang === "es" ? "Videollamada" : "Video call"}</h3>
+                  <button type="button" className="iv-x" onClick={() => setIvOpen(false)} aria-label={lang === "es" ? "Cerrar" : "Close"}>
+                    ×
+                  </button>
+                </div>
+                <p className="iv-intro">
+                  {lang === "es"
+                    ? `Entra con Google o con tu correo para ${ivWant === "now" ? "llamar por video" : "pedirle una videollamada"} a ${ownerName || businessName}. Así te llega la confirmación y el link para entrar.`
+                    : `Sign in with Google or your email to ${ivWant === "now" ? "video call" : "ask for a video call with"} ${ownerName || businessName}. That way the confirmation and the link to join reach you.`}
+                </p>
+                <div className="iv-login">
+                  <CustomerLogin lang={lang} google={ivLogin.google} next={`/site/${slug}?chat=1&video=${ivWant === "now" ? "now" : "1"}`} />
+                </div>
+            </IvLayer>
+          )}
+          {ivOpen && !ivLogin && (
             <InterviewPicker
               lang={lang}
+              kind={ivKind}
               who={ownerName || businessName}
               mode="invite"
               busy={ivBusy}
               onClose={() => setIvOpen(false)}
               onPick={async (startsAt) => {
-                setIvBusy(true);
-                try {
-                  const r = await requestInterviewAction({ slug, token, startsAt });
-                  if (r.ok) {
-                    setIvOpen(false);
-                    if (r.token && r.token !== token) {
-                      setToken(r.token);
-                      storeSet(key, r.token);
-                      const res = await visitorChatPollAction({ slug, token: r.token, after: 0 });
-                      if (res.ok) setMsgs(res.messages);
-                    } else poll();
-                  } else setError(lang === "es" ? "No se pudo enviar la invitación. Inténtalo otra vez." : "Couldn't send the invitation. Try again.");
-                } finally {
-                  setIvBusy(false);
-                }
+                if (await askCall(startsAt)) setIvOpen(false);
               }}
             />
           )}

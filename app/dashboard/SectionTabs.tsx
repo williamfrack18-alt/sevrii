@@ -4,16 +4,17 @@
 // per area; everything inside an area (edit, preview, chats, numbers,
 // customers, videos) lives in these tabs, so the menu stays short.
 
-export type StoreTab = "editpage" | "store" | "chats" | "stats" | "customers";
+export type StoreTab = "editpage" | "store" | "chats" | "calls" | "stats" | "customers";
 export type MarketingTab = "marketing" | "mkvideos";
 
-export const STORE_TABS: StoreTab[] = ["editpage", "store", "chats", "stats", "customers"];
+export const STORE_TABS: StoreTab[] = ["editpage", "store", "chats", "calls", "stats", "customers"];
 export const MARKETING_TABS: MarketingTab[] = ["marketing", "mkvideos"];
 
 const PATH: Record<StoreTab | MarketingTab, string> = {
   editpage: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
   store: "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5",
   chats: "M4 5h16v11H8l-4 4z",
+  calls: "M3 7.5A1.5 1.5 0 0 1 4.5 6h10A1.5 1.5 0 0 1 16 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 3 16.5zM16 10.5l5-3v9l-5-3",
   stats: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   customers: "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6",
   marketing: "M3 17l6-6 4 4 8-8M15 7h6v6",
@@ -24,6 +25,7 @@ const LABEL: Record<StoreTab | MarketingTab, [string, string]> = {
   editpage: ["Editar", "Edit"],
   store: ["Vista previa", "Preview"],
   chats: ["Conversaciones", "Conversations"],
+  calls: ["Videollamadas", "Video calls"],
   stats: ["Estadísticas", "Analytics"],
   customers: ["Clientes", "Customers"],
   marketing: ["Marketing", "Marketing"],

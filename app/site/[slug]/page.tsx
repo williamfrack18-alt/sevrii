@@ -19,7 +19,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { ChatIcon, ChatLink, VideoLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
@@ -582,6 +582,45 @@ export default async function PublicBusinessPage({
         </section>
       ) : null,
   };
+  // "Escríbeme o agendemos una videollamada": the two ways to talk before paying
+  // (the chat, or a video call inside Sevrii). Service pages with the chat on.
+  const talkNode =
+    hasChat && !isJobPage ? (
+      <section className="block wrap talk" id="hablemos">
+        <div className="talk-head">
+          <span className="eyebrow grad-text">{es ? "Hablemos" : "Let's talk"}</span>
+          <h2>{es ? "Escríbeme o agendemos una videollamada" : "Message me or let's book a video call"}</h2>
+          <p>{es ? "Resuelve tus dudas antes de pagar: por el chat te respondo aquí mismo, o nos vemos cara a cara por video, sin salir de Sevrii." : "Clear up your questions before paying: I answer right here in the chat, or we meet face to face by video, without leaving Sevrii."}</p>
+        </div>
+        <div className="talk-grid">
+          <div className="talk-card">
+            <span className="talk-ico"><ChatIcon /></span>
+            <h3>{es ? "Escríbeme por el chat" : "Message me in the chat"}</h3>
+            <p>{es ? "Pregunta lo que necesites. Te respondo aquí mismo, sin llamadas ni números de teléfono." : "Ask anything. I answer right here, no calls or phone numbers needed."}</p>
+            {chatLink("talk-btn ghost", <>{es ? "Escribir ahora" : "Write now"}</>)}
+          </div>
+          <div className="talk-card video">
+            <span className="talk-badge">{es ? "Nuevo en Sevrii" : "New on Sevrii"}</span>
+            <span className="talk-ico">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <rect x="3" y="6" width="13" height="12" rx="2.5" />
+                <path d="M16 10l5-3v10l-5-3" />
+              </svg>
+            </span>
+            <h3>{es ? "Hablemos por videollamada" : "Let's talk by video call"}</h3>
+            <p>{es ? "Ahora mismo, o el día y la hora que prefieras. Unos 20 minutos cara a cara para ver tu caso, sin instalar nada." : "Right now, or the day and time you prefer. About 20 minutes face to face to look at your case, nothing to install."}</p>
+            <ul className="talk-points">
+              <li>{es ? "Te llega la confirmación por correo" : "The confirmation reaches your email"}</li>
+              <li>{es ? "Privada y segura, dentro de Sevrii" : "Private and secure, inside Sevrii"}</li>
+            </ul>
+            <div className="talk-btns">
+              <VideoLink now className="talk-btn">{es ? "Videollamada ahora" : "Video call now"}</VideoLink>
+              <VideoLink className="talk-btn ghost dark">{es ? "Agendar" : "Schedule"}</VideoLink>
+            </div>
+          </div>
+        </div>
+      </section>
+    ) : null;
   // Payment links that don't belong to a listed service sit right after the services.
   const payNode =
     extraPayLinks.length > 0 ? (
@@ -847,7 +886,7 @@ export default async function PublicBusinessPage({
   const inSlot = new Set([...slotOf.values()].map((c) => c.id));
   const BLUEPRINT: readonly string[] = isJobPage
     ? ["card:skills", "card:experience", "photos", "card:howwork", "card:education", "card:references", "faq", "cta"]
-    : ["card:pains", "card:forwho", "card:includes", "photos", "steps", "card:compare", "card:about", "card:guarantee", "pay", "faq", "cta"];
+    : ["card:pains", "card:forwho", "card:includes", "photos", "steps", "card:compare", "card:about", "card:guarantee", "pay", "talk", "faq", "cta"];
   const customNode = (c: CustomSection, fixedSlot: boolean, first = true, last = true) => {
     const node = customBody(c);
     if (!editing) return <Fragment key={`x-${c.id}`}>{node}</Fragment>;
@@ -867,6 +906,10 @@ export default async function PublicBusinessPage({
       const out: React.ReactNode[] = [];
       if (slot === "pay") {
         if (payNode) out.push(<Fragment key="pay">{payNode}</Fragment>);
+        return out;
+      }
+      if (slot === "talk") {
+        if (talkNode && !editing) out.push(<Fragment key="talk">{talkNode}</Fragment>);
         return out;
       }
       if (slot.startsWith("card:")) {
@@ -1160,7 +1203,7 @@ export default async function PublicBusinessPage({
               {/* The chat, right in the buy box: customers ask and the owner answers here. */}
               {hasChat && !editing && (
                 <div id="chat" className="pc-chat pb-chat">
-                  <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={isJobPage && !isOwner} />
+                  <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={!isOwner} ivKind={isJobPage ? "job" : "service"} ivLogin={!isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} />
                 </div>
               )}
               {site.ctaNote && (

@@ -86,6 +86,16 @@ export async function createInterview(i: { businessId: string; conversationId: s
   return row(rows[0]);
 }
 
+// The owner's list (Store → Videollamadas): newest first, with who it's with.
+export async function listInterviews(businessId: string, limit = 80): Promise<(Interview & { name: string; email: string })[]> {
+  await ensure();
+  const rows = (await sql`SELECT i.*, c.name AS "convName", c.email AS "convEmail" FROM interviews i
+    LEFT JOIN conversations c ON c.id = i."conversationId"
+    WHERE i."businessId" = ${businessId}
+    ORDER BY i."createdAt" DESC LIMIT ${limit}`) as Record<string, unknown>[];
+  return rows.map((r) => ({ ...row(r), name: String(r.convName || ""), email: String(r.convEmail || "") }));
+}
+
 // The other side answers: accept, propose another time, or (either side) cancel.
 export async function answerInterview(
   iv: Interview,

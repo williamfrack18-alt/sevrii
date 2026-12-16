@@ -178,6 +178,15 @@ export function ChatLink({ service, className, children }: { service?: string; c
   );
 }
 
+// Opens the chat's video call picker (the chat listens for "sevrii:video").
+export function VideoLink({ className, children, now = false }: { className?: string; children: React.ReactNode; now?: boolean }) {
+  return (
+    <button type="button" className={className} onClick={() => window.dispatchEvent(new CustomEvent("sevrii:video", { detail: now ? "now" : "pick" }))}>
+      {children}
+    </button>
+  );
+}
+
 // Service picker + price + the chat, like the Matheus buy box: customers talk
 // to the business right here (no calls or texts needed).
 export function BuyActions({

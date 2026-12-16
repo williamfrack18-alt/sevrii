@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { InterviewView } from "@/app/interviewActions";
 
 // The video interview pieces shared by the job profile's chat (the company) and
@@ -40,6 +41,11 @@ const T = {
     notReady: "La videollamada se está activando. Inténtalo en unos minutos.",
     calendar: "Agregar al calendario",
     pickTime: "Elige una hora",
+    ringOut: "Llamando por video",
+    ringIn: "Te está llamando",
+    ringing: "Llamando… esperando que conteste",
+    answer: "Contestar",
+    hangUp: "Colgar",
   },
   en: {
     title: "Video interview",
@@ -73,8 +79,52 @@ const T = {
     notReady: "Video calls are being turned on. Try again in a few minutes.",
     calendar: "Add to calendar",
     pickTime: "Pick a time",
+    ringOut: "Video calling",
+    ringIn: "Calling you",
+    ringing: "Calling… waiting for an answer",
+    answer: "Answer",
+    hangUp: "Hang up",
   },
 };
+
+// A service page: the customer asks the business for a video call (same flow).
+const CALL = {
+  es: {
+    ...T.es,
+    title: "Videollamada",
+    pickIntro: (who: string) => `${who} recibe tu solicitud en el chat y te confirma la hora. Es aquí mismo en Sevrii: no instalas nada.`,
+    proposeIntro: "Elige otro día y hora. Le llega al cliente por correo para que la confirme.",
+    send: "Pedir videollamada",
+    now: "Llamar ahora mismo",
+    invite: "Videollamada",
+    byVideo: "en Sevrii · cara a cara",
+    yourTime: "Tu hora · unos 20 minutos",
+    cancelIv: "Cancelar videollamada",
+    join: "Entrar a la videollamada",
+    canceled: "Videollamada cancelada.",
+    over: "La videollamada ya terminó.",
+    charge: "Mandar link de pago",
+    chargeWhy: "¿Ya hablaron? Mándale el pago aquí mismo en el chat.",
+  },
+  en: {
+    ...T.en,
+    title: "Video call",
+    pickIntro: (who: string) => `${who} gets your request in the chat and confirms the time. It's right here on Sevrii: nothing to install.`,
+    proposeIntro: "Pick another day and time. The customer gets it by email to confirm it.",
+    send: "Ask for a video call",
+    now: "Call right now",
+    invite: "Video call",
+    byVideo: "on Sevrii · face to face",
+    yourTime: "Your time · about 20 minutes",
+    cancelIv: "Cancel video call",
+    join: "Join the video call",
+    canceled: "Video call canceled.",
+    over: "The video call is over.",
+    charge: "Send payment link",
+    chargeWhy: "Done talking? Send the payment right here in the chat.",
+  },
+};
+const words = (lang: "es" | "en", kind?: "job" | "service") => (kind === "service" ? CALL[lang] : { ...T[lang], charge: "", chargeWhy: "" });
 
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
@@ -87,6 +137,21 @@ export function VideoIcon({ size = 18, color = "currentColor" }: { size?: number
   );
 }
 
+// The sheets open over the whole page (not inside the chat box, which sits in
+// its own layer next to the photos).
+export function IvLayer({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
+  return createPortal(
+    <div className="iv-layer" role="dialog" aria-modal="true" aria-label={label}>
+      <button type="button" className="iv-dim" aria-label="×" onClick={onClose} />
+      <div className="iv-sheet">{children}</div>
+    </div>,
+    document.body,
+  );
+}
+
 // Day and time (in the viewer's own time zone), or right now.
 export function InterviewPicker({
   lang,
@@ -95,15 +160,19 @@ export function InterviewPicker({
   busy,
   onPick,
   onClose,
+  kind,
+  intro,
 }: {
   lang: "es" | "en";
+  kind?: "job" | "service";
+  intro?: string;
   who: string;
   mode: "invite" | "propose";
   busy: boolean;
   onPick: (startsAt: string | null) => void;
   onClose: () => void;
 }) {
-  const t = T[lang];
+  const t = words(lang, kind);
   const loc = lang === "es" ? "es-US" : "en-US";
   const days = useMemo(() => {
     const out: Date[] = [];
@@ -124,16 +193,14 @@ export function InterviewPicker({
   const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit" });
 
   return (
-    <div className="iv-layer" role="dialog" aria-modal="true" aria-label={t.title}>
-      <button type="button" className="iv-dim" aria-label={t.cancel} onClick={onClose} />
-      <div className="iv-sheet">
+    <IvLayer label={t.title} onClose={onClose}>
         <div className="iv-sheet-head">
           <h3>{t.title}</h3>
           <button type="button" className="iv-x" onClick={onClose} aria-label={t.cancel}>
             ×
           </button>
         </div>
-        <p className="iv-intro">{mode === "invite" ? t.pickIntro(who) : t.proposeIntro}</p>
+        <p className="iv-intro">{intro || (mode === "invite" ? t.pickIntro(who) : t.proposeIntro)}</p>
         <div className="iv-lbl">{t.day}</div>
         <div className="iv-chips">
           {days.map((d, i) => (
@@ -158,8 +225,7 @@ export function InterviewPicker({
             {t.now}
           </button>
         )}
-      </div>
-    </div>
+    </IvLayer>
   );
 }
 
@@ -173,27 +239,46 @@ export function InterviewCard({
   who,
   run,
   calendar,
+  onCharge,
+  onReady,
 }: {
   lang: "es" | "en";
   side: "employer" | "candidate";
   who: string;
   run: (act?: Act, startsAt?: string | null) => Promise<InterviewView | null>;
   calendar?: () => Promise<string>;
+  // Service page, owner side: after the call, open the chat's payment link form.
+  onCharge?: () => void;
+  // Called once the card has loaded (the chat scrolls down to show it whole).
+  onReady?: () => void;
 }) {
-  const t = T[lang];
+  const [kind, setKind] = useState<"job" | "service" | undefined>(undefined);
+  const t = words(lang, kind);
   const loc = lang === "es" ? "es-US" : "en-US";
   const [iv, setIv] = useState<InterviewView | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [, tick] = useState(0);
+  // While a "right now" call rings, check every few seconds (it's answered fast).
+  const fast = useRef(false);
+  fast.current = Boolean(iv && !iv.startsAt && iv.status === "proposed");
 
   useEffect(() => {
     let alive = true;
-    const load = () => run().then((v) => alive && v && setIv(v)).catch(() => {});
-    load();
+    let n = 0;
+    const load = () => run().then((v) => alive && v && (setIv(v), setKind(v.kind))).catch(() => {});
+    run()
+      .then((v) => {
+        if (!alive || !v) return;
+        setIv(v);
+        setKind(v.kind);
+        if (onReady) requestAnimationFrame(() => onReady());
+      })
+      .catch(() => {});
     const poll = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, 20000);
+      n++;
+      if (document.visibilityState === "visible" && (fast.current || n % 5 === 0)) load();
+    }, 4000);
     const clock = setInterval(() => tick((n) => n + 1), 30000);
     return () => {
       alive = false;
@@ -207,7 +292,7 @@ export function InterviewCard({
     setBusy(true);
     try {
       const v = await run(a, startsAt);
-      if (v) setIv(v);
+      if (v) (setIv(v), setKind(v.kind));
       setPicking(false);
     } finally {
       setBusy(false);
@@ -225,15 +310,17 @@ export function InterviewCard({
     ? new Date(iv.startsAt).toLocaleString(loc, { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/^\w/, (c) => c.toUpperCase())
     : t.rightNow;
   const open = iv.status === "accepted" && Date.now() >= iv.opensAt;
+  // A "right now" call still ringing.
+  const ringing = iv.status === "proposed" && !iv.startsAt;
 
   return (
-    <div className={`iv-card ${live ? "" : "iv-off"}`}>
+    <div className={`iv-card ${live ? "" : "iv-off"} ${ringing ? "iv-ring" : ""}`}>
       <div className="iv-card-head">
         <span className="iv-ico">
           <VideoIcon size={18} color="#3ddc84" />
         </span>
         <span>
-          <b>{t.invite}</b>
+          <b>{ringing ? (iv.mine ? t.ringOut : t.ringIn) : t.invite}</b>
           <small>{t.byVideo}</small>
         </span>
       </div>
@@ -244,9 +331,9 @@ export function InterviewCard({
         {iv.status === "proposed" && !iv.mine && (
           <div className="iv-btns">
             <button type="button" className="iv-ok" disabled={busy} onClick={() => act("accept")}>
-              {side === "candidate" ? t.accept : t.confirm}
+              {ringing ? t.answer : side === "candidate" ? t.accept : t.confirm}
             </button>
-            {side === "candidate" ? (
+            {side === "candidate" && !ringing ? (
               <button type="button" className="iv-no" disabled={busy} onClick={() => setPicking(true)}>
                 {t.other}
               </button>
@@ -259,9 +346,9 @@ export function InterviewCard({
         )}
         {iv.status === "proposed" && iv.mine && (
           <div className="iv-wait">
-            <span>{t.waiting}</span>
+            <span className={ringing ? "iv-dots" : ""}>{ringing ? t.ringing : t.waiting}</span>
             <button type="button" className="iv-link" disabled={busy} onClick={() => act("cancel")}>
-              {t.cancelIv}
+              {ringing ? t.hangUp : t.cancelIv}
             </button>
           </div>
         )}
@@ -294,8 +381,16 @@ export function InterviewCard({
           </>
         )}
         {!live && <p className="iv-note">{t[iv.status as "declined" | "canceled" | "expired" | "over"]}</p>}
+        {side === "candidate" && iv.kind === "service" && iv.done && onCharge && (
+          <div className="iv-charge">
+            <p>{t.chargeWhy}</p>
+            <button type="button" className="iv-ok" onClick={onCharge}>
+              {t.charge}
+            </button>
+          </div>
+        )}
       </div>
-      {picking && <InterviewPicker lang={lang} who={who} mode="propose" busy={busy} onPick={(s) => act("propose", s)} onClose={() => setPicking(false)} />}
+      {picking && <InterviewPicker lang={lang} kind={iv.kind} who={who} mode="propose" busy={busy} onPick={(s) => act("propose", s)} onClose={() => setPicking(false)} />}
     </div>
   );
 }

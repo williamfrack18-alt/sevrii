@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cachedView, loadView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
 import Dictate from "./Dictate";
-import { InterviewCard } from "@/components/InterviewParts";
-import { candidateCalendarAction, candidateInterviewAction } from "@/app/interviewActions";
+import { InterviewCard, InterviewPicker, VideoIcon } from "@/components/InterviewParts";
+import { candidateCalendarAction, candidateInterviewAction, ownerCallAction } from "@/app/interviewActions";
 import {
   listInboxAction,
   openInboxConversationAction,
@@ -176,14 +176,19 @@ function when(iso: string, lang: "es" | "en") {
   return d.toLocaleString(lang === "es" ? "es-US" : "en-US", today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" });
 }
 
-export default function ChatsView({ businessId, published, onStore }: { businessId: string; published: boolean; onStore: () => void }) {
+export default function ChatsView({ businessId, published, onStore, calls = false }: { businessId: string; published: boolean; onStore: () => void; calls?: boolean }) {
   const lang = useLang();
   const t = TEXT[lang];
+  // Service pages: the owner can video call the customer (now) or invite them for a time.
+  const [calling, setCalling] = useState(false);
+  const [callBusy, setCallBusy] = useState(false);
   const [list, setList] = useState<InboxConversation[] | null>(() => cachedView<InboxConversation[]>(`chats:${businessId}`));
   const [openId, setOpenId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return new URLSearchParams(window.location.search).get("c");
   });
+  // Opened from Videollamadas → "Mandar link de pago": the charge form starts open.
+  const payOnOpen = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("pay") === "1");
   const [filter, setFilter] = useState<"all" | "needs" | "unread">("all");
   const [q, setQ] = useState("");
   const [showAlerts, setShowAlerts] = useState(false);
@@ -268,6 +273,10 @@ export default function ChatsView({ businessId, published, onStore }: { business
   useEffect(() => {
     setPay(null);
     if (!openId) return;
+    if (payOnOpen.current) {
+      payOnOpen.current = false;
+      setPay({ title: "", amount: "", busy: false, error: "", url: "", aff: false, copied: false });
+    }
     setMsgs([]);
     lastSeq.current = 0;
     load(openId, true);
@@ -523,6 +532,11 @@ export default function ChatsView({ businessId, published, onStore }: { business
                       {t.resolve}
                     </button>
                   )}
+                  {calls && (
+                    <button type="button" onClick={() => setCalling(true)} className="pearl-btn hidden md:inline-flex items-center gap-1.5">
+                      <VideoIcon size={15} /> {lang === "es" ? "Videollamada" : "Video call"}
+                    </button>
+                  )}
                   <button type="button" onClick={() => setPay((p) => (p ? null : { title: "", amount: "", busy: false, error: "", url: "", aff: false, copied: false }))} className={`pearl-btn hidden md:inline-flex ${pay ? "dark" : ""}`}>
                     {t.charge}
                   </button>
@@ -544,10 +558,44 @@ export default function ChatsView({ businessId, published, onStore }: { business
                       {t.resolve}
                     </button>
                   )}
+                  {calls && (
+                    <button type="button" onClick={() => setCalling(true)} className="pearl-btn shrink-0 whitespace-nowrap inline-flex items-center gap-1.5">
+                      <VideoIcon size={15} /> {lang === "es" ? "Videollamada" : "Video call"}
+                    </button>
+                  )}
                   <button type="button" onClick={() => setPay((p) => (p ? null : { title: "", amount: "", busy: false, error: "", url: "", aff: false, copied: false }))} className={`pearl-btn shrink-0 whitespace-nowrap ${pay ? "dark" : ""}`}>
                     {t.charge}
                   </button>
                 </div>
+                {calling && openId && (
+                  <InterviewPicker
+                    lang={lang === "en" ? "en" : "es"}
+                    kind="service"
+                    who={current.name || t.visitor}
+                    mode="invite"
+                    busy={callBusy}
+                    intro={
+                      lang === "en"
+                        ? `${current.name || "Your customer"} gets it in the chat${current.email ? " and by email" : ""}. It happens right here on Sevrii: nothing to install.`
+                        : `${current.name || "Tu cliente"} lo recibe en el chat${current.email ? " y por correo" : ""}. Es aquí mismo en Sevrii: nadie instala nada.`
+                    }
+                    onClose={() => setCalling(false)}
+                    onPick={async (startsAt) => {
+                      const id = openId;
+                      setCallBusy(true);
+                      try {
+                        const r = await ownerCallAction({ conversationId: id, startsAt });
+                        if (r.ok) {
+                          setCalling(false);
+                          if (openRef.current === id) await load(id, true);
+                          refresh();
+                        }
+                      } finally {
+                        setCallBusy(false);
+                      }
+                    }}
+                  />
+                )}
                 {current.affiliate && (
                   <div className="shrink-0 px-4 md:px-6 py-2 text-[12.5px] leading-[1.45]" style={{ borderBottom: line, background: current.affiliate.open ? "#F1FAF5" : "#FBFAF7", color: current.affiliate.open ? "#0b5130" : "#6b6b6b" }}>
                     {current.affiliate.open ? t.affLine(current.affiliate.code, current.affiliate.percent) : t.affOld(current.affiliate.code)}
@@ -575,6 +623,8 @@ export default function ChatsView({ businessId, published, onStore }: { business
                               who={current.name || t.visitor}
                               run={(act, startsAt) => candidateInterviewAction({ id: /\[\[iv:([A-Za-z0-9_-]{6,40})\]\]/.exec(m.content)![1], act, startsAt })}
                               calendar={() => candidateCalendarAction(/\[\[iv:([A-Za-z0-9_-]{6,40})\]\]/.exec(m.content)![1])}
+                              onCharge={() => setPay((p) => p || { title: "", amount: "", busy: false, error: "", url: "", aff: false, copied: false })}
+                              onReady={() => threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight })}
                             />
                           ) : (
                           <div

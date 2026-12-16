@@ -47,7 +47,7 @@ export default function StoreView({
 }: {
   tab?: "edit" | "preview";
   /** Store's other tabs (Conversaciones, Estadísticas, Clientes): shown next to Editar and Vista previa. */
-  onSection?: (view: "chats" | "stats" | "customers") => void;
+  onSection?: (view: "chats" | "calls" | "stats" | "customers") => void;
   unreadChats?: number;
   onTab?: (tab: "edit" | "preview") => void;
   onMarketing?: () => void;

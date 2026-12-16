@@ -10,9 +10,10 @@ import { siteUrl } from "@/lib/billing";
 import { emailReady, sendEmail, simpleEmail } from "@/lib/email";
 import { notifyUser } from "@/lib/notify";
 import { pushToUser } from "@/lib/push";
-import { answerInterview, createInterview, dailyReady, effectiveStatus, getInterview, roomWindow, type Interview, type InterviewSide } from "@/lib/interviews";
+import { answerInterview, createInterview, dailyReady, effectiveStatus, getInterview, listInterviews, roomWindow, type Interview, type InterviewSide } from "@/lib/interviews";
 
-// Video interviews in a Sevrii Work chat (lib/interviews.ts). The company is
+// Video interviews in a Sevrii Work chat, and video calls on a service page
+// (lib/interviews.ts, same flow). The company (or the customer) is
 // the chat's visitor (signed in with their email); the person looking for work
 // is the profile's owner.
 
@@ -24,12 +25,17 @@ export type InterviewView = {
   joinUrl: string | null;
   opensAt: number;
   videoReady: boolean;
+  // "service": a customer's video call with a business (same flow, other words).
+  kind: "job" | "service";
+  // The call already happened (its time passed after being accepted): the owner
+  // of a service page can send the payment link.
+  done: boolean;
 };
 
 const hashToken = (t: string) => createHash("sha256").update(`sevrii-chat:${t}`).digest("hex");
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-function view(iv: Interview, side: InterviewSide): InterviewView {
+function view(iv: Interview, side: InterviewSide, kind: "job" | "service" = "job"): InterviewView {
   const status = effectiveStatus(iv);
   const join = side === "employer" ? `/entrevista/${iv.id}?k=${iv.visitorKey}` : `/entrevista/${iv.id}`;
   return {
@@ -40,6 +46,8 @@ function view(iv: Interview, side: InterviewSide): InterviewView {
     joinUrl: status === "accepted" ? join : null,
     opensAt: roomWindow(iv).opens,
     videoReady: dailyReady(),
+    kind,
+    done: (status === "accepted" || status === "over") && Date.now() >= roomWindow(iv).opens + 10 * 60 * 1000 + 5 * 60 * 1000,
   };
 }
 
@@ -66,17 +74,27 @@ function calendarLink(iv: Interview, title: string, link: string): string {
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${f(s)}/${f(s + 30 * 60 * 1000)}&details=${encodeURIComponent(link)}`;
 }
 
-// ---------- The company (visitor of the job profile) ----------
+// The words change with the page: a job profile has interviews, a service page video calls.
+const kindOf = (b: BusinessRow): "job" | "service" => (b.site.kind === "job" ? "job" : "service");
+const W = (b: BusinessRow, es: boolean) =>
+  kindOf(b) === "job"
+    ? { the: es ? "la entrevista por video" : "the video interview", noun: es ? "entrevista" : "interview", invite: es ? "Invitación a entrevista por video" : "Video interview invitation" }
+    : { the: es ? "la videollamada" : "the video call", noun: es ? "videollamada" : "video call", invite: es ? "Solicitud de videollamada" : "Video call request" };
 
-async function employerContext(slug: string, token: string): Promise<{ b: BusinessRow; conv: ConversationRow; name: string } | null> {
+// ---------- The company (visitor of the job profile) or the customer (service page) ----------
+
+// The chat's own token proves it's this visitor's chat (answering or joining a
+// call needs nothing else); asking for a new one also needs them signed in.
+async function employerContext(slug: string, token: string, needSignIn = false): Promise<{ b: BusinessRow; conv: ConversationRow; name: string } | null> {
   const b = await getBusinessBySlug(clean(slug, 80));
-  if (!b || b.site.kind !== "job" || !b.site.chat) return null;
+  if (!b || !b.site.chat) return null;
   const c = await currentCustomer().catch(() => null);
   const t = clean(token, 100);
-  if (!c || !t) return null;
+  if (!t || (needSignIn && !c)) return null;
   const conv = await getConversationByToken(b.id, hashToken(t));
   if (!conv) return null;
-  return { b, conv, name: conv.name || c.name || c.email.split("@")[0] };
+  const es = b.site.lang !== "en";
+  return { b, conv, name: conv.name || c?.name || c?.email.split("@")[0] || (es ? "Un cliente" : "A customer") };
 }
 
 export async function requestInterviewAction(input: { slug: string; token: string; startsAt: string | null }): Promise<{ ok: boolean; token?: string; error?: "signin" | "time" | "rate" }> {
@@ -85,24 +103,39 @@ export async function requestInterviewAction(input: { slug: string; token: strin
   if (!token) {
     const b = await getBusinessBySlug(clean(input.slug, 80));
     const c = await currentCustomer().catch(() => null);
-    if (!b || b.site.kind !== "job" || !b.site.chat || !c) return { ok: false, error: "signin" };
+    if (!b || !b.site.chat || !c) return { ok: false, error: "signin" };
     if (!(await allow(`vchat:new:${await clientIp()}`, 6, 60 * 60))) return { ok: false, error: "rate" };
     token = randomBytes(24).toString("hex");
     const conv = await createConversation(b.id, hashToken(token));
     await updateConversation(conv.id, { email: c.email, name: c.name || undefined });
   }
-  const ctx = await employerContext(input.slug, token);
+  const ctx = await employerContext(input.slug, token, true);
   if (!ctx) return { ok: false, error: "signin" };
   const startsAt = cleanStart(input.startsAt);
   if (startsAt === false) return { ok: false, error: "time" };
   if (!(await allow(`iv:req:${ctx.conv.id}`, 8, 24 * 60 * 60))) return { ok: false, error: "rate" };
   const { b, conv, name } = ctx;
+  // A customer who chatted before signing in: their email now reaches the conversation.
+  if (!conv.email) {
+    const c = await currentCustomer().catch(() => null);
+    if (c) await updateConversation(conv.id, { email: c.email, name: conv.name || c.name || undefined });
+  }
   const iv = await createInterview({ businessId: b.id, conversationId: conv.id, startsAt, by: "employer" });
   const es = b.site.lang !== "en";
-  await addConvMessage(conv.id, "visitor", `🎥 ${es ? "Invitación a entrevista por video" : "Video interview invitation"} [[iv:${iv.id}]]`);
-  after(() => tellCandidate(b, iv, es ? `${name} te invitó a una entrevista por video` : `${name} invited you to a video interview`, es
-    ? `Quiere hacerte una entrevista por video ${when(startsAt, true)}. Ábrela en tus Conversaciones para aceptarla o proponer otra hora.`
-    : `They'd like a video interview ${when(startsAt, false)}. Open it in your Conversations to accept it or suggest another time.`));
+  const w = W(b, es);
+  await addConvMessage(conv.id, "visitor", `🎥 ${w.invite} [[iv:${iv.id}]]`);
+  const job = kindOf(b) === "job";
+  after(() => tellCandidate(b, iv, job ? (es ? `${name} te invitó a una entrevista por video` : `${name} invited you to a video interview`) : !startsAt ? (es ? `📹 ${name} te está llamando por video` : `📹 ${name} is calling you by video`) : es ? `${name} pidió una videollamada` : `${name} asked for a video call`, job
+    ? es
+      ? `Quiere hacerte una entrevista por video ${when(startsAt, true)}. Ábrela en tus Conversaciones para aceptarla o proponer otra hora.`
+      : `They'd like a video interview ${when(startsAt, false)}. Open it in your Conversations to accept it or suggest another time.`
+    : !startsAt
+      ? es
+        ? "Quiere hablar contigo ahora mismo. Contesta en Store → Videollamadas o en Conversaciones."
+        : "They want to talk right now. Answer in Store → Video calls or in Conversations."
+      : es
+        ? `Quiere hablar contigo por videollamada ${when(startsAt, true)}. Ábrela en Store → Videollamadas para aceptarla o proponer otra hora.`
+        : `They'd like a video call ${when(startsAt, false)}. Open it in Store → Video calls to accept it or suggest another time.`));
   return { ok: true, token };
 }
 
@@ -112,26 +145,28 @@ export async function employerInterviewAction(input: { slug: string; token: stri
   let iv = await getInterview(clean(input.id, 40));
   if (!iv || iv.conversationId !== ctx.conv.id) return null;
   if (input.act) {
-    if (!(await allow(`iv:act:${iv.id}`, 30, 60 * 60))) return view(iv, "employer");
+    if (!(await allow(`iv:act:${iv.id}`, 30, 60 * 60))) return view(iv, "employer", kindOf(ctx.b));
     const done = await answerInterview(iv, "employer", input.act);
     if (done) {
       iv = done;
       const es = ctx.b.site.lang !== "en";
+      const w = W(ctx.b, es);
       const ok = input.act === "accept";
-      await addConvMessage(ctx.conv.id, "visitor", ok ? (es ? "✅ Confirmé la entrevista por video." : "✅ I confirmed the video interview.") : es ? "Cancelé la entrevista por video." : "I canceled the video interview.");
+      await addConvMessage(ctx.conv.id, "visitor", ok ? (es ? `✅ Confirmé ${w.the}.` : `✅ I confirmed ${w.the}.`) : es ? `Cancelé ${w.the}.` : `I canceled ${w.the}.`);
       const fin = done;
-      after(() => tellCandidate(ctx.b, fin, ok ? (es ? `${ctx.name} confirmó tu entrevista` : `${ctx.name} confirmed your interview`) : es ? `${ctx.name} canceló la entrevista` : `${ctx.name} canceled the interview`, ok
-        ? es ? `La entrevista por video es ${when(fin.startsAt, true)}. Entra desde la invitación en tus Conversaciones.` : `The video interview is ${when(fin.startsAt, false)}. Join from the invitation in your Conversations.`
-        : es ? "La entrevista por video quedó cancelada." : "The video interview was canceled."));
+      after(() => tellCandidate(ctx.b, fin, ok ? (es ? `${ctx.name} confirmó ${w.the}` : `${ctx.name} confirmed ${w.the}`) : es ? `${ctx.name} canceló ${w.the}` : `${ctx.name} canceled ${w.the}`, ok
+        ? es ? `${w.the.replace(/^l/, "L")} es ${when(fin.startsAt, true)}. Entra desde la invitación en tus Conversaciones.` : `${w.the.replace(/^t/, "T")} is ${when(fin.startsAt, false)}. Join from the invitation in your Conversations.`
+        : es ? `${w.the.replace(/^l/, "L")} quedó cancelada.` : `${w.the.replace(/^t/, "T")} was canceled.`));
     }
   }
-  return view(iv, "employer");
+  return view(iv, "employer", kindOf(ctx.b));
 }
 
 async function tellCandidate(b: BusinessRow, iv: Interview, title: string, body: string): Promise<void> {
   try {
-    await notifyUser(b.userId, { kind: "interview", title, body, link: "/dashboard?view=chats", email: true });
-    await pushToUser(b.userId, { title, body, url: "/dashboard?view=chats", tag: `iv-${iv.id}` });
+    const link = b.site.kind === "job" ? "/dashboard?view=chats" : "/dashboard?view=calls";
+    await notifyUser(b.userId, { kind: "interview", title, body, link, email: true });
+    await pushToUser(b.userId, { title, body, url: link, tag: `iv-${iv.id}` });
   } catch (err) {
     console.error("[interview] notify candidate", (err as Error)?.message);
   }
@@ -155,67 +190,85 @@ export async function candidateInterviewAction(input: { id: string; act?: "accep
   if (!ctx) return null;
   let iv = ctx.iv;
   if (input.act) {
-    if (!(await allow(`iv:act:${iv.id}`, 30, 60 * 60))) return view(iv, "candidate");
+    if (!(await allow(`iv:act:${iv.id}`, 30, 60 * 60))) return view(iv, "candidate", kindOf(ctx.b));
     let startsAt: string | null = null;
     if (input.act === "propose") {
       const s = cleanStart(input.startsAt);
-      if (!s) return view(iv, "candidate");
+      if (!s) return view(iv, "candidate", kindOf(ctx.b));
       startsAt = s;
     }
     const done = await answerInterview(iv, "candidate", input.act, startsAt);
     if (done) {
       iv = done;
       const es = ctx.b.site.lang !== "en";
+      const w = W(ctx.b, es);
       const msg =
         input.act === "accept"
-          ? es ? "✅ Acepté la entrevista por video." : "✅ I accepted the video interview."
+          ? es ? `✅ Acepté ${w.the}.` : `✅ I accepted ${w.the}.`
           : input.act === "propose"
-            ? es ? "🕒 Te propuse otra hora para la entrevista: mírala en la invitación." : "🕒 I suggested another time for the interview: see the invitation."
+            ? es ? `🕒 Te propuse otra hora para la ${w.noun}: mírala en la invitación.` : `🕒 I suggested another time for the ${w.noun}: see the invitation.`
             : es ? "No puedo en esa hora. Escríbeme y buscamos otra." : "I can't make that time. Message me and we'll find another.";
       await addConvMessage(ctx.conv.id, "owner", msg);
       const fin = done;
       after(() => tellEmployer(ctx.b, ctx.conv, fin, input.act!));
     }
   }
-  return view(iv, "candidate");
+  return view(iv, "candidate", kindOf(ctx.b));
 }
 
 // The company hears by email (the address they signed in with).
-async function tellEmployer(b: BusinessRow, conv: ConversationRow, iv: Interview, act: "accept" | "propose" | "cancel"): Promise<void> {
+async function tellEmployer(b: BusinessRow, conv: ConversationRow, iv: Interview, act: "accept" | "propose" | "cancel" | "invite" | "ring"): Promise<void> {
   try {
     if (!conv.email || !emailReady()) return;
     const es = b.site.lang !== "en";
     const who = b.name;
+    const w = W(b, es);
+    const Up = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+    const where = kindOf(b) === "job" ? (es ? "en el chat de su perfil" : "on their profile") : es ? "en el chat de su página" : "on their page";
     const roomLink = `${siteUrl()}/entrevista/${iv.id}?k=${iv.visitorKey}`;
     const chatLink = `${siteUrl()}/site/${b.slug}`;
     const t =
-      act === "accept"
+      act === "ring"
         ? {
-            subject: es ? `${who} aceptó la entrevista por video` : `${who} accepted the video interview`,
-            intro: es ? `La entrevista por video es ${when(iv.startsAt, true)}. Entra con este botón a la hora (se abre 10 minutos antes). No hay que instalar nada.` : `The video interview is ${when(iv.startsAt, false)}. Join with this button at that time (it opens 10 minutes before). Nothing to install.`,
-            button: es ? "Entrar a la entrevista" : "Join the interview",
+            subject: es ? `${who} te está llamando por video` : `${who} is calling you by video`,
+            intro: es ? "Quiere hablar contigo ahora mismo por videollamada. Abre el chat y toca Contestar. No hay que instalar nada." : "They want to talk with you right now by video call. Open the chat and tap Answer. Nothing to install.",
+            button: es ? "Abrir el chat" : "Open the chat",
+            url: `${chatLink}?chat=1`,
+          }
+        : act === "invite"
+          ? {
+              subject: es ? `${who} te invita a una videollamada` : `${who} invites you to a video call`,
+              intro: es ? `Te propone una videollamada ${when(iv.startsAt, true)}. Ábrela en el chat para confirmarla.` : `They suggest a video call ${when(iv.startsAt, false)}. Open the chat to confirm it.`,
+              button: es ? "Abrir el chat" : "Open the chat",
+              url: `${chatLink}?chat=1`,
+            }
+          : act === "accept"
+        ? {
+            subject: es ? `${who} aceptó ${w.the}` : `${who} accepted ${w.the}`,
+            intro: es ? `${Up(w.the)} es ${when(iv.startsAt, true)}. Entra con este botón a la hora (se abre 10 minutos antes). No hay que instalar nada.` : `${Up(w.the)} is ${when(iv.startsAt, false)}. Join with this button at that time (it opens 10 minutes before). Nothing to install.`,
+            button: es ? `Entrar a la ${w.noun}` : `Join the ${w.noun}`,
             url: roomLink,
           }
         : act === "propose"
           ? {
-              subject: es ? `${who} propuso otra hora para la entrevista` : `${who} suggested another time for the interview`,
-              intro: es ? `Propone hacer la entrevista por video ${when(iv.startsAt, true)}. Ábrela en el chat de su perfil para confirmarla.` : `They suggest the video interview ${when(iv.startsAt, false)}. Open the chat on their profile to confirm it.`,
+              subject: es ? `${who} propuso otra hora para la ${w.noun}` : `${who} suggested another time for the ${w.noun}`,
+              intro: es ? `Propone hacer ${w.the} ${when(iv.startsAt, true)}. Ábrela ${where} para confirmarla.` : `They suggest ${w.the} ${when(iv.startsAt, false)}. Open the chat ${where} to confirm it.`,
               button: es ? "Abrir el chat" : "Open the chat",
               url: chatLink,
             }
           : {
               subject: es ? `${who} no puede en esa hora` : `${who} can't make that time`,
-              intro: es ? "No puede hacer la entrevista en esa hora. Escríbele en el chat de su perfil para buscar otra." : "They can't do the interview at that time. Message them on their profile to find another.",
+              intro: es ? `No puede hacer la ${w.noun} en esa hora. Escríbele ${where} para buscar otra.` : `They can't do the ${w.noun} at that time. Message them ${where} to find another.`,
               button: es ? "Abrir el chat" : "Open the chat",
               url: chatLink,
             };
-    const cal = act === "accept" ? calendarLink(iv, es ? `Entrevista por video con ${who} (Sevrii)` : `Video interview with ${who} (Sevrii)`, roomLink) : "";
+    const cal = act === "accept" ? calendarLink(iv, es ? `${Up(w.noun)}${kindOf(b) === "job" ? " por video" : ""} con ${who} (Sevrii)` : `${Up(w.noun)} with ${who} (Sevrii)`, roomLink) : "";
     const { html, text } = simpleEmail({
       title: t.subject,
       intro: t.intro,
       button: t.button,
       url: t.url,
-      outro: cal ? `${es ? "Guárdala en tu calendario" : "Save it to your calendar"}: ${cal}` : es ? "Sevrii · Entrevistas por video" : "Sevrii · Video interviews",
+      outro: cal ? `${es ? "Guárdala en tu calendario" : "Save it to your calendar"}: ${cal}` : kindOf(b) === "job" ? (es ? "Sevrii · Entrevistas por video" : "Sevrii · Video interviews") : es ? "Sevrii · Videollamadas" : "Sevrii · Video calls",
     });
     await sendEmail(conv.email, t.subject, html, text);
   } catch (err) {
@@ -229,5 +282,46 @@ export async function candidateCalendarAction(id: string): Promise<string> {
   if (!ctx || ctx.iv.status !== "accepted") return "";
   const owner = await getUserById(ctx.b.userId);
   const es = (owner?.lang || ctx.b.site.lang) !== "en";
-  return calendarLink(ctx.iv, es ? `Entrevista por video (${ctx.conv.name || "Sevrii"})` : `Video interview (${ctx.conv.name || "Sevrii"})`, `${siteUrl()}/entrevista/${ctx.iv.id}`);
+  const job = kindOf(ctx.b) === "job";
+  return calendarLink(ctx.iv, job ? (es ? `Entrevista por video (${ctx.conv.name || "Sevrii"})` : `Video interview (${ctx.conv.name || "Sevrii"})`) : es ? `Videollamada con ${ctx.conv.name || "un cliente"} (Sevrii)` : `Video call with ${ctx.conv.name || "a customer"} (Sevrii)`, `${siteUrl()}/entrevista/${ctx.iv.id}`);
+}
+
+// ---------- The owner starts a call (service pages) ----------
+
+// From Conversaciones: call the customer right now, or invite them for a day and time.
+export async function ownerCallAction(input: { conversationId: string; startsAt: string | null }): Promise<{ ok: boolean; id?: string; error?: "rate" | "time" }> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false };
+  const convId = clean(input.conversationId, 60);
+  const owned = await ownedBusinessForConversation(user.id, convId);
+  if (!owned) return { ok: false };
+  const { b, conv } = owned;
+  const startsAt = cleanStart(input.startsAt);
+  if (startsAt === false) return { ok: false, error: "time" };
+  if (!(await allow(`iv:own:${conv.id}`, 8, 24 * 60 * 60))) return { ok: false, error: "rate" };
+  const iv = await createInterview({ businessId: b.id, conversationId: conv.id, startsAt, by: "candidate" });
+  const es = b.site.lang !== "en";
+  await addConvMessage(conv.id, "owner", `🎥 ${startsAt ? (es ? "Te invito a una videollamada" : "Video call invitation") : es ? "Te estoy llamando por video" : "I'm calling you by video"} [[iv:${iv.id}]]`);
+  after(() => tellEmployer(b, conv, iv, startsAt ? "invite" : "ring"));
+  return { ok: true, id: iv.id };
+}
+
+async function ownedBusinessForConversation(userId: string, convId: string): Promise<{ b: BusinessRow; conv: ConversationRow } | null> {
+  const user = await getCurrentUser();
+  const b = user && user.id === userId ? user.business : null;
+  if (!b) return null;
+  const conv = await getConversationForBusiness(b.id, convId);
+  return conv ? { b, conv } : null;
+}
+
+export type CallItem = { id: string; conversationId: string; name: string; email: string; view: InterviewView };
+
+// Store → Videollamadas: every call of this page.
+export async function listCallsAction(businessId: string): Promise<CallItem[]> {
+  const user = await getCurrentUser();
+  if (!user) return [];
+  const b = await getBusinessById(clean(businessId, 60));
+  if (!b || b.userId !== user.id) return [];
+  const list = await listInterviews(b.id);
+  return list.map((iv) => ({ id: iv.id, conversationId: iv.conversationId, name: iv.name, email: iv.email, view: view(iv, "candidate", kindOf(b)) }));
 }

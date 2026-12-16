@@ -58,6 +58,12 @@ export const ICONS: Record<DashboardView, React.JSX.Element> = {
       <path d="M14 6l4 4" />
     </>
   ),
+  calls: (
+    <>
+      <rect x="3" y="6" width="13" height="12" rx="2.5" />
+      <path d="M16 10l5-3v10l-5-3" />
+    </>
+  ),
   chats: (
     <>
       <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z" />

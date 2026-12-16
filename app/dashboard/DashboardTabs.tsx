@@ -34,6 +34,7 @@ import { unreadNoticesAction } from "@/app/noticeActions";
 import { missingPayLinksAction } from "@/app/paymentsActions";
 import NoticesView, { BellIcon } from "./NoticesView";
 import { StoreTabs, MarketingTabs, STORE_TABS, type StoreTab } from "./SectionTabs";
+import CallsView from "./CallsView";
 import { BRAND_BTN } from "@/lib/panel";
 import { projectLabel } from "@/lib/site";
 
@@ -650,13 +651,27 @@ export default function DashboardTabs({
           />
         )}
         {/* Store's tabs on top of Conversaciones, Estadísticas and Clientes (Editar and Vista previa draw their own). */}
-        {(view === "chats" || view === "stats" || view === "customers") && (
+        {(view === "chats" || view === "calls" || view === "stats" || view === "customers") && (
           <div className="store-tabs-bar">
             <StoreTabs active={view as StoreTab} lang={lang === "en" ? "en" : "es"} unreadChats={unreadChats} onGo={setView} />
           </div>
         )}
         {view === "chats" && (
-          <ChatsView businessId={currentBusiness.id} published={currentBusiness.published} onStore={() => setView("store")} />
+          <ChatsView businessId={currentBusiness.id} published={currentBusiness.published} onStore={() => setView("store")} calls={!isWork} />
+        )}
+        {view === "calls" && (
+          <CallsView
+            key={currentBusiness.id}
+            businessId={currentBusiness.id}
+            lang={lang === "en" ? "en" : "es"}
+            job={isWork}
+            onStore={() => setView("store")}
+            onOpenChat={(id, pay) => {
+              setView("chats");
+              // Conversaciones opens this chat (it reads ?c= when it starts), with the charge form if asked.
+              window.history.replaceState(null, "", `/dashboard?view=chats&c=${encodeURIComponent(id)}${pay ? "&pay=1" : ""}`);
+            }}
+          />
         )}
         {view === "stats" && <StatsView key={currentBusiness.id} businessId={currentBusiness.id} lang={lang} />}
         {view === "customers" && (

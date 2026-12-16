@@ -380,6 +380,16 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   .ui-pay .amt{font-size:26px;font-weight:600;letter-spacing:-.01em;margin-bottom:14px;}
   .ui-pay .pay{display:flex;align-items:center;justify-content:center;height:38px;border-radius:9999px;background:#122118;color:#fff;font-size:12px;font-weight:600;}
   .ui-pay .url{font-size:10px;color:#9A968A;text-align:center;margin-top:8px;}
+  .ui-vc{left:6%;bottom:28px;width:min(290px,86%);background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 30px 70px -20px rgba(0,0,0,.7);}
+  .ui-vc .hd{display:flex;align-items:center;gap:9px;padding:11px 13px;background:linear-gradient(135deg,#12432a,#0b2918);color:#fff;}
+  .ui-vc .ic{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#3ddc84;}
+  .ui-vc .nm{font-size:12.5px;font-weight:700;}
+  .ui-vc .st{font-size:10px;opacity:.85;}
+  .ui-vc .bd{padding:13px 14px 14px;}
+  .ui-vc .when{font-size:16px;font-weight:700;letter-spacing:-.01em;}
+  .ui-vc .sub{font-size:11px;color:#6E7268;margin:3px 0 11px;}
+  .ui-vc .join{display:flex;align-items:center;justify-content:center;gap:7px;height:38px;border-radius:9999px;background:#16a34a;color:#fff;font-size:12px;font-weight:600;}
+  @media (max-width: 900px){ .ui-vc{left:5%;right:5%;width:auto;bottom:22px;} }
   .ui-toast{right:8%;top:28px;display:flex;align-items:center;gap:8px;background:#fff;border-radius:9999px;padding:8px 14px 8px 8px;font-size:12px;font-weight:600;box-shadow:0 14px 30px -10px rgba(0,0,0,.5);}
   .ui-toast b{width:22px;height:22px;border-radius:50%;background:#3ddc84;color:#04150c;display:flex;align-items:center;justify-content:center;font-size:12px;}
 
@@ -788,10 +798,11 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
       <a href="#cerebro" data-pillar="cerebro"><span>00</span>Brain</a>
       <a href="#store" data-pillar="store"><span>01</span>Store</a>
       <a href="#chats" data-pillar="chats"><span>02</span>Chats</a>
-      <a href="#payments" data-pillar="payments"><span>03</span>Payments</a>
-      <a href="#capital" data-pillar="capital"><span>04</span>Capital</a>
-      <a href="#afiliados" data-pillar="afiliados"><span>05</span>Affiliates</a>
-      <a href="#marketing" data-pillar="marketing"><span>06</span>Marketing</a>
+      <a href="#videollamadas" data-pillar="videollamadas"><span>03</span>Video calls</a>
+      <a href="#payments" data-pillar="payments"><span>04</span>Payments</a>
+      <a href="#capital" data-pillar="capital"><span>05</span>Capital</a>
+      <a href="#afiliados" data-pillar="afiliados"><span>06</span>Affiliates</a>
+      <a href="#marketing" data-pillar="marketing"><span>07</span>Marketing</a>
     </div>
   </nav>
 
@@ -889,11 +900,40 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
     </div>
   </section>
 
-  <!-- 04. Payments -->
-  <section class="s-pillar is-glow flip" id="payments">
+  <!-- Videollamadas -->
+  <section class="s-pillar is-glow flip" id="videollamadas">
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">03 · Payments</div>
+        <div class="n">03 · Video calls <span class="s-tag">New</span></div>
+        <h2 class="s-h2">Meet face to face, without leaving Sevrii.</h2>
+        <p class="s-lead">Your customers ask for a video call from the chat on your page. You accept it, you talk by video right here and, when you finish, you send the payment link in the same chat.</p>
+        <ul class="s-points">
+          <li><b>They call now or schedule</b><span>From the chat on your page: a video call right away, or the day and time your customer picks. You get the notice and the email.</span></li>
+          <li><b>Nothing to install</b><span>The call happens inside Sevrii, on the phone or the computer. Private and secure.</span></li>
+          <li><b>All in one tab</b><span>In Store → Video calls you answer, suggest another time or join. You can also call from Conversations.</span></li>
+          <li><b>Close the sale when you finish</b><span>Send the payment link in the chat and get paid protected by Sevrii.</span></li>
+        </ul>
+      </div>
+      <div class="s-media reveal">
+        <img class="s-photo" src="https://images.pexels.com/photos/12911741/pexels-photo-12911741.jpeg?auto=compress&cs=tinysrgb&w=1240" alt="Smiling woman on a video call with her customer" loading="lazy">
+        <div class="ui ui-toast"><b>✓</b>Video call confirmed</div>
+        <div class="ui ui-vc">
+          <div class="hd"><span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3"/></svg></span><span><span class="nm">Carlos Pérez</span><br><span class="st">Asked for a video call</span></span></div>
+          <div class="bd">
+            <div class="when">Thursday, 3:00 p.m.</div>
+            <div class="sub">✓ Confirmed · about 20 minutes</div>
+            <div class="join"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3"/></svg>Join the video call</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04. Payments -->
+  <section class="s-pillar is-pearl" id="payments">
+    <div class="s-wrap s-pillar-grid">
+      <div class="s-pillar-text reveal">
+        <div class="n">04 · Payments</div>
         <h2 class="s-h2">Get paid from your phone.</h2>
         <p class="s-lead">Create a payment link and charge your client from your phone or from inside Sevrii. The money goes straight to your bank.</p>
         <ul class="s-points">
@@ -920,10 +960,10 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   </section>
 
   <!-- 05. Capital -->
-  <section class="s-pillar is-pearl" id="capital"> <span id="socios"></span>
+  <section class="s-pillar is-glow flip" id="capital"> <span id="socios"></span>
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">04 · Capital <span class="s-tag">Coming soon</span></div>
+        <div class="n">05 · Capital <span class="s-tag">Coming soon</span></div>
         <h2 class="s-h2">Financing to grow.</h2>
         <p class="s-lead">We're preparing financing options with a financial partner for businesses that get paid through Sevrii. Sevrii does not lend money, and this is not an offer of credit.</p>
         <ul class="s-points">
@@ -946,10 +986,10 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   </section>
 
   <!-- 06. Affiliates -->
-  <section class="s-pillar is-glow flip" id="afiliados">
+  <section class="s-pillar is-pearl" id="afiliados">
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">05 · Affiliates</div>
+        <div class="n">06 · Affiliates</div>
         <h2 class="s-h2">Let others sell your service for you.</h2>
         <p class="s-lead">Open your service to affiliates: creators, promoters and happy customers recommend it with their link. You only pay a commission when someone buys.</p>
         <ul class="s-points">
@@ -974,10 +1014,10 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
   </section>
 
   <!-- 07. Marketing -->
-  <section class="s-pillar is-pearl" id="marketing">
+  <section class="s-pillar is-glow flip" id="marketing">
     <div class="s-wrap s-pillar-grid">
       <div class="s-pillar-text reveal">
-        <div class="n">06 · Marketing <span class="s-tag">Coming soon</span></div>
+        <div class="n">07 · Marketing <span class="s-tag">Coming soon</span></div>
         <h2 class="s-h2">The brain behind your marketing.</h2>
         <p class="s-lead">An agent analyzes your business and builds your funnel strategy. Then your agent preps the campaigns to run it.</p>
         <ul class="s-points">
@@ -1093,7 +1133,7 @@ src="https://www.facebook.com/tr?id=1606497581185286&ev=PageView&noscript=1"
       </div>
       <div>
         <h4>Platform</h4>
-        <ul><li><a href="#cerebro">Brain</a></li><li><a href="#store">Store</a></li><li><a href="#chats">Chats</a></li><li><a href="#payments">Payments</a></li><li><a href="#capital">Capital</a></li><li><a href="/en/afiliados">Affiliates</a></li><li><a href="#marketing">Marketing</a></li><li><a href="/en/agentes">Agents</a></li></ul>
+        <ul><li><a href="#cerebro">Brain</a></li><li><a href="#store">Store</a></li><li><a href="#chats">Chats</a></li><li><a href="#videollamadas">Video calls</a></li><li><a href="#payments">Payments</a></li><li><a href="#capital">Capital</a></li><li><a href="/en/afiliados">Affiliates</a></li><li><a href="#marketing">Marketing</a></li><li><a href="/en/agentes">Agents</a></li></ul>
       </div>
       <div>
         <h4>Get started</h4>

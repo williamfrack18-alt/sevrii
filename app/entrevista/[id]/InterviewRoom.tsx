@@ -47,7 +47,7 @@ function Shell({ title, sub, children }: { title: string; sub?: string; children
   );
 }
 
-export default function InterviewRoom({ lang, title, sub, url, token, back }: { lang: "es" | "en"; title: string; sub: string; url: string; token: string; back: string }) {
+export default function InterviewRoom({ lang, title, sub, url, token, back, call: isCall = false }: { lang: "es" | "en"; title: string; sub: string; url: string; token: string; back: string; call?: boolean }) {
   const es = lang === "es";
   const box = useRef<HTMLDivElement>(null);
   const call = useRef<DailyCall | null>(null);
@@ -81,7 +81,7 @@ export default function InterviewRoom({ lang, title, sub, url, token, back }: { 
     return (
       <Shell title={title} sub={sub}>
         <div className="ivr-msg">
-          <h1>{es ? "Terminó la entrevista" : "The interview is over"}</h1>
+          <h1>{isCall ? (es ? "Terminó la videollamada" : "The video call is over") : es ? "Terminó la entrevista" : "The interview is over"}</h1>
           <p>{es ? "Puedes seguir la conversación en el chat." : "You can keep talking in the chat."}</p>
           <div className="ivr-btns">
             <button type="button" className="ivr-ghost" onClick={() => window.location.reload()}>
@@ -122,7 +122,9 @@ export function InterviewWait({
   startsAt,
   opensAt,
   back,
+  call = false,
 }: {
+  call?: boolean;
   lang: "es" | "en";
   title: string;
   kind: "early" | "pending" | "closed" | "video-off" | "error" | "noaccess";
@@ -143,13 +145,14 @@ export function InterviewWait({
   const when = startsAt
     ? new Date(startsAt).toLocaleString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })
     : "";
+  const N = call ? (es ? "videollamada" : "video call") : es ? "entrevista" : "interview";
   const text = {
-    early: [es ? "La entrevista todavía no empieza" : "The interview hasn't started yet", es ? `Es el ${when} (tu hora). La sala se abre 10 minutos antes: deja esta página abierta y entra sola.` : `It's on ${when} (your time). The room opens 10 minutes before: leave this page open and it'll join by itself.`],
-    pending: [es ? "La entrevista aún no está confirmada" : "The interview isn't confirmed yet", es ? "Cuando la otra persona la acepte, podrás entrar desde aquí." : "Once the other person accepts it, you can join from here."],
-    closed: [es ? "Esta entrevista ya no está disponible" : "This interview isn't available", es ? "Se canceló, venció o ya terminó. Pueden acordar otra en el chat." : "It was canceled, expired or is over. You can set up another one in the chat."],
+    early: [es ? `La ${N} todavía no empieza` : `The ${N} hasn't started yet`, es ? `Es el ${when} (tu hora). La sala se abre 10 minutos antes: deja esta página abierta y entra sola.` : `It's on ${when} (your time). The room opens 10 minutes before: leave this page open and it'll join by itself.`],
+    pending: [es ? `La ${N} aún no está confirmada` : `The ${N} isn't confirmed yet`, es ? "Cuando la otra persona la acepte, podrás entrar desde aquí." : "Once the other person accepts it, you can join from here."],
+    closed: [es ? `Esta ${N} ya no está disponible` : `This ${N} isn't available`, es ? "Se canceló, venció o ya terminó. Pueden acordar otra en el chat." : "It was canceled, expired or is over. You can set up another one in the chat."],
     "video-off": [es ? "La videollamada se está activando" : "Video calls are being turned on", es ? "Inténtalo de nuevo en unos minutos." : "Try again in a few minutes."],
     error: [es ? "No se pudo abrir la sala" : "Couldn't open the room", es ? "Inténtalo otra vez en un momento." : "Try again in a moment."],
-    noaccess: [es ? "Entra con tu cuenta para ver esta entrevista" : "Sign in to see this interview", es ? "Usa el link que te llegó por correo, o inicia sesión en Sevrii." : "Use the link from your email, or sign in to Sevrii."],
+    noaccess: [es ? `Entra con tu cuenta para ver esta ${N}` : `Sign in to see this ${N}`, es ? "Usa el link que te llegó por correo, o inicia sesión en Sevrii." : "Use the link from your email, or sign in to Sevrii."],
   }[kind];
   return (
     <Shell title={title}>
