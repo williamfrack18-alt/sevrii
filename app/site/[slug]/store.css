@@ -1087,3 +1087,86 @@
 .mt .info-ic { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #0b0b0b; color: #fff; display: flex; align-items: center; justify-content: center; }
 .mt .info-tile .k { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #71717a; }
 .mt .info-tile .v { display: block; font-size: 15.5px; font-weight: 600; color: #0b0b0b; margin-top: 2px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ===== The Matheus layout (Dec 2026): business name over the photos with the
+   thumbnails on the side; on the right one white buy box (rating, offer,
+   title, what's included, pick a package, pay or write); mint cards below. ===== */
+.mt { --pb-mint: #eff6f1; --pb-mint-2: #e4efe8; --pb-em: #14532d; --pb-line: rgba(18, 19, 15, 0.1); }
+.mt .pb-top { grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr); gap: 32px 48px; padding-top: 14px; }
+.mt .pb-name { font-size: 22px; font-weight: 700; color: #12130f; text-align: center; letter-spacing: 0.005em; }
+/* Photos: thumbnails in a column on the left of the big one */
+@media (min-width: 961px) {
+  .mt .pb-top .pc-gallery .gallery { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .mt .pb-top .pc-gallery .gallery > .stage { grid-column: 2; grid-row: 1; }
+  .mt .pb-top .pc-gallery .thumbs-row { grid-column: 1; grid-row: 1; flex-direction: column; align-items: stretch; width: 64px; }
+  .mt .pb-top .pc-gallery .thumbs-nav { display: none; }
+  .mt[data-design] .pb-top .pc-gallery .gallery .thumbs { flex-direction: column; overflow-x: hidden; overflow-y: auto; max-height: min(520px, 60vh); gap: 10px; }
+  .mt[data-design] .pb-top .pc-gallery .gallery .thumb { width: 60px; height: 60px; flex: none; border-radius: 12px; }
+}
+.mt .pb-top .stage { border-radius: 20px; }
+/* The buy box */
+.mt .pb-top .pc-aside { gap: 12px; }
+.mt .pb-card { display: flex; flex-direction: column; gap: 18px; padding: 24px; border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px var(--pb-line), 0 24px 60px -36px rgba(18, 19, 15, 0.35); min-width: 0; }
+.mt .pb-rate { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; }
+.mt .pb-stars { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #12130f; font-size: 14px; }
+.mt .pb-stars > span { font-size: 18px; letter-spacing: 2px; color: #12130f; }
+.mt .pb-stars .rv-off { color: #d4d4d8; }
+.mt .pb-stars u { text-underline-offset: 3px; color: #3f4441; }
+.mt .pb-area { font-size: 13.5px; color: #5c5f56; }
+.mt .pb-verified { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--pb-em); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.mt .pb-card .pc-offer { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 11px 16px; border-radius: 10px; box-shadow: 0 4px 18px -6px rgba(204, 12, 57, 0.6); }
+.mt .pb-card .pc-offer-top { gap: 8px; }
+.mt .pb-card .pc-offer-tag { background: none; padding: 0; font-size: 12.5px; letter-spacing: 0.08em; display: inline-flex; align-items: center; gap: 8px; }
+.mt .pb-card .pc-offer-tag::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: #fff; animation: pb-blink 1.2s ease-in-out infinite; }
+@keyframes pb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .mt .pb-card .pc-offer-tag::before { animation: none; } }
+.mt .pb-card .pc-offer-price { font-size: 13px; }
+.mt .pb-card .pc-offer-price strong { font-size: 15px; color: #ffe680; }
+.mt .pb-card .pc-offer-label { font-size: 14px; font-weight: 700; flex-basis: 100%; }
+.mt .pb-card .pc-offer-ends { font-size: 12.5px; }
+.mt .pb-title { font-size: clamp(32px, 3.4vw, 48px); line-height: 1.08; font-weight: 500; letter-spacing: -0.02em; color: #12130f; margin: 0; overflow-wrap: anywhere; }
+.mt .pb-card .pc-owner { margin-top: -6px; }
+.mt .pb-card .lede { font-size: 15.5px; line-height: 1.65; color: #3f4441; margin: 0; }
+.mt .pb-card .about-list { gap: 10px; }
+.mt .pb-card .about-list li { font-size: 15px; line-height: 1.55; color: #5c5f56; padding-left: 22px; max-width: none; }
+.mt .pb-card .about-list li::before { color: var(--pb-em); background: none; -webkit-text-fill-color: var(--pb-em); font-size: 14px; }
+.mt .pb-card .readmore-btn { color: var(--pb-em); }
+.mt .pb-buy { display: flex; flex-direction: column; gap: 14px; }
+.mt .pb-sel { border-top: 1px solid var(--pb-line); border-bottom: 1px solid var(--pb-line); padding: 16px 0; }
+.mt .pb-sel-k { font-size: 13.5px; color: #5c5f56; margin-bottom: 10px; }
+.mt .pb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt .pb-chip { font: inherit; font-size: 14px; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(18, 19, 15, 0.16); background: var(--pb-mint); color: #12130f; cursor: pointer; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease; }
+.mt .pb-chip:hover { border-color: rgba(18, 19, 15, 0.35); }
+.mt .pb-chip.on { background: var(--pb-em); border-color: var(--pb-em); color: #fff; }
+.mt .pb-note { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px dashed rgba(18, 19, 15, 0.2); font-size: 13.5px; color: #5c5f56; }
+.mt .pb-note strong { color: #12130f; font-weight: 600; text-align: right; }
+.mt .pb-ctas { display: flex; flex-direction: column; gap: 10px; }
+.mt .pb-main { font: inherit; display: flex; align-items: center; justify-content: center; gap: 10px; height: 54px; border-radius: 999px; border: 0; background: var(--pb-em); color: #fff; font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 26px -14px rgba(20, 83, 45, 0.85); transition: background 0.15s ease; }
+.mt .pb-main:hover { background: #0f4024; }
+.mt .pb-alt { font: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 999px; border: 1px solid rgba(18, 19, 15, 0.18); background: #fff; color: #12130f; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease; }
+.mt .pb-alt:hover { border-color: var(--pb-em); color: var(--pb-em); }
+.mt .pb-card .micro { justify-content: center; margin: -4px 0 0; }
+/* The chat, now on the left under the packages */
+.mt .pc-chat-main { box-shadow: 0 0 0 1px var(--pb-line), 0 24px 60px -36px rgba(18, 19, 15, 0.35); background: #fff; scroll-margin-top: 20px; }
+.mt .pc-chat-head { padding: 18px 20px 4px; }
+.mt .pc-chat-head h2 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: #12130f; margin-top: 4px; }
+/* Below the top: mint cards like the Matheus page */
+.mt .cx-cards .cx-card, .mt .steps-block .step, .mt .rv-card { background: var(--pb-mint); box-shadow: inset 0 0 0 1px var(--pb-line); border: 0; border-radius: 16px; }
+.mt .final-cta { background: var(--pb-mint) !important; color: #12130f; border-top: 1px solid var(--pb-line); border-bottom: 1px solid var(--pb-line); }
+.mt .final-cta::before, .mt .final-cta::after { display: none !important; }
+.mt .final-cta h2, .mt .final-cta p { color: #12130f !important; }
+.mt .final-cta p { color: #5c5f56 !important; }
+.mt .final-cta .btn, .mt .final-cta button { background: var(--pb-em) !important; color: #fff !important; box-shadow: 0 12px 26px -14px rgba(20, 83, 45, 0.85) !important; }
+@media (max-width: 960px) {
+  .mt .pb-top .pb-name { order: 1; }
+  .mt .pb-top .pc-gallery { order: 2; }
+  .mt .pb-top .pb-card { order: 3; }
+  .mt .pb-top .pc-offers { order: 4; }
+  .mt .pb-top .pc-chat { order: 5; }
+  .mt .pb-top .pc-aside .safe-pay { order: 6; }
+  .mt .pb-card { padding: 20px; }
+  .mt .pb-title { font-size: clamp(28px, 8vw, 36px); }
+}
+.mt .cx-cards .cx-card::before { display: none; }
+.mt[data-design] .pb-card .pb-title, .mt .pb-card h1.pb-title { font-weight: 500; letter-spacing: -0.02em; color: #12130f; }
+@media (max-width: 960px) { .mt .pb-card .pc-offer, .mt .pb-card .pc-about-side, .mt .pb-card > * { order: 0; } }

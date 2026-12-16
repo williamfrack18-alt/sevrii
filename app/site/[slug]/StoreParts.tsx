@@ -249,6 +249,85 @@ export function BuyActions({
   );
 }
 
+// The buy box on the right (like the Matheus page): pick a package, see its
+// price, pay it with its Sevrii link or ask about it in the page chat.
+export type BuyItem = { id: string; name: string; price: string; payHref?: string };
+export function BuyBox({
+  items,
+  lang,
+  chat,
+  reviews,
+  labels,
+}: {
+  items: BuyItem[];
+  lang: Lang;
+  chat: boolean;
+  reviews: boolean;
+  labels: { choose: string; selected: string; priceOnRequest: string; pay: string; ask: string; write: string; seeReviews: string };
+}) {
+  const [sel, setSel] = useState(0);
+  const cur = items[sel];
+  const arrow = (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+  const chatIcon = (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.6-5.4A8.4 8.4 0 1 1 21 11.5z" />
+    </svg>
+  );
+  return (
+    <div className="pb-buy">
+      {items.length > 1 && (
+        <div className="pb-sel">
+          <div className="pb-sel-k">{labels.choose}</div>
+          <div className="pb-chips">
+            {items.map((s, n) => (
+              <button key={s.id} type="button" aria-pressed={n === sel} className={`pb-chip${n === sel ? " on" : ""}`} onClick={() => setSel(n)}>
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {cur && (
+        <div className="pb-note">
+          <span>{labels.selected}</span>
+          <strong>
+            {cur.name} — {cur.price ? shortPrice(cur.price, lang) || cur.price : labels.priceOnRequest}
+          </strong>
+        </div>
+      )}
+      <div className="pb-ctas">
+        {cur?.payHref ? (
+          <a href={cur.payHref} className="pb-main">
+            <span>
+              {labels.pay} {cur.price ? shortPrice(cur.price, lang) || "" : ""}
+            </span>
+            {arrow}
+          </a>
+        ) : chat ? (
+          <ChatLink service={cur?.name} className="pb-main">
+            <span>{cur ? labels.ask : labels.write}</span>
+            {arrow}
+          </ChatLink>
+        ) : null}
+        {chat && cur?.payHref && (
+          <ChatLink service={cur.name} className="pb-alt">
+            {chatIcon} {labels.write}
+          </ChatLink>
+        )}
+        {reviews && (!chat || !cur?.payHref) && (
+          <a href="#resenas" className="pb-alt">
+            {labels.seeReviews}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // The price carousel under the business details: one card per service or
 // package (photo, price, name, what it includes) with its button. Works the
 // same for several services with their prices or one service sold in packages.

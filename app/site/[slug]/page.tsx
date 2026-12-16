@@ -19,7 +19,7 @@ import { reachLabel, resolveReach } from "@/lib/reach";
 import { activeOffer, isPlaceholderName, PAGE_DESIGNS, sectionOrder, storeTheme, type CustomSection, type PageDesign, type PageSection, type TopPart } from "@/lib/site";
 import { getLang } from "@/lib/lang";
 import type { EditField } from "@/app/siteEditActions";
-import { ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
+import { BuyBox, ChatIcon, ChatLink, Countdown, Gallery, PriceCarousel, ReadMore, ScrollRow, UntilOfferEnds, type MediaItem } from "./StoreParts";
 import ChatWidget from "./ChatWidget";
 import { ChatJump } from "./ChatWidget";
 import { CustomTools, Ed, EditBar, SectionTools } from "./EditBits";
@@ -952,41 +952,13 @@ export default async function PublicBusinessPage({
         {/* The fixed top (like a Fiverr page): on the left the title, who it is,
             the photos and every package as cards; on the right, sticky, the
             offer, what the service is ("Sobre este servicio") and the chat. */}
-        <section className="pc-top wrap">
+        {/* The fixed top, like the Matheus page: on the left the business, its
+            photos and video, the packages and the chat; on the right, sticky,
+            one buy box (rating, offer, title, what's included, pick a package,
+            pay or ask). */}
+        <section className="pc-top pb-top wrap">
           <div className="pc-main">
-            <div className="pc-hero">
-              <h1>{edit("headline", mainTitle)}</h1>
-              <div className="pc-owner">
-                <span className="pc-avatar" aria-hidden="true" style={site.ownerPhotoUrl || site.logoUrl ? { backgroundImage: `url("${site.ownerPhotoUrl || site.logoUrl}"), var(--accent-grad)` } : undefined}>
-                  {site.ownerPhotoUrl || site.logoUrl ? "" : (site.ownerName || business.name).trim().charAt(0).toUpperCase()}
-                </span>
-                <span className="pc-who">
-                  <strong>{site.ownerName || business.name}</strong>
-                  {business.category ? <span> · {capFirst(completeFrom(business.category, business.plan))}</span> : null}
-                  <br />
-                  {reviews.count > 0 && reviews.avg !== null ? (
-                    <a className="rv-inline" href="#resenas">
-                      <span className="rv-inline-stars" aria-hidden="true">
-                        {"★★★★★".slice(0, Math.round(reviews.avg))}
-                        <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
-                      </span>
-                      <strong>{reviews.avg.toFixed(1)}</strong>
-                      <span>· {site.lang === "en" ? `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}`}</span>
-                    </a>
-                  ) : (
-                    area && <span className="pc-area">{area}</span>
-                  )}
-                </span>
-              </div>
-              {onTop("intro") && (site.licenseNumber || site.insured || site.spanish) && (
-                <div className={`badge-row${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                  {site.licenseNumber && <span className="badge">✓ {t.license} #{site.licenseNumber}</span>}
-                  {site.insured && <span className="badge soft">{t.insured}</span>}
-                  {site.spanish && <span className="badge soft">{langBadge}</span>}
-                </div>
-              )}
-            </div>
-
+            <div className="pb-name">{business.name}</div>
             {onTop("media") && (
               <div className={`pc-gallery${ghostTop("media") ? " mt-ghost" : ""}`}>
                 {topTools("media")}
@@ -1033,6 +1005,15 @@ export default async function PublicBusinessPage({
               </div>
             )}
 
+            {hasChat && !editing && (
+              <div id="chat" className="pc-chat pc-chat-main">
+                <div className="pc-chat-head">
+                  <span className="eyebrow grad-text">{es ? "Chat" : "Chat"}</span>
+                  <h2>{isJobPage ? (es ? "Escríbeme aquí" : "Message me here") : es ? "Escríbenos aquí" : "Message us here"}</h2>
+                </div>
+                <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={isJobPage && !isOwner} />
+              </div>
+            )}
             {reviewsNode}
             {(area || site.hours || site.googleReviewsUrl) && (
               <div className="info-card info-tiles">
@@ -1088,67 +1069,122 @@ export default async function PublicBusinessPage({
           </div>
 
           <aside className="pc-aside">
-            {onTop("intro") && offer && (
-              <UntilOfferEnds endsAt={offer.endsAt}>
-                <div className={`pc-offer${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                  <div className="pc-offer-top">
-                    <span className="pc-offer-tag">{t.offer}</span>
-                    {(offer.oldPrice || offer.newPrice) && (
-                      <span className="pc-offer-price">
-                        {offer.oldPrice && <s>{offer.oldPrice}</s>} {offer.newPrice && <strong>{offer.newPrice}</strong>}
+            <div className="pb-card">
+              <div className="pb-rate">
+                {reviews.count > 0 && reviews.avg !== null ? (
+                  <a className="pb-stars" href="#resenas">
+                    <span aria-hidden="true">
+                      {"★★★★★".slice(0, Math.round(reviews.avg))}
+                      <span className="rv-off">{"★★★★★".slice(Math.round(reviews.avg))}</span>
+                    </span>
+                    <u>
+                      {reviews.avg.toFixed(1)} · {es ? `${reviews.count} ${reviews.count === 1 ? "reseña" : "reseñas"}` : `${reviews.count} ${reviews.count === 1 ? "review" : "reviews"}`}
+                    </u>
+                  </a>
+                ) : (
+                  area && <span className="pb-area">{area}</span>
+                )}
+                {payLinks.length > 0 && !isJobPage && <span className="pb-verified">✓ {es ? "Pago protegido por Sevrii" : "Payment protected by Sevrii"}</span>}
+              </div>
+              {onTop("intro") && offer && (
+                <UntilOfferEnds endsAt={offer.endsAt}>
+                  <div className={`pc-offer${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                    <div className="pc-offer-top">
+                      <span className="pc-offer-tag">{t.offer}</span>
+                      {(offer.oldPrice || offer.newPrice) && (
+                        <span className="pc-offer-price">
+                          {offer.oldPrice && <s>{offer.oldPrice}</s>} {offer.newPrice && <strong>{offer.newPrice}</strong>}
+                        </span>
+                      )}
+                    </div>
+                    <strong className="pc-offer-label">{offer.label}</strong>
+                    {offer.endsAt && (
+                      <span className="pc-offer-ends">
+                        {t.endsIn} <Countdown endsAt={offer.endsAt} />
                       </span>
                     )}
                   </div>
-                  <strong className="pc-offer-label">{offer.label}</strong>
-                  {offer.endsAt && (
-                    <span className="pc-offer-ends">
-                      {t.endsIn} <Countdown endsAt={offer.endsAt} />
-                    </span>
-                  )}
-                </div>
-              </UntilOfferEnds>
-            )}
-            {/* Right under the offer: what the service is. */}
-            <div className="pc-about pc-about-side">
-              <h2>{isJobPage ? (site.lang === "en" ? "About me" : "Sobre mí") : site.lang === "en" ? "About this service" : "Sobre este servicio"}</h2>
-            {onTop("intro") && (
-              <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
-                {topTools("intro")}
-                {(() => {
-                  const intro = (
-                    <>
-                {!editing && menuItems(business.pitch) ? (
-                  // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
-                  <ul className="lede lede-menu">
-                    {menuItems(business.pitch)!.map((m, n) => (
-                      <li key={n}>
-                        <strong>{m.name}</strong> {m.text}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="lede">{edit("pitch", business.pitch, { multiline: true })}</p>
-                )}
-
-                {keyPoints.length > 0 && (
-                  <ul className="about-list">
-                    {keyPoints.map((p, n) => (
-                      <li key={n}>
-                        {p.title ? <strong>{edit("keyPoint", p.title, { index: n, sub: "title" })}:</strong> : null} {edit("keyPoint", p.text, { index: n, sub: "text", multiline: true })}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                    </>
-                  );
-                  // While editing everything stays open; visitors see the first lines and "Leer más".
-                  return editing ? intro : <ReadMore lang={site.lang}>{intro}</ReadMore>;
-                })()}
+                </UntilOfferEnds>
+              )}
+              <h1 className="pb-title">{edit("headline", mainTitle)}</h1>
+              <div className="pc-owner">
+                <span className="pc-avatar" aria-hidden="true" style={site.ownerPhotoUrl || site.logoUrl ? { backgroundImage: `url("${site.ownerPhotoUrl || site.logoUrl}"), var(--accent-grad)` } : undefined}>
+                  {site.ownerPhotoUrl || site.logoUrl ? "" : (site.ownerName || business.name).trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="pc-who">
+                  <strong>{site.ownerName || business.name}</strong>
+                  {business.category ? <span> · {capFirst(completeFrom(business.category, business.plan))}</span> : null}
+                  {reviews.count > 0 && area ? <span className="pc-area"> · {area}</span> : null}
+                </span>
               </div>
-            )}
-            </div>
+              {onTop("intro") && (site.licenseNumber || site.insured || site.spanish) && (
+                <div className={`badge-row${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                  {site.licenseNumber && <span className="badge">✓ {t.license} #{site.licenseNumber}</span>}
+                  {site.insured && <span className="badge soft">{t.insured}</span>}
+                  {site.spanish && <span className="badge soft">{langBadge}</span>}
+                </div>
+              )}
+              {onTop("intro") && (
+                <div className={`mt-intro${ghostTop("intro") ? " mt-ghost" : ""}`}>
+                  {topTools("intro")}
+                  {(() => {
+                    const intro = (
+                      <>
+                  {!editing && menuItems(business.pitch) ? (
+                    // The Brain's menu ("Sofá: …; Seccional: …") reads as a list, not one long line.
+                    <ul className="lede lede-menu">
+                      {menuItems(business.pitch)!.map((m, n) => (
+                        <li key={n}>
+                          <strong>{m.name}</strong> {m.text}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="lede">{edit("pitch", business.pitch, { multiline: true })}</p>
+                  )}
 
-            {/* Every payment inside Sevrii: why it protects the customer. */}
+                  {keyPoints.length > 0 && (
+                    <ul className="about-list">
+                      {keyPoints.map((p, n) => (
+                        <li key={n}>
+                          {p.title ? <strong>{edit("keyPoint", p.title, { index: n, sub: "title" })}:</strong> : null} {edit("keyPoint", p.text, { index: n, sub: "text", multiline: true })}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                      </>
+                    );
+                    // While editing everything stays open; visitors see the first lines and "Leer más".
+                    return editing ? intro : <ReadMore lang={site.lang}>{intro}</ReadMore>;
+                  })()}
+                </div>
+              )}
+              {!editing && (ordered.length > 0 || hasChat) && (
+                <BuyBox
+                  items={ordered.map((sv) => {
+                    const pay = payFor(sv.name);
+                    return { id: sv.id, name: sv.name, price: sv.price || "", payHref: pay ? `/pay/${pay.id}` : undefined };
+                  })}
+                  lang={site.lang}
+                  chat={hasChat}
+                  reviews={reviews.count > 0}
+                  labels={{
+                    choose: isJobPage ? (es ? "¿Qué te interesa?" : "What are you interested in?") : es ? "¿Qué necesitas?" : "What do you need?",
+                    selected: es ? "Seleccionado" : "Selected",
+                    priceOnRequest: t.priceOnRequest,
+                    pay: payText.button,
+                    ask: t.packagesAsk,
+                    write: chatLong,
+                    seeReviews: es ? "Ver reseñas verificadas" : "See verified reviews",
+                  }}
+                />
+              )}
+              {site.ctaNote && (
+                <div className="micro">
+                  <span className="dot" /> {site.ctaNote}
+                </div>
+              )}
+            </div>
               {payLinks.length > 0 && !editing && (
                 <div className="safe-pay">
                   <span className="safe-pay-icon" aria-hidden="true">
@@ -1165,16 +1201,6 @@ export default async function PublicBusinessPage({
                   </div>
                 </div>
               )}
-            {hasChat && !editing && (
-              <div id="chat" className="pc-chat">
-                <ChatWidget slug={business.slug} businessName={business.name} logoUrl={site.logoUrl} ownerName={site.ownerName} ownerPhoto={site.ownerPhotoUrl} lang={site.lang} campaign={campaign || undefined} agent={chatAgent} hello={hello} signin={isJobPage && !shopper && !isOwner ? { google: googleReady() } : null} interviews={isJobPage && !isOwner} />
-              </div>
-            )}
-            {site.ctaNote && (
-              <div className="micro">
-                <span className="dot" /> {site.ctaNote}
-              </div>
-            )}
           </aside>
         </section>
 
