@@ -31,9 +31,9 @@ export function PayInsideCard({ lang }: { lang: "es" | "en" }) {
 }
 
 // Charging in person: a QR the customer scans to pay inside Sevrii.
-export function InPersonQR({ lang, items }: { lang: "es" | "en"; items: { key: string; label: string; url: string }[] }) {
+export function InPersonQR({ lang, items, initial, bare }: { lang: "es" | "en"; items: { key: string; label: string; url: string }[]; initial?: string; bare?: boolean }) {
   const t = PAY_INSIDE[lang];
-  const [pick, setPick] = useState(items[0]?.key ?? "");
+  const [pick, setPick] = useState(initial && items.some((i) => i.key === initial) ? initial : items[0]?.key ?? "");
   const [src, setSrc] = useState("");
   const item = items.find((i) => i.key === pick) ?? items[0];
   useEffect(() => {
@@ -48,7 +48,7 @@ export function InPersonQR({ lang, items }: { lang: "es" | "en"; items: { key: s
   }, [item?.url]);
   if (!item) return null;
   return (
-    <div className="card p-5 md:p-6 grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-6 items-center">
+    <div className={`${bare ? "" : "card p-5 md:p-6 "}grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-6 items-center`}>
       <div className="rounded-2xl bg-white p-3 mx-auto md:mx-0" style={{ boxShadow: "0 0 0 1px rgba(10,10,10,.08)" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {src ? <img src={src} alt={item.label} width={196} height={196} className="block w-[196px] h-[196px]" /> : <div className="w-[196px] h-[196px] bg-[#F4F4F5] rounded-xl animate-pulse" />}
@@ -63,7 +63,7 @@ export function InPersonQR({ lang, items }: { lang: "es" | "en"; items: { key: s
               type="button"
               onClick={() => setPick(i.key)}
               className="text-[12.5px] px-3 py-1.5 rounded-full border"
-              style={i.key === item.key ? { background: "#0A0A0A", color: "#fff", borderColor: "#0A0A0A" } : { borderColor: "rgba(10,10,10,.14)" }}
+              style={i.key === item.key ? { background: "#14532d", color: "#fff", borderColor: "#14532d" } : { borderColor: "rgba(10,10,10,.14)" }}
             >
               {i.label}
             </button>

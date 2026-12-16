@@ -7,7 +7,7 @@ import { cachedView, loadView, putView } from "./viewCache";
 import { useLang } from "@/components/LangProvider";
 import { PAYMENTS_TEXT } from "@/lib/paymentsI18n";
 import { STARTER_PRICES } from "@/lib/plans";
-import { ACCENT, BRAND_BTN, TINT } from "@/lib/panel";
+import { ACCENT, TINT } from "@/lib/panel";
 import {
   createPayLinkAction,
   loadPaymentsAction,
@@ -21,7 +21,7 @@ import { offerTarget } from "@/lib/serviceAgentConfig";
 import { activeOffer } from "@/lib/site";
 import { StripeBanner, StripeMoney, StripeOnboarding } from "./StripeEmbedded";
 import { PAY_PHOTO } from "./ComingSoonView";
-import { packagesWithoutPayLink } from "@/lib/payMatch";
+import { hasPayLink, packagesWithoutPayLink } from "@/lib/payMatch";
 
 // Same minimum as the server (MIN_AMOUNT_CENTS in lib/payments.ts).
 const MIN_CENTS = 1500;
@@ -128,6 +128,7 @@ export default function PaymentsView({ business, services, onPlans }: { business
   // Payments is part of the paid plan: without it the screen explains it and
   // points to Plans (a downgraded account's links stop taking payments too).
   const ready = state.status === "ready" && state.allowed;
+  if (ready) return <ReadyView state={state} setState={setState} services={services} business={business} />;
 
   return (
     <div className="px-4 md:px-10 pb-6 md:pb-12 max-w-[1180px]">
@@ -339,6 +340,26 @@ function suggestedLinks(business: ClientBusiness, services: ClientService[], es:
   return out;
 }
 
+// Payments once it's on. One question per tab, like Shopify Payments:
+// Cobrar (the links that put a Pay button on the page), Pagos (every payment,
+// refunds, disputes), Tu dinero (balance and deposits) and Cuenta (bank).
+type PayTab = "cobrar" | "pagos" | "dinero" | "cuenta";
+
+const PAY_ICON: Record<PayTab, string> = {
+  cobrar: "M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1",
+  pagos: "M4 6h16v12H4zM4 10h16M8 15h3",
+  dinero: "M12 3v18M16.5 7.5c-.8-1-2.4-1.5-4.5-1.5-2.5 0-4 1.2-4 2.8 0 4 8.5 2 8.5 6.2 0 1.7-1.7 3-4.5 3-2.2 0-3.9-.6-4.8-1.8",
+  cuenta: "M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 20h18",
+};
+
+function Ico({ d, size = 16 }: { d: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
 function ReadyView({
   state,
   setState,
@@ -351,18 +372,38 @@ function ReadyView({
   business: ClientBusiness;
 }) {
   const lang = useLang();
+  const es = lang === "es";
   const t = PAYMENTS_TEXT[lang];
+  const [tab, setTab] = useState<PayTab>("cobrar");
+  const [formOpen, setFormOpen] = useState(false);
+  const [qrFor, setQrFor] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [showOff, setShowOff] = useState(false);
+  const [ruleOpen, setRuleOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [desc, setDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [makingAll, setMakingAll] = useState(false);
 
   const cents = toCents(amount);
   const total = useMemo(() => state.payments.reduce((s, p) => s + p.amountCents, 0), [state.payments]);
-  const quick = useMemo(() => suggestedLinks(business, services, lang === "es"), [business, services, lang]);
+  const quick = useMemo(() => suggestedLinks(business, services, es), [business, services, es]);
+  // Escape closes the windows and the ⋯ menu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setFormOpen(false);
+      setQrFor(null);
+      setMenuFor(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const have = new Set(state.links.map((l) => l.title.trim().toLowerCase()));
+  const toMake = quick.filter((q) => !have.has(q.title.trim().toLowerCase()));
   const origin = (() => {
     try {
       return state.links[0] ? new URL(state.links[0].url).origin : "https://www.sevrii.com";
@@ -370,26 +411,31 @@ function ReadyView({
       return "https://www.sevrii.com";
     }
   })();
-  const toMake = quick.filter((q) => !have.has(q.title.trim().toLowerCase()));
-  const [makingAll, setMakingAll] = useState(false);
-  // The page's packages with no payment link: they show no Pay button, so
-  // customers can't pay. The alert at the top says so until they're made.
+  const activeLinks = state.links.filter((l) => l.active);
+  const offLinks = state.links.filter((l) => !l.active);
+  // A link whose name is a package shows as that package's Pay button on the page.
+  const onPage = (l: ClientPayLink) => services.some((s) => hasPayLink(s.name, [l]));
+  const onPageCount = activeLinks.filter(onPage).length;
+  // Packages with no payment link: no Pay button on the page yet.
   const unpaid = packagesWithoutPayLink(services, state.links);
   const unpaidPriced = unpaid.filter((s) => priceFromService(s.price));
   const unpaidNoPrice = unpaid.filter((s) => !priceFromService(s.price));
+  const hasStripe = Boolean(state.publishableKey);
+  const qrItems = [
+    { key: "page", label: es ? "Mi página" : "My page", url: `${origin}/site/${business.slug}` },
+    ...activeLinks.slice(0, 8).map((l) => ({ key: l.id, label: `${l.title} · ${usd(l.amountCents)}`, url: l.url })),
+  ];
 
-  // With no links yet, the form starts with the first approved package
-  // (not an empty example): the owner only checks it and creates it.
-  useEffect(() => {
-    if (state.links.length === 0 && quick[0] && !title && !amount) {
-      setTitle(quick[0].title);
-      setAmount(quick[0].amount);
-      setDesc(quick[0].desc);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quick]);
+  function openForm(prefill?: Suggestion) {
+    setErr(null);
+    const first = prefill ?? toMake[0];
+    setTitle(first?.title ?? "");
+    setAmount(first?.amount ?? "");
+    setDesc(first?.desc ?? "");
+    setFormOpen(true);
+  }
 
-  async function createAll(list: Suggestion[] = toMake) {
+  async function createAll(list: Suggestion[]) {
     setMakingAll(true);
     setErr(null);
     let links = state.links;
@@ -418,9 +464,7 @@ function ReadyView({
       const res = await createPayLinkAction({ title, amount, description: desc });
       if (res.ok) {
         setState({ ...state, links: res.links });
-        setTitle("");
-        setAmount("");
-        setDesc("");
+        setFormOpen(false);
       } else {
         setErr(res.error === "title" ? t.errTitle : res.error === "amount" ? t.errAmount : res.error === "limit" ? t.errLimit : t.errGeneric);
       }
@@ -431,6 +475,7 @@ function ReadyView({
   }
 
   async function toggle(l: ClientPayLink) {
+    setMenuFor(null);
     try {
       const links = await setPayLinkActiveAction(l.id, !l.active);
       setState({ ...state, links });
@@ -445,239 +490,354 @@ function ReadyView({
     } catch {}
   }
 
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-        <h1 className="text-[32px] md:text-[44px] leading-[1.05] font-light tracking-[-0.035em] text-pfg">{t.title}</h1>
-        {state.publishableKey ? (
-          <a href="#tu-dinero" className="btn-ghost">
-            {lang === "es" ? "Tu dinero ↓" : "Your money ↓"}
-          </a>
-        ) : (
-          <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer" className="btn-ghost">
-            {t.openStripe} ↗
-          </a>
-        )}
-      </div>
-      {unpaid.length > 0 && (
-        <section className="pay-alert mb-6" role="alert">
-          <span className="pay-alert-ic" aria-hidden="true">!</span>
-          <div className="min-w-0 grow">
-            <div className="pay-alert-k">{lang === "es" ? "Importante · Falta un paso" : "Important · One step left"}</div>
-            <h2 className="pay-alert-h">
-              {lang === "es"
-                ? unpaid.length === 1 ? "Tu paquete todavía no se puede pagar" : `Tus ${unpaid.length} paquetes todavía no se pueden pagar`
-                : unpaid.length === 1 ? "Your package can't be paid yet" : `Your ${unpaid.length} packages can't be paid yet`}
-            </h2>
-            <p className="pay-alert-p">
-              {lang === "es"
-                ? "Tus cobros ya están activos, pero tu página no muestra el botón Pagar hasta que crees un link de pago para cada paquete, con el mismo nombre y precio. Sin esto tus clientes no te pueden pagar."
-                : "Payments are on, but your page shows no Pay button until you create a payment link for each package, with the same name and price. Without it customers can't pay you."}
-            </p>
-            <ul className="pay-alert-list">
-              {unpaid.map((s) => (
-                <li key={s.id}>
-                  <span className="truncate">{s.name}</span>
-                  <b>{priceFromService(s.price) ? `$${priceFromService(s.price)}` : lang === "es" ? "Sin precio" : "No price"}</b>
-                </li>
-              ))}
-            </ul>
-            {unpaidNoPrice.length > 0 && (
-              <p className="pay-alert-note">
-                {lang === "es"
-                  ? "Los paquetes sin precio necesitan uno antes: ponlo en Store → Editar."
-                  : "Packages without a price need one first: add it in Store → Edit."}
-              </p>
-            )}
-            {unpaidPriced.length > 0 && (
-              <button
-                type="button"
-                disabled={makingAll}
-                onClick={() => createAll(quick.filter((q) => !q.offer && unpaidPriced.some((s) => s.id === q.key)))}
-                className="pay-alert-btn"
-              >
-                {makingAll
-                  ? t.creating
-                  : lang === "es"
-                    ? unpaidPriced.length === 1 ? "Crear el pago de mi paquete" : `Crear los ${unpaidPriced.length} pagos de mi página`
-                    : unpaidPriced.length === 1 ? "Create my package's payment" : `Create my page's ${unpaidPriced.length} payments`}
-                <span aria-hidden="true">→</span>
-              </button>
-            )}
-            {err && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
-          </div>
-        </section>
-      )}
-      {state.publishableKey && (
-        <div className="mb-6 empty:hidden">
-          <StripeBanner publishableKey={state.publishableKey} businessId={business.id} lang={lang} />
-        </div>
-      )}
-      <div className="mb-8">
-        <PayInsideCard lang={lang} />
-      </div>
+  const tabs: [PayTab, string][] = [
+    ["cobrar", es ? "Cobrar" : "Get paid"],
+    ...(hasStripe
+      ? ([
+          ["pagos", es ? "Pagos" : "Payments"],
+          ["dinero", es ? "Tu dinero" : "Your money"],
+          ["cuenta", es ? "Cuenta y banco" : "Account and bank"],
+        ] as [PayTab, string][])
+      : []),
+  ];
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] gap-8">
-        {/* New link */}
-        <form onSubmit={create} className="card p-5 md:p-6 self-start">
-          <div className="text-[17px] font-[500] mb-4">{t.newLink}</div>
-          {quick.length > 0 && (
-            <div className="mb-4">
-              <div className="text-[12.5px] text-muted mb-2">{t.fromServices}</div>
-              <div className="flex flex-wrap gap-2">
-                {quick.map((s) => (
-                  <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => {
-                      setTitle(s.title);
-                      setAmount(s.amount);
-                      setDesc(s.desc);
-                    }}
-                    className="text-[12.5px] px-3 py-1.5 max-md:min-h-[40px] max-md:max-w-full max-md:truncate rounded-full border border-border hover:border-borderStrong"
-                    style={s.offer ? { borderColor: ACCENT, color: ACCENT } : undefined}
-                  >
-                    {s.title} · ${s.amount}
+  const row = (l: ClientPayLink) => (
+    <li key={l.id} className={`pay-row ${l.active ? "" : "off"}`}>
+      <div className="pay-row-main">
+        <div className="pay-row-t">
+          <span className="truncate">{l.title}</span>
+          {l.active && onPage(l) && <span className="pay-tag">{es ? "En tu página" : "On your page"}</span>}
+          {!l.active && <span className="pay-tag muted">{t.off}</span>}
+        </div>
+        <div className="pay-row-u">{l.url.replace(/^https?:\/\//, "")}</div>
+      </div>
+      <div className="pay-row-amt">
+        <b>{usd(l.amountCents)}</b>
+        <span>
+          {t.net} {usd(netCents(l.amountCents))}
+        </span>
+      </div>
+      <div className="pay-row-act">
+        {l.active ? (
+          <>
+            <button type="button" onClick={() => copy(l)} className="pay-btn-sm primary">
+              {copied === l.id ? `✓ ${t.copied}` : es ? "Copiar link" : "Copy link"}
+            </button>
+            <a className="pay-btn-sm" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(t.waMsg(l.title, usd(l.amountCents), l.url))}`}>
+              WhatsApp
+            </a>
+            <button type="button" onClick={() => setQrFor(l.id)} className="pay-btn-sm">
+              QR
+            </button>
+            <div className="relative">
+              <button type="button" onClick={() => setMenuFor(menuFor === l.id ? null : l.id)} className="pay-btn-sm icon" aria-label={es ? "Más opciones" : "More options"} aria-expanded={menuFor === l.id}>
+                ⋯
+              </button>
+              {menuFor === l.id && (
+                <div className="pay-menu" role="menu">
+                  <a href={l.url} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setMenuFor(null)}>
+                    {es ? "Abrir el link" : "Open the link"} ↗
+                  </a>
+                  <button type="button" role="menuitem" onClick={() => toggle(l)} className="danger">
+                    {es ? "Desactivar" : "Turn off"}
                   </button>
-                ))}
-              </div>
-              {toMake.length > 1 && (
-                <button type="button" disabled={makingAll} onClick={() => createAll()} className="mt-3 text-[13px] font-semibold underline underline-offset-2 disabled:opacity-60" style={{ color: ACCENT }}>
-                  {makingAll
-                    ? t.creating
-                    : lang === "es"
-                      ? `Crear los ${toMake.length} links de tus paquetes${quick.some((q) => q.offer) ? " y tu oferta" : ""}`
-                      : `Create the ${toMake.length} links for your packages${quick.some((q) => q.offer) ? " and your offer" : ""}`}
-                </button>
+                </div>
               )}
             </div>
-          )}
-          <label className="block text-[13px] text-muted mb-1.5">{t.concept}</label>
-          <input className="input w-full mb-4" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t.conceptPh} />
-          <label className="block text-[13px] text-muted mb-1.5">{t.amount}</label>
-          <div className="relative mb-1.5">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted">$</span>
-            <input
-              className="input w-full pl-7"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={t.amountPh}
-            />
-          </div>
-          <div className="text-[12.5px] mb-4" style={{ color: ACCENT, minHeight: 18 }}>
-            {cents ? (cents >= MIN_CENTS ? t.youGet(usd(netCents(cents))) : t.minAmount) : ""}
-          </div>
-          <label className="block text-[13px] text-muted mb-1.5">{t.desc}</label>
-          <textarea className="input w-full mb-4 min-h-[72px]" value={desc} maxLength={240} onChange={(e) => setDesc(e.target.value)} placeholder={t.descPh} />
-          {err && <p className="mb-3 text-[13.5px] text-red-600">{err}</p>}
-          <button type="submit" disabled={busy} className="w-full rounded-full px-5 py-3 text-[15px] font-semibold disabled:opacity-60" style={BRAND_BTN}>
-            {busy ? t.creating : t.create}
+          </>
+        ) : (
+          <button type="button" onClick={() => toggle(l)} className="pay-btn-sm">
+            {t.turnOn}
           </button>
-          <p className="mt-3 text-[12px] text-mutedLight leading-relaxed">{t.feeTitle}. {t.onPage}</p>
-        </form>
+        )}
+      </div>
+    </li>
+  );
 
-        <div className="min-w-0">
-          {/* Links */}
-          <div className="text-[17px] font-[500] mb-3">{t.links}</div>
-          {state.links.length === 0 ? (
-            <p className="text-[14px] text-muted mb-10">{t.noLinks}</p>
-          ) : (
-            <ul className="border-t border-border mb-10">
-              {state.links.map((l) => (
-                <li key={l.id} className="py-4 border-b border-border">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div className="min-w-0 max-w-full">
-                      <div className={`text-[15.5px] font-[450] break-words ${l.active ? "" : "text-muted line-through"}`}>{l.title}</div>
-                      <div className="text-[12.5px] text-mutedLight truncate">{l.url.replace(/^https?:\/\//, "")}</div>
-                    </div>
-                    <div className="text-[16px] font-medium">{usd(l.amountCents)}</div>
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    {l.active ? (
-                      <>
-                        <button type="button" onClick={() => copy(l)} className="dash-chip-btn">
-                          {copied === l.id ? `✓ ${t.copied}` : t.copy}
-                        </button>
-                        <a
-                          className="dash-chip-btn"
-                          target="_blank"
-                          rel="noreferrer"
-                          href={`https://wa.me/?text=${encodeURIComponent(t.waMsg(l.title, usd(l.amountCents), l.url))}`}
-                        >
-                          {t.whatsapp}
-                        </a>
-                        <a className="dash-chip-btn" href={l.url} target="_blank" rel="noreferrer">
-                          {t.open} ↗
-                        </a>
-                        <button type="button" onClick={() => toggle(l)} className="dash-chip-btn muted">
-                          {t.turnOff}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-[12.5px] text-mutedLight self-center">{t.off}</span>
-                        <button type="button" onClick={() => toggle(l)} className="dash-chip-btn">
-                          {t.turnOn}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* In person: a QR to pay inside Sevrii (the page, or one link). */}
-          <div className="mb-10">
-            <InPersonQR
-              lang={lang}
-              items={[
-                { key: "page", label: lang === "es" ? "Mi página" : "My page", url: `${origin}/site/${business.slug}` },
-                ...state.links.filter((l) => l.active).slice(0, 8).map((l) => ({ key: l.id, label: `${l.title} · ${usd(l.amountCents)}`, url: l.url })),
-              ]}
-            />
-          </div>
-
-          {/* Payments */}
-          <div className="flex items-baseline justify-between gap-3 mb-3">
-            <div className="text-[17px] font-[500]">{t.received}</div>
-            {state.payments.length > 0 && (
-              <div className="text-[13px] text-muted">
-                {t.total}: <span className="text-ink font-medium">{usd(total)}</span>
-              </div>
-            )}
-          </div>
-          {state.payments.length === 0 ? (
-            <p className="text-[14px] text-muted">{t.noPayments}</p>
-          ) : (
-            <ul className="border-t border-border">
-              {state.payments.map((p) => (
-                <li key={p.id} className="py-3 border-b border-border flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-[14.5px] truncate">{p.title || "—"}</div>
-                    <div className="text-[12.5px] text-mutedLight truncate">
-                      {new Date(p.createdAt).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { month: "short", day: "numeric" })}
-                      {p.name || p.email ? ` · ${p.name || p.email}` : ""}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[15px] font-medium">{usd(p.amountCents)}</div>
-                    <div className="text-[12px] text-mutedLight">
-                      {t.net} {usd(p.amountCents - p.feeCents)}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+  return (
+    <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
+      {/* The same dark tab bar as Store and Marketing */}
+      <div className="store-tabs-bar flex items-center gap-3">
+        <div className="store-tabs" role="tablist" aria-label="Payments">
+          {tabs.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+              <Ico d={PAY_ICON[id]} size={15} />
+              {label}
+            </button>
+          ))}
         </div>
+        <span className="pay-live hidden sm:inline-flex">
+          <i aria-hidden="true" />
+          {t.active}
+        </span>
       </div>
 
-      {/* Like Shopify Payments: deposits, every payment and the bank account, inside Sevrii */}
-      {state.publishableKey && (
-        <div id="tu-dinero" className="mt-10 pt-8 border-t border-border scroll-mt-6">
-          <StripeMoney publishableKey={state.publishableKey} businessId={business.id} lang={lang} />
+      <div className="max-w-[1080px] mx-auto px-4 md:px-10 pt-6 md:pt-10 pb-12 md:pb-20 flex flex-col gap-5">
+        {state.error && <p className="text-[14px] text-red-600">{t.errLoad}</p>}
+
+        {tab === "cobrar" && (
+          <>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">{es ? "Cobra a tus clientes" : "Get paid by your customers"}</h1>
+                <p className="mt-2 text-[14.5px] text-pmuted max-w-[560px]">
+                  {es
+                    ? "Cada link de pago es un botón Pagar en tu página y un link que mandas por WhatsApp. Tus clientes pagan con tarjeta, Apple Pay o Google Pay."
+                    : "Each payment link is a Pay button on your page and a link you send by WhatsApp. Customers pay by card, Apple Pay or Google Pay."}
+                </p>
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <button type="button" onClick={() => setQrFor("page")} className="pay-btn ghost max-md:flex-1 max-md:justify-center">
+                  <Ico d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2" />
+                  <span className="md:hidden">{es ? "QR en persona" : "QR in person"}</span>
+                  <span className="max-md:hidden">{es ? "QR para cobrar en persona" : "QR to charge in person"}</span>
+                </button>
+                <button type="button" onClick={() => openForm()} className="pay-btn max-md:flex-1 max-md:justify-center">
+                  <span aria-hidden="true">+</span> {es ? "Nuevo link" : "New link"}
+                  {es && <span className="max-md:hidden">de pago</span>}
+                </button>
+              </div>
+            </div>
+
+            {/* The numbers that matter, in one line */}
+            <div className="grid grid-cols-3 gap-2 md:gap-3">
+              <div className="pay-kpi">
+                <span>{es ? "Cobrado" : "Collected"}</span>
+                <b>{usd(total)}</b>
+                <small>{state.payments.length === 1 ? (es ? "1 pago recibido" : "1 payment") : es ? `${state.payments.length} pagos recibidos` : `${state.payments.length} payments`}</small>
+              </div>
+              <div className="pay-kpi">
+                <span>{es ? "Links activos" : "Active links"}</span>
+                <b>{activeLinks.length}</b>
+                <small>{es ? `${onPageCount} con botón Pagar en tu página` : `${onPageCount} with a Pay button on your page`}</small>
+              </div>
+              <div className="pay-kpi">
+                <span>{es ? "Comisión" : "Fee"}</span>
+                <b>5%</b>
+                <small>{es ? "Todo incluido · llega a tu banco en ~2 días hábiles" : "All included · reaches your bank in ~2 business days"}</small>
+              </div>
+            </div>
+
+            {/* What needs the owner, first */}
+            {unpaid.length > 0 && (
+              <section className="pay-alert" role="alert">
+                <span className="pay-alert-ic" aria-hidden="true">!</span>
+                <div className="min-w-0 grow">
+                  <div className="pay-alert-k">{es ? "Importante · Falta un paso" : "Important · One step left"}</div>
+                  <h2 className="pay-alert-h">
+                    {es
+                      ? unpaid.length === 1 ? "Tu paquete todavía no se puede pagar" : `Tus ${unpaid.length} paquetes todavía no se pueden pagar`
+                      : unpaid.length === 1 ? "Your package can't be paid yet" : `Your ${unpaid.length} packages can't be paid yet`}
+                  </h2>
+                  <p className="pay-alert-p">
+                    {es
+                      ? "Tu página no muestra el botón Pagar hasta que crees un link de pago para cada paquete, con el mismo nombre y precio."
+                      : "Your page shows no Pay button until you create a payment link for each package, with the same name and price."}
+                  </p>
+                  <ul className="pay-alert-list">
+                    {unpaid.map((s) => (
+                      <li key={s.id}>
+                        <span className="truncate">{s.name}</span>
+                        <b>{priceFromService(s.price) ? `$${priceFromService(s.price)}` : es ? "Sin precio" : "No price"}</b>
+                      </li>
+                    ))}
+                  </ul>
+                  {unpaidNoPrice.length > 0 && (
+                    <p className="pay-alert-note">{es ? "Los paquetes sin precio necesitan uno antes: ponlo en Store → Editar." : "Packages without a price need one first: add it in Store → Edit."}</p>
+                  )}
+                  {unpaidPriced.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={makingAll}
+                      onClick={() => createAll(quick.filter((q) => !q.offer && unpaidPriced.some((s) => s.id === q.key)))}
+                      className="pay-alert-btn"
+                    >
+                      {makingAll
+                        ? t.creating
+                        : es
+                          ? unpaidPriced.length === 1 ? "Crear el pago de mi paquete" : `Crear los ${unpaidPriced.length} pagos de mi página`
+                          : unpaidPriced.length === 1 ? "Create my package's payment" : `Create my page's ${unpaidPriced.length} payments`}
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  )}
+                  {err && !formOpen && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
+                </div>
+              </section>
+            )}
+            {hasStripe && (
+              <div className="empty:hidden">
+                <StripeBanner publishableKey={state.publishableKey!} businessId={business.id} lang={lang} />
+              </div>
+            )}
+
+            {/* The links */}
+            <section className="p-card p-5 md:p-7">
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <h2 className="text-[19px] font-medium text-pfg">{t.links}</h2>
+                {activeLinks.length > 0 && <span className="text-[13px] text-pmuted">{es ? `${activeLinks.length} activos` : `${activeLinks.length} active`}</span>}
+              </div>
+              {state.links.length === 0 ? (
+                <div className="py-8 flex flex-col items-center text-center gap-3">
+                  <span className="pay-empty-ic">
+                    <Ico d={PAY_ICON.cobrar} size={22} />
+                  </span>
+                  <p className="text-[15px] text-pfg font-medium">{es ? "Todavía no tienes links de pago" : "No payment links yet"}</p>
+                  <p className="text-[14px] text-pmuted max-w-[380px]">{es ? "Crea uno por cada paquete de tu página para que tus clientes puedan pagarte." : "Create one for each package on your page so customers can pay you."}</p>
+                  <button type="button" onClick={() => openForm()} className="pay-btn mt-1">
+                    <span aria-hidden="true">+</span> {es ? "Crear mi primer link" : "Create my first link"}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <ul className="pay-list">{activeLinks.map(row)}</ul>
+                  {offLinks.length > 0 && (
+                    <>
+                      <button type="button" onClick={() => setShowOff((v) => !v)} className="mt-3 text-[13px] text-pmuted hover:text-pfg">
+                        {showOff ? "▾" : "▸"} {es ? `Desactivados (${offLinks.length})` : `Turned off (${offLinks.length})`}
+                      </button>
+                      {showOff && <ul className="pay-list mt-2">{offLinks.map(row)}</ul>}
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* The latest payments; all of them in Pagos */}
+            <section className="p-card p-5 md:p-7">
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <h2 className="text-[19px] font-medium text-pfg">{es ? "Últimos pagos" : "Latest payments"}</h2>
+                {hasStripe && state.payments.length > 0 && (
+                  <button type="button" onClick={() => setTab("pagos")} className="text-[13.5px] font-medium" style={{ color: "#14532d" }}>
+                    {es ? "Ver todos →" : "See all →"}
+                  </button>
+                )}
+              </div>
+              {state.payments.length === 0 ? (
+                <p className="py-4 text-[14px] text-pmuted">{t.noPayments}</p>
+              ) : (
+                <ul className="pay-list">
+                  {state.payments.slice(0, 5).map((p) => (
+                    <li key={p.id} className="pay-pay">
+                      <span className="pay-pay-dot" aria-hidden="true">✓</span>
+                      <div className="min-w-0 grow">
+                        <div className="text-[14.5px] text-pfg truncate">{p.title || "—"}</div>
+                        <div className="text-[12.5px] text-pmuted truncate">
+                          {new Date(p.createdAt).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric" })}
+                          {p.name || p.email ? ` · ${p.name || p.email}` : ""}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[15px] font-medium text-pfg">{usd(p.amountCents)}</div>
+                        <div className="text-[12px] text-pmuted">
+                          {t.net} {usd(p.amountCents - p.feeCents)}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            {/* Sevrii's rule, short; the details on demand */}
+            <section className="pay-rule">
+              <span className="pay-rule-ic" aria-hidden="true">
+                <Ico d="M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6zM9 12l2 2 4-4" size={18} />
+              </span>
+              <div className="min-w-0 grow">
+                <b>{es ? "Todos tus cobros van dentro de Sevrii" : "Every charge goes through Sevrii"}</b>
+                <p>
+                  {es
+                    ? "A los clientes que te llegan por Sevrii les cobras solo con tus links de pago. Pedir Zelle, Cash App o efectivo no está permitido."
+                    : "Customers who come through Sevrii pay only with your payment links. Asking for Zelle, Cash App or cash isn't allowed."}
+                </p>
+              </div>
+              <button type="button" onClick={() => setRuleOpen((v) => !v)} className="pay-btn-sm shrink-0">
+                {ruleOpen ? (es ? "Cerrar" : "Close") : es ? "Por qué" : "Why"}
+              </button>
+            </section>
+            {ruleOpen && <PayInsideCard lang={lang} />}
+          </>
+        )}
+
+        {tab !== "cobrar" && hasStripe && (
+          <>
+            <div>
+              <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">
+                {tab === "pagos" ? (es ? "Pagos" : "Payments") : tab === "dinero" ? (es ? "Tu dinero" : "Your money") : es ? "Cuenta y banco" : "Account and bank"}
+              </h1>
+              <p className="mt-2 text-[14.5px] text-pmuted max-w-[620px]">
+                {tab === "pagos"
+                  ? es ? "Cada pago que recibiste. Toca uno para ver el detalle, hacer un reembolso o responder una disputa." : "Every payment you received. Tap one to see it, refund it or answer a dispute."
+                  : tab === "dinero"
+                    ? es ? "Tu saldo y cuándo llega cada depósito a tu banco. Stripe guarda el dinero y lo deposita solo." : "Your balance and when each deposit reaches your bank. Stripe holds the money and deposits it for you."
+                    : es ? "La cuenta de banco donde te llega el dinero y tus datos. Sevrii nunca ve tus datos bancarios." : "The bank account where your money arrives and your details. Sevrii never sees your bank details."}
+              </p>
+            </div>
+            <section className="p-card p-4 md:p-6 min-w-0">
+              <StripeMoney publishableKey={state.publishableKey!} businessId={business.id} lang={lang} only={tab === "pagos" ? "payments" : tab === "dinero" ? "payouts" : "account"} />
+            </section>
+          </>
+        )}
+      </div>
+
+      {/* New link: a small window instead of a form always on screen */}
+      {formOpen && (
+        <div className="pay-modal" role="dialog" aria-modal="true" aria-label={t.newLink}>
+          <button type="button" className="pay-modal-bg" aria-label={es ? "Cerrar" : "Close"} onClick={() => setFormOpen(false)} />
+          <form onSubmit={create} className="pay-modal-card">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <h2 className="text-[20px] font-medium text-pfg">{t.newLink}</h2>
+              <button type="button" onClick={() => setFormOpen(false)} className="pay-btn-sm icon" aria-label={es ? "Cerrar" : "Close"}>
+                ✕
+              </button>
+            </div>
+            {quick.length > 0 && (
+              <div className="mb-4">
+                <div className="text-[12.5px] text-pmuted mb-2">{t.fromServices}</div>
+                <div className="flex flex-wrap gap-2">
+                  {quick.map((s) => (
+                    <button key={s.key} type="button" onClick={() => openForm(s)} className={`pay-chip ${title === s.title ? "on" : ""} ${s.offer ? "offer" : ""}`}>
+                      {s.title} · ${s.amount}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="block text-[13px] text-pmuted mb-1.5">{t.concept}</label>
+            <input className="input w-full mb-4" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t.conceptPh} />
+            <label className="block text-[13px] text-pmuted mb-1.5">{t.amount}</label>
+            <div className="relative mb-1.5">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-pmuted">$</span>
+              <input className="input w-full" style={{ paddingLeft: 28 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={t.amountPh} />
+            </div>
+            <div className="text-[12.5px] mb-4" style={{ color: "#14532d", minHeight: 18 }}>
+              {cents ? (cents >= MIN_CENTS ? t.youGet(usd(netCents(cents))) : t.minAmount) : ""}
+            </div>
+            <label className="block text-[13px] text-pmuted mb-1.5">{t.desc}</label>
+            <textarea className="input w-full mb-4 min-h-[72px]" value={desc} maxLength={240} onChange={(e) => setDesc(e.target.value)} placeholder={t.descPh} />
+            {err && <p className="mb-3 text-[13.5px] text-red-600">{err}</p>}
+            <button type="submit" disabled={busy} className="pay-btn w-full justify-center">
+              {busy ? t.creating : t.create}
+            </button>
+            <p className="mt-3 text-[12px] text-pmuted leading-relaxed">
+              {es ? "Si el nombre es igual al de un paquete, tu página le pone el botón Pagar." : "If the name matches a package, your page gives it a Pay button."}
+            </p>
+          </form>
+        </div>
+      )}
+
+      {/* QR to charge in person: the page or one link */}
+      {qrFor && (
+        <div className="pay-modal" role="dialog" aria-modal="true" aria-label="QR">
+          <button type="button" className="pay-modal-bg" aria-label={es ? "Cerrar" : "Close"} onClick={() => setQrFor(null)} />
+          <div className="pay-modal-card wide">
+            <div className="flex justify-end -mb-2">
+              <button type="button" onClick={() => setQrFor(null)} className="pay-btn-sm icon" aria-label={es ? "Cerrar" : "Close"}>
+                ✕
+              </button>
+            </div>
+            <InPersonQR lang={lang} items={qrItems} initial={qrFor} bare />
+          </div>
         </div>
       )}
     </div>

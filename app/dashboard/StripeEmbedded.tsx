@@ -139,9 +139,11 @@ export function StripeBanner(props: Common) {
 type Tab = "payouts" | "payments" | "account";
 
 // "Tu dinero": deposits and balance, every payment (refunds, disputes), and the bank account.
-export function StripeMoney({ publishableKey, businessId, lang }: Common) {
+export function StripeMoney({ publishableKey, businessId, lang, only }: Common & { only?: Tab }) {
   const instance = useInstance(publishableKey, businessId, lang);
-  const [tab, setTab] = useState<Tab>("payouts");
+  const [picked, setTab] = useState<Tab>("payouts");
+  // Payments' own tabs pick the part (only): then no title or tabs here.
+  const tab = only ?? picked;
   const [failed, setFailed] = useState(false);
   const es = lang === "es";
   const tabs: [Tab, string][] = [
@@ -151,6 +153,8 @@ export function StripeMoney({ publishableKey, businessId, lang }: Common) {
   ];
   return (
     <section className="flex flex-col gap-4 min-w-0">
+      {!only && (
+      <>
       <div className="flex flex-col gap-1">
         <div className="text-[17px] font-[500]">{es ? "Tu dinero" : "Your money"}</div>
         <p className="text-[13.5px] text-muted leading-relaxed">
@@ -173,6 +177,8 @@ export function StripeMoney({ publishableKey, businessId, lang }: Common) {
           </button>
         ))}
       </div>
+      </>
+      )}
       <div className="min-w-0 min-h-[240px]">
         {failed ? (
           <p className="text-[14px] text-muted">
