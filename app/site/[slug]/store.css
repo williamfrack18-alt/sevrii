@@ -1189,3 +1189,9 @@
 .mt .pb-top .thumbs-row .thumbs > :first-child { margin-left: auto; }
 .mt .pb-top .thumbs-row .thumbs > :last-child { margin-right: auto; }
 .mt .final-cta .final-meta { color: #71717a !important; }
+/* "Paga en línea": the payment links that aren't a package, as Sevrii cards */
+.mt #pagar .pay-card-link { background: #fff; border: 0; border-radius: 22px; padding: 22px; gap: 10px; box-shadow: 0 0 0 1px var(--pb-line), 0 20px 44px -30px rgba(18, 19, 15, 0.4); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.mt #pagar .pay-card-link:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(20, 83, 45, 0.3), 0 26px 50px -30px rgba(18, 19, 15, 0.45); }
+.mt #pagar .pay-card-link h3 { font-size: 18px; font-weight: 600; color: #12130f; }
+.mt #pagar .pay-amount { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: #12130f; margin-top: 6px; }
+.mt #pagar .pay-cta { margin-top: 6px; align-self: stretch; }

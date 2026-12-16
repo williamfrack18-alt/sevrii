@@ -428,7 +428,10 @@ function ReadyView({
 
   function openForm(prefill?: Suggestion) {
     setErr(null);
-    const first = prefill ?? toMake[0];
+    // Starts empty, or with a package that still has no link (never with the
+    // offer's discounted variant: typing a new price over it made a "$15 ·
+    // 30% primera vez" link that showed as an extra card on the page).
+    const first = prefill ?? toMake.find((q) => !q.offer);
     setTitle(first?.title ?? "");
     setAmount(first?.amount ?? "");
     setDesc(first?.desc ?? "");

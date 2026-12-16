@@ -38,6 +38,9 @@ const TEXT = {
     error: "No pudimos abrir el pago. Inténtalo de nuevo en un momento.",
     rate: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
     by: "Pagos con",
+    total: "Total a pagar",
+    back: "Volver a la página",
+    safe: "Pago seguro",
   },
   en: {
     title: "Pay",
@@ -53,6 +56,9 @@ const TEXT = {
     error: "We couldn't open the payment. Please try again in a moment.",
     rate: "Too many attempts. Please wait a few minutes and try again.",
     by: "Payments by",
+    total: "Total",
+    back: "Back to the page",
+    safe: "Secure payment",
   },
 };
 
@@ -156,6 +162,18 @@ export default async function PayPage({
           </Script>
         </>
       )}
+      {/* Sevrii's black bar, like the business pages */}
+      <header className="pay-top">
+        <a href={lang === "en" ? "/en" : "/"} className="pay-brand" aria-label="Sevrii">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/assets/sevrii-logo.png" alt="" />
+          <span>Sevrii</span>
+        </a>
+        <span className="pay-safe-tag">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          {t.safe}
+        </span>
+      </header>
       <main className="pay-card">
         {business && (
           <div className="pay-biz">
@@ -165,7 +183,12 @@ export default async function PayPage({
             ) : (
               <span className="pay-initial">{business.name.trim().charAt(0).toUpperCase()}</span>
             )}
-            <span className="pay-biz-name">{business.name}</span>
+            <span className="pay-biz-txt">
+              <span className="pay-biz-name">{business.name}</span>
+              <a href={`/site/${business.slug}`} className="pay-back">
+                ← {t.back}
+              </a>
+            </span>
           </div>
         )}
 
@@ -186,7 +209,10 @@ export default async function PayPage({
           <>
             <h1 className="pay-title">{link.title}</h1>
             {link.description && <p className="pay-desc">{link.description}</p>}
-            <div className="pay-amount">{money(link.amountCents)}</div>
+            <div className="pay-total">
+              <span>{t.total}</span>
+              <strong className="pay-amount">{money(link.amountCents)}</strong>
+            </div>
             {sp.error && <p className="pay-error">{sp.error === "rate" ? t.rate : t.error}</p>}
             {customer && !customer.name ? (
               <CustomerName lang={lang} email={customer.email} />
@@ -196,7 +222,10 @@ export default async function PayPage({
                 <form action={payAction}>
                   <input type="hidden" name="id" value={link.id} />
                   <button type="submit" className="pay-btn">
-                    {t.pay(money(link.amountCents))}
+                    <span>{t.pay(money(link.amountCents))}</span>
+                    <span className="pay-btn-ar" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </span>
                   </button>
                 </form>
               </>
@@ -209,10 +238,15 @@ export default async function PayPage({
                 notice={sp.login ? (lang === "en" ? "Google sign-in didn't finish. Try again or use your email." : "No se pudo entrar con Google. Inténtalo de nuevo o usa tu correo.") : undefined}
               />
             )}
-            <p className="pay-secure">🔒 {t.secure}</p>
+            <p className="pay-secure">{t.secure}</p>
             {/* Paying here (and only here) is what protects the customer. */}
             <div className="pay-protect">
-              <strong>🛡️ {PAY_INSIDE[lang].customerBadge}</strong>
+              <strong>
+                <span className="pay-shield" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.3-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+                </span>
+                {PAY_INSIDE[lang].customerBadge}
+              </strong>
               <ul>
                 {PAY_INSIDE[lang].customer.slice(0, 3).map(([b, d]) => (
                   <li key={b}>

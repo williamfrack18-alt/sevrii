@@ -175,3 +175,42 @@
 .pay-protect li { font-size: 12.5px; line-height: 1.45; color: #166534; }
 .pay-protect p { margin: 0; font-size: 12px; line-height: 1.45; color: #3f6212; }
 .pay-protect a { color: inherit; font-weight: 600; text-decoration: underline; }
+
+/* ===== Sevrii's look (Dec 2026): black top bar, pearl background, white card,
+   emerald pay button, pearl protection box ===== */
+.pay { justify-content: flex-start; padding: 0 0 28px; background: radial-gradient(ellipse 80% 60% at 50% 0%, #ffffff 0%, #f1f1ef 55%, #e6e7e4 100%); }
+.pay-top { position: sticky; top: 0; z-index: 10; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 40px); background: #000; border-bottom: 1px solid rgba(255, 255, 255, 0.1); margin-bottom: clamp(24px, 6vh, 56px); }
+.pay-brand { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+.pay-brand img { width: 24px; height: 24px; object-fit: contain; }
+.pay-safe-tag { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.pay-card { max-width: 480px; border-radius: 26px; padding: 30px 30px 28px; box-shadow: 0 0 0 1px rgba(18, 19, 15, 0.07), 0 30px 70px -40px rgba(18, 19, 15, 0.45); }
+.pay-biz { margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(18, 19, 15, 0.08); }
+.pay-initial { background: #14532d; border-radius: 14px; }
+.pay-biz-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pay-biz-name { font-size: 16.5px; font-weight: 600; color: #12130f; }
+.pay-back { font-size: 13px; color: #5c5f56; text-decoration: none; }
+.pay-back:hover { color: #14532d; text-decoration: underline; }
+.pay-title { font-size: 27px; font-weight: 600; letter-spacing: -0.02em; color: #12130f; }
+.pay-desc { color: #5c5f56; }
+.pay-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 22px; padding: 16px 18px; border-radius: 16px; background: #f4f4f2; box-shadow: inset 0 0 0 1px rgba(18, 19, 15, 0.06); }
+.pay-total > span { font-size: 13.5px; color: #5c5f56; }
+.pay-total .pay-amount { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.03em; color: #12130f; }
+.pay-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 56px; padding: 0 8px 0 24px; background: #14532d; font-size: 16.5px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 28px -16px rgba(20, 83, 45, 0.9); transition: background 0.15s ease; }
+.pay-btn:hover { filter: none; background: #0f4024; }
+.pay-btn-ar { width: 40px; height: 40px; border-radius: 999px; background: #fff; color: #14532d; display: flex; align-items: center; justify-content: center; transition: transform 0.15s ease; }
+.pay-btn:hover .pay-btn-ar { transform: translateX(3px); }
+.pay-secure { color: #71717a; }
+.pay-protect { background: #f4f4f2; box-shadow: inset 0 0 0 1px rgba(18, 19, 15, 0.08); color: #12130f; border-radius: 18px; padding: 16px 18px; }
+.pay-protect strong { display: flex; align-items: center; gap: 9px; font-size: 14.5px; margin-bottom: 8px; }
+.pay-shield { width: 28px; height: 28px; border-radius: 999px; background: #14532d; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.pay-protect li { color: #3f4441; }
+.pay-protect li b { color: #12130f; }
+.pay-protect p { color: #5c5f56; }
+.pay-protect a { color: #14532d; }
+.pay-check { background: #14532d; }
+.pay-google { box-shadow: inset 0 0 0 1px rgba(10, 10, 10, 0.16); }
+@media (max-width: 480px) {
+  .pay-top { margin-bottom: 18px; }
+  .pay-card { margin: 0 12px; width: auto; align-self: stretch; padding: 24px 20px 22px; }
+  .pay-total .pay-amount { font-size: 32px; }
+}
