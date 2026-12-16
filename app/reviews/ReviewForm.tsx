@@ -34,7 +34,7 @@ const TEXT = {
 
 // A verified review: only shows to someone who bought from this business
 // (their signed-in account, or the link emailed after paying).
-export default function ReviewForm({ businessId, businessName, lang, token }: { businessId: string; businessName: string; lang: "es" | "en"; token?: string }) {
+export default function ReviewForm({ businessId, businessName, lang, token, start = 0 }: { businessId: string; businessName: string; lang: "es" | "en"; token?: string; start?: number }) {
   const t = TEXT[lang];
   const [state, setState] = useState<ReviewState | null>(null);
   const [rating, setRating] = useState(0);
@@ -50,7 +50,7 @@ export default function ReviewForm({ businessId, businessName, lang, token }: { 
       .then((s) => {
         if (!alive) return;
         setState(s);
-        setRating(s.rating);
+        setRating(s.rating || start);
         setText(s.text);
         setName(s.name);
       })
@@ -58,6 +58,7 @@ export default function ReviewForm({ businessId, businessName, lang, token }: { 
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [businessId, token]);
 
   if (!state?.canReview) return null;

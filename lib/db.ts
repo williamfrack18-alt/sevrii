@@ -648,6 +648,10 @@ async function migrate(): Promise<void> {
       `;
       await sql`CREATE INDEX IF NOT EXISTS purchases_customer_idx ON purchases ("customerId", "businessId")`;
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS purchases_review_token_idx ON purchases ("reviewTokenHash") WHERE "reviewTokenHash" IS NOT NULL`;
+      // Review reminders sent after the purchase (0, 1 or 2), and the extra
+      // review links those reminders carry (the first email's link keeps working).
+      await sql`ALTER TABLE purchases ADD COLUMN IF NOT EXISTS "reviewReminders" INTEGER NOT NULL DEFAULT 0`;
+      await sql`CREATE TABLE IF NOT EXISTS review_tokens ("tokenHash" TEXT PRIMARY KEY, "sessionId" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now())`;
       await sql`
         CREATE TABLE IF NOT EXISTS business_reviews (
           id TEXT PRIMARY KEY,
@@ -3294,8 +3298,45 @@ export async function setPurchaseReviewToken(sessionId: string, tokenHash: strin
 
 export async function purchaseByReviewToken(tokenHash: string): Promise<{ businessId: string; customerId: string | null } | null> {
   await ensureSchema();
-  const rows = (await sql`SELECT "businessId", "customerId" FROM purchases WHERE "reviewTokenHash" = ${tokenHash}`) as { businessId: string; customerId: string | null }[];
+  const rows = (await sql`SELECT "businessId", "customerId" FROM purchases WHERE "reviewTokenHash" = ${tokenHash}
+    UNION ALL SELECT p."businessId", p."customerId" FROM review_tokens t JOIN purchases p ON p."sessionId" = t."sessionId" WHERE t."tokenHash" = ${tokenHash}
+    LIMIT 1`) as { businessId: string; customerId: string | null }[];
   return rows[0] ?? null;
+}
+
+export async function addReviewToken(sessionId: string, tokenHash: string): Promise<void> {
+  await ensureSchema();
+  await sql`INSERT INTO review_tokens ("tokenHash", "sessionId") VALUES (${tokenHash}, ${sessionId}) ON CONFLICT DO NOTHING`;
+}
+
+// Purchases whose customer hasn't reviewed the business yet and is due a
+// reminder: the 1st about 3 days after paying, the 2nd (last) about 10 days after.
+export type ReviewReminder = { sessionId: string; businessId: string; customerId: string; email: string; name: string; reminders: number };
+export async function dueReviewReminders(limit = 200): Promise<ReviewReminder[]> {
+  await ensureSchema();
+  const rows = (await sql`
+    SELECT p."sessionId", p."businessId", p."customerId", c.email, c.name, p."reviewReminders" AS reminders
+    FROM purchases p JOIN customers c ON c.id = p."customerId"
+    WHERE p."customerId" IS NOT NULL
+      AND p."createdAt" > now() - interval '30 days'
+      AND ((p."reviewReminders" = 0 AND p."createdAt" < now() - interval '3 days') OR (p."reviewReminders" = 1 AND p."createdAt" < now() - interval '10 days'))
+      AND NOT EXISTS (SELECT 1 FROM business_reviews r WHERE r."businessId" = p."businessId" AND r."customerId" = p."customerId")
+    ORDER BY p."createdAt" ASC LIMIT ${limit}`) as { sessionId: string; businessId: string; customerId: string; email: string; name: string; reminders: number }[];
+  return rows.map((r) => ({ ...r, reminders: Number(r.reminders) }));
+}
+
+// Claims the reminder (so two runs never send it twice).
+export async function markReviewReminder(sessionId: string, from: number): Promise<boolean> {
+  await ensureSchema();
+  const rows = (await sql`UPDATE purchases SET "reviewReminders" = ${from + 1} WHERE "sessionId" = ${sessionId} AND "reviewReminders" = ${from} RETURNING "sessionId"`) as unknown[];
+  return rows.length > 0;
+}
+
+// The businesses this customer already reviewed.
+export async function reviewedBusinessIds(customerId: string): Promise<string[]> {
+  await ensureSchema();
+  const rows = (await sql`SELECT "businessId" FROM business_reviews WHERE "customerId" = ${customerId}`) as { businessId: string }[];
+  return rows.map((r) => r.businessId);
 }
 
 export async function customerBoughtFrom(customerId: string, businessId: string): Promise<boolean> {
@@ -3351,16 +3392,19 @@ export async function getBusinessReview(businessId: string, customerId: string):
 }
 
 // Public: what the page shows (hidden ones never). Owner: every review.
-export async function listBusinessReviews(businessId: string, limit = 20, owner = false): Promise<{ list: BusinessReviewRow[]; avg: number | null; count: number }> {
+export async function listBusinessReviews(businessId: string, limit = 20, owner = false): Promise<{ list: BusinessReviewRow[]; avg: number | null; count: number; stars: number[] }> {
   await ensureSchema();
-  const [rows, agg] = await Promise.all([
+  const [rows, agg, dist] = await Promise.all([
     owner
       ? sql`SELECT * FROM business_reviews WHERE "businessId" = ${businessId} ORDER BY "createdAt" DESC LIMIT ${limit}`
       : sql`SELECT * FROM business_reviews WHERE "businessId" = ${businessId} AND hidden = false ORDER BY "createdAt" DESC LIMIT ${limit}`,
     sql`SELECT AVG(rating)::float AS avg, COUNT(*)::int AS n FROM business_reviews WHERE "businessId" = ${businessId} AND hidden = false`,
+    sql`SELECT rating, COUNT(*)::int AS n FROM business_reviews WHERE "businessId" = ${businessId} AND hidden = false GROUP BY rating`,
   ]);
   const a = (agg as { avg: number | null; n: number }[])[0];
-  return { list: (rows as Record<string, unknown>[]).map(bizReviewRow), avg: a?.n ? Math.round((a.avg ?? 0) * 10) / 10 : null, count: a?.n ?? 0 };
+  // How many reviews have 5, 4, 3, 2 and 1 stars.
+  const stars = [5, 4, 3, 2, 1].map((n) => (dist as { rating: number; n: number }[]).find((d) => Number(d.rating) === n)?.n ?? 0);
+  return { list: (rows as Record<string, unknown>[]).map(bizReviewRow), avg: a?.n ? Math.round((a.avg ?? 0) * 10) / 10 : null, count: a?.n ?? 0, stars };
 }
 
 export async function replyBusinessReview(businessId: string, id: string, reply: string): Promise<boolean> {

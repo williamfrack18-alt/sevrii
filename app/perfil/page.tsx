@@ -8,12 +8,14 @@ import { getLang } from "@/lib/lang";
 import { googleReady } from "@/lib/google";
 import CustomerLogin from "@/components/CustomerLogin";
 import LangToggle from "@/components/LangToggle";
-import { HashTab, LogoutButton, NameEdit, RemoveButton } from "./ProfileBits";
+import { HashTab, LogoutButton, NameEdit, RemoveButton, ReviewStrip } from "./ProfileBits";
+import { reviewedBusinessIds } from "@/lib/db";
 import ClaimButton from "./ClaimButton";
 import { CLAIM_DAYS, claimsForCustomer } from "@/lib/offPlatform";
 import { PAY_INSIDE } from "@/lib/payInside";
 import "@/app/pay/[id]/pay.css";
 import "@/app/site/[slug]/store.css";
+import "@/app/reviews/reviews.css";
 import "./perfil.css";
 
 // The customer's profile (the person who hires services on Sevrii): their
@@ -94,7 +96,7 @@ function Ico({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ login?: string; tab?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ login?: string; tab?: string; resena?: string }> }) {
   const lang = (await getLang()) === "en" ? "en" : "es";
   const es = lang === "es";
   const t = T[lang];
@@ -178,12 +180,23 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const [{ cart, purchases }, claims, chats, calls] = await Promise.all([
+  const [{ cart, purchases }, claims, chats, calls, reviewedIds] = await Promise.all([
     customerProfile(customer.id),
     claimsForCustomer(customer.id).catch(() => []),
     customerChats(customer.email).catch(() => []),
     customerCalls(customer.email).catch(() => []),
+    reviewedBusinessIds(customer.id).catch(() => [] as string[]),
   ]);
+  // Reviews: one per business. The newest purchase of each business not yet
+  // reviewed carries the "¿Cómo te fue?" strip.
+  const reviewed = new Set(reviewedIds);
+  const askReview = new Set<string>();
+  const toReview: ProfileBusiness[] = [];
+  for (const p of purchases)
+    if (!reviewed.has(p.business.id) && !toReview.some((b) => b.id === p.business.id)) {
+      toReview.push(p.business);
+      askReview.add(p.id);
+    }
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "inicio";
   // The latest claim on each purchase (Sevrii Guarantee).
   const claimOf = new Map<string, string>();
@@ -198,6 +211,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const liveCalls = calls.filter((c) => c.status === "proposed" || c.status === "accepted");
   const pastCalls = calls.filter((c) => !liveCalls.includes(c));
   const count: Partial<Record<Tab, number>> = { pedidos: purchases.length, carrito: cart.length, mensajes: chats.length, videollamadas: liveCalls.length };
+  // The badge in the menu: what needs the customer (to pay, to review, calls).
+  const badge: Partial<Record<Tab, number>> = { pedidos: toReview.length, carrito: cart.length, videollamadas: liveCalls.length };
   // Every business this customer has talked to or bought from, newest first.
   const seen = new Set<string>();
   const businesses: ProfileBusiness[] = [];
@@ -257,13 +272,15 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const orderList = (list: typeof purchases) => (
     <ul className="pf-list">
       {list.map((p) => (
-        <li key={p.id} className="pf-row">
+        <li key={p.id} className="pf-order">
+        <div className="pf-row">
           <Logo b={p.business} />
           <div className="pf-row-main">
             <a href={`/site/${p.business.slug}`} className="pf-biz">{p.business.name}</a>
             <span className="pf-item">{p.title}</span>
             <span className="pf-meta">
               <span className="pf-chip ok">✓ {t.paid}</span> {date(p.at)}
+              {reviewed.has(p.business.id) && <span className="pf-chip star">★ {es ? "Reseña publicada" : "Review posted"}</span>}
             </span>
           </div>
           <div className="pf-row-end">
@@ -275,6 +292,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <ClaimButton sessionId={p.id} lang={lang} />
             ) : null}
           </div>
+        </div>
+          {askReview.has(p.id) && <ReviewStrip businessId={p.business.id} businessName={p.business.name} lang={lang} open={sp.resena === p.business.id} />}
         </li>
       ))}
     </ul>
@@ -377,6 +396,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <span>
             <b>{es ? `${cart.length} ${cart.length === 1 ? "servicio" : "servicios"} sin pagar` : `${cart.length} unpaid ${cart.length === 1 ? "service" : "services"}`}</b>
             <small>{money(cartTotal)} · {es ? "Termina tu pago" : "Finish your payment"}</small>
+          </span>
+          <span className="pf-todo-go">→</span>
+        </a>
+      );
+    for (const b of toReview.slice(0, 2))
+      todo.push(
+        <a key={`rv-${b.id}`} href={`/perfil?tab=pedidos&resena=${encodeURIComponent(b.id)}#resena-${b.id}`} className="pf-todo">
+          <span className="pf-todo-ico star">★</span>
+          <span>
+            <b>{es ? `Deja tu reseña de ${b.name}` : `Leave your review of ${b.name}`}</b>
+            <small>{es ? "¿Cómo te fue? Es muy importante para otros clientes y para el negocio." : "How did it go? It matters a lot to other customers and to the business."}</small>
           </span>
           <span className="pf-todo-go">→</span>
         </a>
@@ -546,7 +576,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <a key={k} href={k === "inicio" ? "/perfil" : `/perfil?tab=${k}`} className={k === tab ? "on" : ""} aria-current={k === tab ? "page" : undefined}>
                 <Ico d={NAV[k].d} />
                 <span>{NAV[k][lang]}</span>
-                {(count[k] || 0) > 0 && k !== "pedidos" && k !== "mensajes" && <em>{count[k]}</em>}
+                {(badge[k] || 0) > 0 && <em className={k === "pedidos" ? "star" : ""}>{k === "pedidos" ? `★ ${badge[k]}` : badge[k]}</em>}
               </a>
             ))}
           </nav>

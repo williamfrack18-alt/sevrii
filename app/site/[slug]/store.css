@@ -1226,3 +1226,38 @@
 .mt .talk-btns .talk-btn { margin-top: 0; }
 .mt .talk-btn.ghost.dark { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
 .mt .talk-btn.ghost.dark:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* Reviews: the summary (average, stars, bars) next to the review cards. */
+.mt .rv-layout { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
+@media (min-width: 900px) { .mt .rv-layout { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; } }
+.mt .rv-summary { background: #fff; border-radius: 22px; padding: 24px; box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.07), 0 18px 40px -30px rgba(10, 10, 10, 0.35); display: flex; flex-direction: column; gap: 6px; }
+@media (min-width: 900px) { .mt .rv-summary { position: sticky; top: 96px; } }
+.mt .rv-big { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: #0a0a0a; }
+.mt .rv-big-stars { color: #f59e0b; font-size: 22px; letter-spacing: 3px; }
+.mt .rv-big-stars .rv-off { color: #e4e4e7; }
+.mt .rv-total { font-size: 14px; color: var(--ink-dim); margin-bottom: 8px; }
+.mt .rv-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.mt .rv-bars li { display: grid; grid-template-columns: 34px 1fr 22px; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); }
+.mt .rv-bar { height: 8px; border-radius: 999px; background: #f1f1ef; overflow: hidden; }
+.mt .rv-bar > span { display: block; height: 100%; border-radius: 999px; background: #f59e0b; }
+.mt .rv-bar-n { text-align: right; font-variant-numeric: tabular-nums; }
+.mt .rv-proof { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; color: #14532d; }
+.mt .rv-proof svg { flex: none; margin-top: 1px; }
+.mt .rv-section .rv-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.mt .rv-section .rv-card, .mt[data-design] .rv-section .rv-card { background: #fff; border-radius: 20px; padding: 20px; gap: 10px; box-shadow: 0 0 0 1px rgba(10, 10, 10, 0.07), 0 18px 40px -32px rgba(10, 10, 10, 0.35); }
+.mt .rv-head { display: flex; align-items: center; gap: 11px; }
+.mt .rv-av { width: 40px; height: 40px; flex: none; border-radius: 999px; display: grid; place-items: center; background: #14532d; color: #fff; font-weight: 700; font-size: 16px; }
+.mt .rv-who { display: flex; flex-direction: column; min-width: 0; }
+.mt .rv-who strong { font-size: 15px; color: #0a0a0a; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt .rv-who small { font-size: 12.5px; color: #15803d; }
+.mt .rv-section .rv-text { font-size: 15.5px; line-height: 1.55; }
+@media (max-width: 899px) {
+  .mt .rv-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; align-items: center; padding: 20px; }
+  .mt .rv-score { display: flex; flex-direction: column; gap: 4px; }
+  .mt .rv-big { font-size: 46px; }
+  .mt .rv-big-stars { font-size: 17px; letter-spacing: 2px; }
+  .mt .rv-total { font-size: 12.5px; margin: 0; }
+  .mt .rv-bars { gap: 5px; }
+  .mt .rv-bars li { grid-template-columns: 30px 1fr 16px; font-size: 12px; }
+  .mt .rv-proof { grid-column: 1 / -1; }
+}

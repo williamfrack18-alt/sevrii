@@ -94,6 +94,24 @@
   .pf-row-end { width: 100%; padding-left: 60px; justify-content: flex-start; }
 }
 
+.pf-order { border-top: 1px solid rgba(10, 10, 10, 0.06); }
+.pf-order:first-child { border-top: 0; }
+.pf-order .pf-row { border-top: 0; }
+.pf-chip.star { background: #fef3c7; color: #92400e; }
+.pf-nav em.star { background: #f59e0b; color: #fff; }
+.pf-todo-ico.star { background: #fef3c7; color: #d97706; font-size: 20px; }
+.pf-rv-strip { display: flex; align-items: center; gap: 16px; margin: 0 0 16px 60px; padding: 14px 16px; border-radius: 16px; background: #fffbeb; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.28); flex-wrap: wrap; }
+.pf-rv-txt { flex: 1 1 220px; display: flex; flex-direction: column; min-width: 0; }
+.pf-rv-txt b { font-size: 14.5px; }
+.pf-rv-txt small { font-size: 12.5px; color: #78716c; }
+.pf-rv-stars { display: flex; gap: 2px; }
+.pf-rv-stars button { border: 0; background: none; padding: 2px; font-size: 28px; line-height: 1; color: #e7d9b0; cursor: pointer; transition: transform 0.1s ease, color 0.1s ease; }
+.pf-rv-stars button.on { color: #f59e0b; transform: scale(1.08); }
+.pf-rv-form { margin: 0 0 16px 60px; }
+.pf-rv-form .rv-form { margin-top: 0; background: #fffbeb; box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.28); }
+.pf-rv-form .rv-btn { background: #14532d; }
+@media (max-width: 640px) { .pf-rv-strip, .pf-rv-form { margin-left: 0; } }
+
 .pf-empty-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 0; }
 .pf-empty-box b { font-size: 16px; }
 .pf-empty-box p { margin: 0 0 8px; font-size: 14.5px; color: #52525b; line-height: 1.5; }

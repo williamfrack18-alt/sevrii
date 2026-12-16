@@ -650,33 +650,63 @@ export default async function PublicBusinessPage({
   const reviewDate = (iso: string) => (iso ? new Date(iso).toLocaleDateString(site.lang === "en" ? "en-US" : "es-US", { month: "short", year: "numeric" }) : "");
   const reviewsNode =
     reviews.count > 0 && reviews.avg !== null ? (
-      <section className="block wrap" id="resenas">
+      <section className="block wrap rv-section" id="resenas">
         <div className="section-head">
           <span className="eyebrow grad-text">{site.lang === "en" ? "Reviews" : "Reseñas"}</span>
-          <h2>
-            <span className="rv-avg">★ {reviews.avg.toFixed(1)}</span>{" "}
-            <span className="rv-count">{site.lang === "en" ? `${reviews.count} verified ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña verificada" : "reseñas verificadas"}`}</span>
-          </h2>
+          <h2>{site.lang === "en" ? "What customers say" : "Lo que dicen los clientes"}</h2>
         </div>
-        <div className="rv-grid">
-          {reviews.list.map((r) => (
-            <article key={r.id} className="rv-card">
-              <div className="rv-stars-row" aria-label={`${r.rating}/5`}>
-                {"★★★★★".slice(0, r.rating)}
-                <span className="rv-off">{"★★★★★".slice(r.rating)}</span>
-              </div>
-              {r.text && <p className="rv-text">{r.text}</p>}
-              <div className="rv-meta">
-                <strong>{r.name}</strong> · {site.lang === "en" ? "Verified purchase" : "Compra verificada"} · {reviewDate(r.createdAt)}
-              </div>
-              {r.reply && (
-                <div className="rv-reply">
-                  <strong>{site.lang === "en" ? `Reply from ${business.name}` : `Respuesta de ${business.name}`}</strong>
-                  <p>{r.reply}</p>
+        <div className="rv-layout">
+          {/* The summary: average, stars and how many of each. */}
+          <aside className="rv-summary">
+            <div className="rv-score">
+            <div className="rv-big">{reviews.avg.toFixed(1)}</div>
+            <div className="rv-big-stars" aria-label={`${reviews.avg.toFixed(1)}/5`}>
+              {"★★★★★".slice(0, Math.floor(reviews.avg + 0.25))}
+              <span className="rv-off">{"★★★★★".slice(Math.floor(reviews.avg + 0.25))}</span>
+            </div>
+            <div className="rv-total">{site.lang === "en" ? `${reviews.count} verified ${reviews.count === 1 ? "review" : "reviews"}` : `${reviews.count} ${reviews.count === 1 ? "reseña verificada" : "reseñas verificadas"}`}</div>
+            </div>
+            <ul className="rv-bars">
+              {[5, 4, 3, 2, 1].map((n, i) => {
+                const c = (reviews as { stars?: number[] }).stars?.[i] ?? reviews.list.filter((r) => r.rating === n).length;
+                return (
+                  <li key={n}>
+                    <span>{n} ★</span>
+                    <span className="rv-bar"><span style={{ width: `${reviews.count ? Math.round((c / reviews.count) * 100) : 0}%` }} /></span>
+                    <span className="rv-bar-n">{c}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="rv-proof">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+              {site.lang === "en" ? "Only customers who paid on Sevrii can review." : "Solo pueden reseñar clientes que pagaron en Sevrii."}
+            </p>
+          </aside>
+          <div className="rv-grid">
+            {reviews.list.map((r) => (
+              <article key={r.id} className="rv-card">
+                <div className="rv-head">
+                  <span className="rv-av" aria-hidden="true">{(r.name || "?").trim().charAt(0).toUpperCase()}</span>
+                  <span className="rv-who">
+                    <strong>{r.name || (site.lang === "en" ? "Customer" : "Cliente")}</strong>
+                    <small>✓ {site.lang === "en" ? "Verified purchase" : "Compra verificada"} · {reviewDate(r.createdAt)}</small>
+                  </span>
                 </div>
-              )}
-            </article>
-          ))}
+                <div className="rv-stars-row" aria-label={`${r.rating}/5`}>
+                  {"★★★★★".slice(0, r.rating)}
+                  <span className="rv-off">{"★★★★★".slice(r.rating)}</span>
+                </div>
+                {r.text && <p className="rv-text">{r.text}</p>}
+                {r.reply && (
+                  <div className="rv-reply">
+                    <strong>{site.lang === "en" ? `Reply from ${business.name}` : `Respuesta de ${business.name}`}</strong>
+                    <p>{r.reply}</p>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
         </div>
       </section>
     ) : null;

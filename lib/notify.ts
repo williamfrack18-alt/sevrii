@@ -362,6 +362,30 @@ export async function emailReviewLink(business: BusinessRow, to: string, name: s
   }
 }
 
+// "No olvides dejar tu reseña": a few days after paying (and once more a week
+// later) when the customer hasn't reviewed the business yet.
+export async function emailReviewReminder(business: BusinessRow, to: string, name: string, token: string, last: boolean): Promise<boolean> {
+  if (!emailReady()) return false;
+  try {
+    const es = business.site.lang !== "en";
+    const first = name.trim().split(/\s+/)[0] || "";
+    const { html, text } = simpleEmail({
+      title: es ? `¿Cómo te fue con ${business.name}?` : `How did it go with ${business.name}?`,
+      intro: es
+        ? `Hola${first ? ` ${first}` : ""}. ${last ? "Último recordatorio: " : ""}todavía no dejas tu reseña de ${business.name}. Toma menos de un minuto y ayuda muchísimo: otras personas deciden gracias a ti, y ${business.name} sabe qué hace bien. Aparece en su página como compra verificada.`
+        : `Hi${first ? ` ${first}` : ""}. ${last ? "Last reminder: " : ""}you haven't reviewed ${business.name} yet. It takes less than a minute and helps a lot: other people decide thanks to you, and ${business.name} learns what they do well. It shows on their page as a verified purchase.`,
+      button: es ? "Dejar mi reseña ★★★★★" : "Leave my review ★★★★★",
+      url: `${siteUrl()}/resena/${token}`,
+      outro: es ? "Si todavía no terminan tu servicio, déjala cuando termine con este mismo link." : "If your service isn't finished yet, leave it once it is with this same link.",
+    });
+    await sendEmail(to, es ? `No olvides tu reseña para ${business.name} ⭐` : `Don't forget your review for ${business.name} ⭐`, html, text);
+    return true;
+  } catch (err) {
+    console.error("[notify] review reminder failed", (err as Error)?.message);
+    return false;
+  }
+}
+
 // Payments just turned on: the very next thing is a payment link for each
 // package, or the page has no Pay buttons. Once per business.
 export async function notifyPaymentsReady(business: BusinessRow): Promise<void> {
