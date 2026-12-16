@@ -31,6 +31,7 @@ import ChatsView, { warmChats } from "./ChatsView";
 import SevriiLoader from "@/components/SevriiLoader";
 import { unreadChatsAction } from "@/app/chatActions";
 import { unreadNoticesAction } from "@/app/noticeActions";
+import { missingPayLinksAction } from "@/app/paymentsActions";
 import NoticesView, { BellIcon } from "./NoticesView";
 import { StoreTabs, MarketingTabs, STORE_TABS, type StoreTab } from "./SectionTabs";
 import { BRAND_BTN } from "@/lib/panel";
@@ -99,6 +100,8 @@ export default function DashboardTabs({
   const [unreadChats, setUnreadChats] = useState(0);
   // Notificaciones (the bell): messages from Sevrii and account notices.
   const [unreadNotices, setUnreadNotices] = useState(0);
+  // Packages with no payment link once Payments is on (no Pay button yet).
+  const [unpaidPackages, setUnpaidPackages] = useState(0);
   useEffect(() => {
     let alive = true;
     const check = () => {
@@ -107,6 +110,9 @@ export default function DashboardTabs({
         .catch(() => {});
       unreadNoticesAction()
         .then((n) => alive && setUnreadNotices(n))
+        .catch(() => {});
+      missingPayLinksAction()
+        .then((m) => alive && setUnpaidPackages(m.length))
         .catch(() => {});
     };
     check();
@@ -525,6 +531,7 @@ export default function DashboardTabs({
                   {!railOpen && <span className="rail-tip">{it.label}</span>}
                   {railOpen && <span className="grow text-left whitespace-nowrap truncate">{it.label}</span>}
                   {/* Unread chats live in Store's Conversaciones tab: the count shows on Store. */}
+                  {it.id === "payments" && unpaidPackages > 0 && (railOpen ? <span className="dash-badge pay-badge" title={lang === "es" ? "Crea los pagos de tu página" : "Create your page's payments"}>!</span> : <span className="absolute top-2 right-3 h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />)}
                   {it.id === "store" && unreadChats > 0 && (railOpen ? <span className="dash-badge">{unreadChats > 99 ? "99+" : unreadChats}</span> : <span className="absolute top-2 right-3 h-2 w-2 rounded-full bg-pgreen" />)}
                   {railOpen && it.soon && <span className="dash-soon">{t.dashboard.soon}</span>}
                   {railOpen && it.isNew && claudeOn !== false && (
@@ -613,6 +620,7 @@ export default function DashboardTabs({
             projectLimit={limits.projects}
             business={currentBusiness}
             unreadChats={unreadChats}
+            unpaidPackages={unpaidPackages}
             userEmail={userEmail}
           />
         )}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyStripeSignature } from "@/lib/billing";
 import { getBusinessByStripeAccount } from "@/lib/db";
-import { notifyPaymentReceived } from "@/lib/notify";
+import { notifyPaymentReceived, notifyPaymentsReady } from "@/lib/notify";
 import { refreshPayStatus } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,10 @@ export async function POST(req: Request) {
       // The status is always read again from Stripe, never taken from the event.
       const accountId = event.account || (s?.object === "account" ? s.id : undefined);
       const business = accountId ? await getBusinessByStripeAccount(accountId) : undefined;
-      if (business) await refreshPayStatus(business);
+      if (business) {
+        const status = await refreshPayStatus(business);
+        if (status === "ready" && business.payStatus !== "ready") await notifyPaymentsReady(business);
+      }
     }
   } catch (err) {
     console.error("[connect] webhook failed", (err as Error)?.message);

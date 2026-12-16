@@ -113,8 +113,10 @@ export default function ProjectsView({
   projectLimit = MAX_PROJECTS,
   business,
   unreadChats = 0,
+  unpaidPackages = 0,
   userEmail = "",
 }: {
+  unpaidPackages?: number;
   projectLimit?: number;
   projects: ClientProject[];
   activeId: string;
@@ -158,6 +160,10 @@ export default function ProjectsView({
           ? { title: tx.next.store, sub: tx.next.storeSub, view: "store" }
           : !business.payReady && !isWork
             ? { title: tx.next.payments, sub: tx.next.paymentsSub, view: "payments" }
+            : unpaidPackages > 0 && !isWork
+            ? lang === "es"
+              ? { title: "Crea los pagos de tu página", sub: `Tus cobros están activos, pero ${unpaidPackages === 1 ? "tu paquete no tiene" : `${unpaidPackages} paquetes no tienen`} botón Pagar. Crea un link de pago para cada uno: es un solo toque.`, view: "payments" }
+              : { title: "Create your page's payments", sub: `Payments are on, but ${unpaidPackages === 1 ? "your package has" : `${unpaidPackages} packages have`} no Pay button. Create a payment link for each one: it's one tap.`, view: "payments" }
             : !approved
             ? { title: tx.next.marketing, sub: tx.next.marketingSub, view: "marketing" }
             : { title: tx.next.running, sub: tx.next.runningSub, view: "marketing" };
@@ -170,6 +176,27 @@ export default function ProjectsView({
   return (
     <div className="min-h-[calc(100dvh-var(--hdr))] md:min-h-screen">
       <div className="max-w-[1120px] mx-auto px-4 md:px-10 pt-5 md:pt-14 pb-12 md:pb-20 flex flex-col gap-5 md:gap-6">
+        {/* Payments on but packages without a payment link: no Pay button on the page yet. */}
+        {unpaidPackages > 0 && !isWork && (
+          <section className="pay-alert" role="alert">
+            <span className="pay-alert-ic" aria-hidden="true">!</span>
+            <div className="min-w-0 grow flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+              <div className="min-w-0 grow">
+                <div className="pay-alert-k">{lang === "es" ? "Importante · Falta un paso" : "Important · One step left"}</div>
+                <h2 className="pay-alert-h">{lang === "es" ? "Crea los pagos de tu página" : "Create your page's payments"}</h2>
+                <p className="pay-alert-p !mt-1">
+                  {lang === "es"
+                    ? `Tus cobros están activos, pero ${unpaidPackages === 1 ? "tu paquete no tiene" : `${unpaidPackages} paquetes no tienen`} botón Pagar: tus clientes todavía no te pueden pagar.`
+                    : `Payments are on, but ${unpaidPackages === 1 ? "your package has" : `${unpaidPackages} packages have`} no Pay button: customers can't pay you yet.`}
+                </p>
+              </div>
+              <button type="button" onClick={() => onNavigate("payments")} className="pay-alert-btn !mt-0 shrink-0 self-start md:self-center">
+                {lang === "es" ? "Crear los pagos" : "Create the payments"} <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* The page's numbers, the greeting and the visitors' map */}
         <HomeHero businessId={business.id} name={name} lang={lang} />
 

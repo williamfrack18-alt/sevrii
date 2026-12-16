@@ -361,3 +361,24 @@ export async function emailReviewLink(business: BusinessRow, to: string, name: s
     console.error("[notify] review link failed", (err as Error)?.message);
   }
 }
+
+// Payments just turned on: the very next thing is a payment link for each
+// package, or the page has no Pay buttons. Once per business.
+export async function notifyPaymentsReady(business: BusinessRow): Promise<void> {
+  try {
+    const user = await getUserById(business.userId);
+    const en = user?.lang === "en";
+    await notifyUser(business.userId, {
+      kind: "payment",
+      key: `pay-ready:${business.id}`,
+      email: true,
+      link: "/dashboard?view=payments",
+      title: en ? "Payments are on: now create your page's payments" : "Tus cobros están activos: ahora crea los pagos de tu página",
+      body: en
+        ? `Stripe approved ${business.name}. One step left before customers can pay you: create a payment link for each package on your page (same name and price). Until then your packages show no Pay button. In Sevrii → Payments it takes one tap.`
+        : `Stripe aprobó ${business.name}. Falta un paso para que tus clientes te puedan pagar: crear un link de pago para cada paquete de tu página (mismo nombre y precio). Mientras no lo hagas, tus paquetes no muestran el botón Pagar. En Sevrii → Payments es un solo toque.`,
+    });
+  } catch (err) {
+    console.error("[notify] payments ready", (err as Error)?.message);
+  }
+}

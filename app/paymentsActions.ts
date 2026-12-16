@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { limitsFor } from "@/lib/billing";
-import { countPaymentLinks, createPaymentLink, getBusinessById, listPaymentLinks, setPaymentLinkActive, type PayStatus } from "@/lib/db";
+import { countPaymentLinks, createPaymentLink, getBusinessById, listPaymentLinks, listServices, setPaymentLinkActive, type PayStatus } from "@/lib/db";
+import { notifyPaymentsReady } from "@/lib/notify";
+import { packagesWithoutPayLink } from "@/lib/payMatch";
 import { allow } from "@/lib/guard";
 import {
   listReceivedPayments,
@@ -52,6 +54,7 @@ export async function loadPaymentsAction(): Promise<PaymentsState> {
   if (!base.ready || !business.stripeAccountId) return base;
   try {
     const { status, blocked } = await refreshPayState(business);
+    if (status === "ready" && business.payStatus !== "ready") await notifyPaymentsReady(business);
     const fresh = (await getBusinessById(business.id)) ?? business;
     const payments = status === "ready" ? await listReceivedPayments(fresh) : [];
     return { ...base, status, blocked, payments };
@@ -130,4 +133,14 @@ export async function setPayLinkActiveAction(id: string, active: boolean): Promi
   const { business } = await requireBusiness();
   await setPaymentLinkActive(String(id), business.id, Boolean(active));
   return (await listPaymentLinks(business.id)).map(toClient);
+}
+
+// The packages on the page that still have no payment link (so no Pay button),
+// once Payments is on. Drives the alerts in Payments, Inicio and the menu.
+export async function missingPayLinksAction(): Promise<{ name: string; price: string | null }[]> {
+  const user = await getCurrentUser();
+  const business = user?.business;
+  if (!business || business.site.kind === "job" || business.payStatus !== "ready" || !business.stripeAccountId) return [];
+  const [services, links] = await Promise.all([listServices(business.id), listPaymentLinks(business.id)]);
+  return packagesWithoutPayLink(services, links).map((s) => ({ name: s.name, price: s.price }));
 }

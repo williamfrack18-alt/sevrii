@@ -21,6 +21,7 @@ import { offerTarget } from "@/lib/serviceAgentConfig";
 import { activeOffer } from "@/lib/site";
 import { StripeBanner, StripeMoney, StripeOnboarding } from "./StripeEmbedded";
 import { PAY_PHOTO } from "./ComingSoonView";
+import { packagesWithoutPayLink } from "@/lib/payMatch";
 
 // Same minimum as the server (MIN_AMOUNT_CENTS in lib/payments.ts).
 const MIN_CENTS = 1500;
@@ -371,6 +372,11 @@ function ReadyView({
   })();
   const toMake = quick.filter((q) => !have.has(q.title.trim().toLowerCase()));
   const [makingAll, setMakingAll] = useState(false);
+  // The page's packages with no payment link: they show no Pay button, so
+  // customers can't pay. The alert at the top says so until they're made.
+  const unpaid = packagesWithoutPayLink(services, state.links);
+  const unpaidPriced = unpaid.filter((s) => priceFromService(s.price));
+  const unpaidNoPrice = unpaid.filter((s) => !priceFromService(s.price));
 
   // With no links yet, the form starts with the first approved package
   // (not an empty example): the owner only checks it and creates it.
@@ -383,11 +389,11 @@ function ReadyView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quick]);
 
-  async function createAll() {
+  async function createAll(list: Suggestion[] = toMake) {
     setMakingAll(true);
     setErr(null);
     let links = state.links;
-    for (const q of toMake) {
+    for (const q of list) {
       try {
         const res = await createPayLinkAction({ title: q.title, amount: q.amount, description: q.desc });
         if (res.ok) links = res.links;
@@ -453,6 +459,55 @@ function ReadyView({
           </a>
         )}
       </div>
+      {unpaid.length > 0 && (
+        <section className="pay-alert mb-6" role="alert">
+          <span className="pay-alert-ic" aria-hidden="true">!</span>
+          <div className="min-w-0 grow">
+            <div className="pay-alert-k">{lang === "es" ? "Importante · Falta un paso" : "Important · One step left"}</div>
+            <h2 className="pay-alert-h">
+              {lang === "es"
+                ? unpaid.length === 1 ? "Tu paquete todavía no se puede pagar" : `Tus ${unpaid.length} paquetes todavía no se pueden pagar`
+                : unpaid.length === 1 ? "Your package can't be paid yet" : `Your ${unpaid.length} packages can't be paid yet`}
+            </h2>
+            <p className="pay-alert-p">
+              {lang === "es"
+                ? "Tus cobros ya están activos, pero tu página no muestra el botón Pagar hasta que crees un link de pago para cada paquete, con el mismo nombre y precio. Sin esto tus clientes no te pueden pagar."
+                : "Payments are on, but your page shows no Pay button until you create a payment link for each package, with the same name and price. Without it customers can't pay you."}
+            </p>
+            <ul className="pay-alert-list">
+              {unpaid.map((s) => (
+                <li key={s.id}>
+                  <span className="truncate">{s.name}</span>
+                  <b>{priceFromService(s.price) ? `$${priceFromService(s.price)}` : lang === "es" ? "Sin precio" : "No price"}</b>
+                </li>
+              ))}
+            </ul>
+            {unpaidNoPrice.length > 0 && (
+              <p className="pay-alert-note">
+                {lang === "es"
+                  ? "Los paquetes sin precio necesitan uno antes: ponlo en Store → Editar."
+                  : "Packages without a price need one first: add it in Store → Edit."}
+              </p>
+            )}
+            {unpaidPriced.length > 0 && (
+              <button
+                type="button"
+                disabled={makingAll}
+                onClick={() => createAll(quick.filter((q) => !q.offer && unpaidPriced.some((s) => s.id === q.key)))}
+                className="pay-alert-btn"
+              >
+                {makingAll
+                  ? t.creating
+                  : lang === "es"
+                    ? unpaidPriced.length === 1 ? "Crear el pago de mi paquete" : `Crear los ${unpaidPriced.length} pagos de mi página`
+                    : unpaidPriced.length === 1 ? "Create my package's payment" : `Create my page's ${unpaidPriced.length} payments`}
+                <span aria-hidden="true">→</span>
+              </button>
+            )}
+            {err && <p className="mt-3 text-[13.5px] text-red-600">{err}</p>}
+          </div>
+        </section>
+      )}
       {state.publishableKey && (
         <div className="mb-6 empty:hidden">
           <StripeBanner publishableKey={state.publishableKey} businessId={business.id} lang={lang} />
@@ -487,7 +542,7 @@ function ReadyView({
                 ))}
               </div>
               {toMake.length > 1 && (
-                <button type="button" disabled={makingAll} onClick={createAll} className="mt-3 text-[13px] font-semibold underline underline-offset-2 disabled:opacity-60" style={{ color: ACCENT }}>
+                <button type="button" disabled={makingAll} onClick={() => createAll()} className="mt-3 text-[13px] font-semibold underline underline-offset-2 disabled:opacity-60" style={{ color: ACCENT }}>
                   {makingAll
                     ? t.creating
                     : lang === "es"
