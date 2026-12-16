@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { customerLogoutAction, removeCartItemAction, setCustomerNameAction } from "@/app/customerActions";
 
@@ -80,4 +80,15 @@ export function NameEdit({ name, lang }: { name: string; lang: "es" | "en" }) {
       </button>
     </form>
   );
+}
+
+// Old links (/perfil#pedidos, #carrito, #garantia) open the matching tab.
+export function HashTab() {
+  const router = useRouter();
+  useEffect(() => {
+    const h = window.location.hash.replace("#", "");
+    const map: Record<string, string> = { pedidos: "pedidos", carrito: "carrito", garantia: "garantia" };
+    if (map[h] && !window.location.search.includes("tab=")) router.replace(`/perfil?tab=${map[h]}`);
+  }, [router]);
+  return null;
 }

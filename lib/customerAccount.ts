@@ -123,3 +123,53 @@ export async function setCustomerName(customerId: string, name: string): Promise
 export async function endCustomerSession(tokenHash: string): Promise<void> {
   await sql`DELETE FROM customer_sessions WHERE "tokenHash" = ${tokenHash}`;
 }
+
+// The customer's chats with businesses (the ones they wrote with this email)
+// and their video calls in those chats.
+export type CustomerChat = { id: string; lastMessage: string; at: string; business: ProfileBusiness };
+export type CustomerCall = { id: string; status: string; startsAt: string | null; joinUrl: string | null; opensAt: number; mine: boolean; business: ProfileBusiness };
+
+export async function customerChats(email: string): Promise<CustomerChat[]> {
+  const rows = (await sql`
+    SELECT c.id, c."lastMessage", c."lastMessageAt" AS at, b.id AS bid, b.name AS bname, b.slug, b.site, b."accentColor" AS accent
+    FROM conversations c JOIN businesses b ON b.id = c."businessId"
+    WHERE lower(c.email) = lower(${email})
+    ORDER BY c."lastMessageAt" DESC LIMIT 40`.catch(() => [])) as (Row & { lastMessage: string })[];
+  // One line per business: its latest chat.
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => (seen.has(r.bid) ? false : (seen.add(r.bid), true)))
+    .map((r) => ({ id: r.id, lastMessage: String(r.lastMessage || "").replace(/\s*\[\[[^\]]+\]\]\s*$/, ""), at: new Date(r.at).toISOString(), business: biz(r) }));
+}
+
+export async function customerCalls(email: string): Promise<CustomerCall[]> {
+  const { effectiveStatus, roomWindow } = await import("@/lib/interviews");
+  const rows = (await sql`
+    SELECT i.*, b.id AS bid, b.name AS bname, b.slug, b.site, b."accentColor" AS accent
+    FROM interviews i JOIN conversations c ON c.id = i."conversationId" JOIN businesses b ON b.id = i."businessId"
+    WHERE lower(c.email) = lower(${email})
+    ORDER BY i."createdAt" DESC LIMIT 30`.catch(() => [])) as (Row & Record<string, unknown>)[];
+  return rows.map((r) => {
+    const iv = {
+      id: String(r.id),
+      businessId: String(r.businessId),
+      conversationId: String(r.conversationId),
+      status: String(r.status) as "proposed" | "accepted" | "declined" | "canceled",
+      startsAt: r.startsAt ? new Date(r.startsAt as string).toISOString() : null,
+      proposedBy: (r.proposedBy === "candidate" ? "candidate" : "employer") as "candidate" | "employer",
+      visitorKey: String(r.visitorKey),
+      acceptedAt: r.acceptedAt ? new Date(r.acceptedAt as string).toISOString() : null,
+      createdAt: new Date(r.createdAt as string).toISOString(),
+    };
+    const status = effectiveStatus(iv);
+    return {
+      id: iv.id,
+      status,
+      startsAt: iv.startsAt,
+      joinUrl: status === "accepted" ? `/entrevista/${iv.id}?k=${iv.visitorKey}` : null,
+      opensAt: roomWindow(iv).opens,
+      mine: iv.proposedBy === "employer",
+      business: biz(r),
+    };
+  });
+}

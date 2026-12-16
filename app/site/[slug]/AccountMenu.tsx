@@ -21,6 +21,8 @@ const T = {
     yourAccount: "Tu cuenta",
     orders: "Mis pedidos",
     cart: "Mi carrito",
+    chats: "Mis mensajes",
+    calls: "Mis videollamadas",
     guarantee: "Garantía Sevrii",
     sell: "¿Ofreces servicios?",
     sellLink: "Publica tu página en Sevrii",
@@ -42,6 +44,8 @@ const T = {
     yourAccount: "Your account",
     orders: "My orders",
     cart: "My cart",
+    chats: "My messages",
+    calls: "My video calls",
     guarantee: "Sevrii Guarantee",
     sell: "Do you offer services?",
     sellLink: "Publish your page on Sevrii",
@@ -109,12 +113,14 @@ export default function AccountMenu({ lang, shopper, inCart, offerHref, job = fa
             <div className="acct-col">
               <strong>{t.yourAccount}</strong>
               <a href="/perfil" role="menuitem">{t.myAccount}</a>
-              <a href="/perfil#pedidos" role="menuitem">{t.orders}</a>
-              <a href="/perfil#carrito" role="menuitem">
+              <a href="/perfil?tab=pedidos" role="menuitem">{t.orders}</a>
+              <a href="/perfil?tab=carrito" role="menuitem">
                 {t.cart}
                 {inCart > 0 ? ` (${inCart})` : ""}
               </a>
-              <a href="/perfil#garantia" role="menuitem">{t.guarantee}</a>
+              <a href="/perfil?tab=mensajes" role="menuitem">{t.chats}</a>
+              <a href="/perfil?tab=videollamadas" role="menuitem">{t.calls}</a>
+              <a href="/perfil?tab=garantia" role="menuitem">{t.guarantee}</a>
               {shopper && (
                 <button
                   type="button"
@@ -139,12 +145,12 @@ export default function AccountMenu({ lang, shopper, inCart, offerHref, job = fa
         )}
       </div>
 
-      <a href="/perfil#pedidos" className="acct-orders">
+      <a href="/perfil?tab=pedidos" className="acct-orders">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></svg>
         <span className="acct-label">{t.orders}</span>
       </a>
 
-      <a href="/perfil#carrito" className="acct-cart" aria-label={`${t.cartLabel}${inCart ? ` (${inCart})` : ""}`}>
+      <a href="/perfil?tab=carrito" className="acct-cart" aria-label={`${t.cartLabel}${inCart ? ` (${inCart})` : ""}`}>
         <span className="acct-cart-icon">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2" /></svg>
           {inCart > 0 && <span className="acct-cart-n">{inCart}</span>}
