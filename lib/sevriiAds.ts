@@ -19,21 +19,32 @@ import { detectOffPlatform } from "./offPlatform";
 //   SEVRII_META_TOKEN          (a system user token of Sevrii's Meta business)
 //   META_APP_SECRET            (already used by the Meta connection)
 //   optional SEVRII_META_IG_ID (Sevrii's Instagram account, to show on Instagram too)
-//   optional SEVRII_ADS_FEE_PCT (default 20)
+// Sevrii keeps 10% of what the owner pays for marketing (the founder's rule):
+// the owner pays $100, $90 goes to the ads and $10 to Sevrii.
 
 const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED || "";
 const sql = neon(connectionString || "postgres://invalid@localhost/none");
 
-export const MIN_BUDGET_CENTS = 2000; // $20 of ads at least
+export const MIN_BUDGET_CENTS = 1800; // $18 of ads at least (a $20 payment)
+export const MIN_TOTAL_CENTS = 2000; // the smallest marketing payment: $20
 export const MAX_BUDGET_CENTS = 500_000; // $5,000
 export const MIN_DAILY_CENTS = 200; // Meta needs a few dollars a day to deliver
 export const MAX_DAYS = 60;
 
+export const ADS_FEE_PCT = 10;
 export function feePct(): number {
-  const n = Number(process.env.SEVRII_ADS_FEE_PCT);
-  return Number.isFinite(n) && n >= 0 && n <= 60 ? n : 20;
+  return ADS_FEE_PCT;
 }
 export const feeFor = (budgetCents: number) => Math.round((budgetCents * feePct()) / 100);
+// From what the owner pays: Sevrii's 10% and the rest for the ads.
+export function splitTotal(totalCents: number): { budgetCents: number; feeCents: number } {
+  const feeCents = Math.round((totalCents * feePct()) / 100);
+  return { budgetCents: totalCents - feeCents, feeCents };
+}
+// How long a campaign runs for what was paid (Meta needs a few dollars a day).
+export function daysFor(totalCents: number): number {
+  return totalCents <= 2000 ? 5 : totalCents <= 5000 ? 7 : totalCents <= 10000 ? 10 : totalCents <= 20000 ? 14 : totalCents <= 50000 ? 21 : 30;
+}
 
 export function adsReady(): boolean {
   return Boolean(process.env.SEVRII_META_AD_ACCOUNT_ID && process.env.SEVRII_META_PAGE_ID && process.env.SEVRII_META_TOKEN && process.env.META_APP_SECRET && process.env.STRIPE_SECRET_KEY);
@@ -73,7 +84,7 @@ export type AdOrder = {
   checkoutUrl: string;
   sessionId: string;
   paymentIntent: string;
-  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string; manual?: boolean; link?: string };
+  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string; manual?: boolean; link?: string; channel?: "meta" | "google" | "youtube"; creditCents?: number };
   stats: { spend?: number; impressions?: number; reach?: number; clicks?: number; at?: string; review?: string };
   note: string;
   createdAt: string;
@@ -194,7 +205,8 @@ export function businessPhotos(b: BusinessRow, serviceImages: string[] = []): st
 
 export function adLink(b: BusinessRow, orderId: string): string {
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
-  return `${root}/site/${encodeURIComponent(b.slug)}?utm_source=sevrii_ads&utm_medium=meta&utm_campaign=${encodeURIComponent(orderId)}`;
+  // ?c= counts the visits, chats and contacts this campaign brings (Marketing → Tus campañas).
+  return `${root}/site/${encodeURIComponent(b.slug)}?c=${encodeURIComponent(orderId)}&utm_source=sevrii_ads&utm_medium=meta&utm_campaign=${encodeURIComponent(orderId)}`;
 }
 
 // ---------- Orders ----------
@@ -211,10 +223,15 @@ export async function createAdOrder(input: {
   videoUrl?: string;
   radiusMiles: number | null;
   successPath?: string;
+  // Marketing in the panel: the owner picks what they pay (ads + Sevrii's 10%).
+  totalCents?: number;
+  // Money left from earlier campaigns, added to this one's ads (not charged again).
+  creditCents?: number;
 }): Promise<AdOrder> {
   await ensure();
   const id = `ad_${randomBytes(9).toString("base64url")}`;
-  const feeCents = feeFor(input.budgetCents);
+  const feeCents = input.totalCents ? input.totalCents - input.budgetCents : feeFor(input.budgetCents);
+  const creditCents = Math.max(0, Math.round(input.creditCents || 0));
   const { flags, special } = screenAd(`${input.headline}\n${input.primaryText}\n${input.description}`);
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
   const session = await stripe<{ id: string; url: string }>(
@@ -227,8 +244,10 @@ export async function createAdOrder(input: {
       "line_items[0][quantity]": "1",
       "line_items[0][price_data][currency]": "usd",
       "line_items[0][price_data][unit_amount]": String(input.budgetCents + feeCents),
-      "line_items[0][price_data][product_data][name]": `Publicidad en Facebook e Instagram · ${input.business.name}`.slice(0, 250),
-      "line_items[0][price_data][product_data][description]": `${input.days} días · $${(input.budgetCents / 100).toFixed(2)} de anuncios + $${(feeCents / 100).toFixed(2)} de Sevrii (${feePct()}%)`,
+      "line_items[0][price_data][product_data][name]": `Publicidad con Sevrii · ${input.business.name}`.slice(0, 250),
+      "line_items[0][price_data][product_data][description]": input.totalCents
+        ? `Campaña de ${input.days} días. Sevrii elige el canal y la maneja por ti.`
+        : `${input.days} días · $${(input.budgetCents / 100).toFixed(2)} de anuncios + $${(feeCents / 100).toFixed(2)} de Sevrii (${feePct()}%)`,
       "metadata[kind]": "ad_order",
       "metadata[orderId]": id,
       "metadata[businessId]": input.business.id,
@@ -241,10 +260,30 @@ export async function createAdOrder(input: {
     { idempotencyKey: `ad-order-${id}` }
   );
   const rows = (await sql`
-    INSERT INTO ad_orders (id, "businessId", "userId", status, "budgetCents", "feeCents", days, headline, "primaryText", description, "imageUrl", "videoUrl", "radiusMiles", flags, special, "checkoutUrl", "sessionId")
-    VALUES (${id}, ${input.business.id}, ${input.user.id}, 'awaiting_payment', ${input.budgetCents}, ${feeCents}, ${input.days}, ${input.headline}, ${input.primaryText}, ${input.description}, ${input.imageUrl}, ${input.videoUrl || ""}, ${input.radiusMiles}, ${JSON.stringify(flags)}::jsonb, ${special}, ${session.url}, ${session.id})
+    INSERT INTO ad_orders (id, "businessId", "userId", status, "budgetCents", "feeCents", days, headline, "primaryText", description, "imageUrl", "videoUrl", "radiusMiles", flags, special, "checkoutUrl", "sessionId", meta)
+    VALUES (${id}, ${input.business.id}, ${input.user.id}, 'awaiting_payment', ${input.budgetCents + creditCents}, ${feeCents}, ${input.days}, ${input.headline}, ${input.primaryText}, ${input.description}, ${input.imageUrl}, ${input.videoUrl || ""}, ${input.radiusMiles}, ${JSON.stringify(flags)}::jsonb, ${special}, ${session.url}, ${session.id}, ${JSON.stringify(creditCents ? { creditCents } : {})}::jsonb)
     RETURNING *`) as Record<string, unknown>[];
   return row(rows[0]);
+}
+
+// Money left over from finished campaigns (ads budget the platforms didn't
+// spend): it goes into the next campaign. Only counts once the final spend is in.
+export async function adCreditCents(businessId: string): Promise<number> {
+  await ensure();
+  const rows = (await sql`
+    SELECT "budgetCents", stats, meta, status FROM ad_orders
+    WHERE "businessId" = ${businessId}
+      AND (status IN ('completed', 'in_review', 'active', 'paused') OR (status = 'awaiting_payment' AND "createdAt" > now() - interval '1 day'))`) as Record<string, unknown>[];
+  let left = 0;
+  let used = 0;
+  for (const r of rows) {
+    const st = (r.stats as AdOrder["stats"]) ?? {};
+    const meta = (r.meta as AdOrder["meta"]) ?? {};
+    if (r.status === "completed" && st.at) left += Math.max(0, Number(r.budgetCents) - Math.round((st.spend ?? 0) * 100));
+    // Credit already put into a campaign (paid, or being paid right now).
+    used += meta.creditCents || 0;
+  }
+  return Math.max(0, left - used);
 }
 
 export async function getAdOrder(id: string): Promise<AdOrder | null> {
@@ -279,7 +318,9 @@ export async function markAdOrderPaid(session: Record<string, unknown>): Promise
   const id = String((session.metadata as Record<string, string> | undefined)?.orderId || session.client_reference_id || "");
   const order = await getAdOrder(id);
   if (!order || order.status !== "awaiting_payment") return;
-  if (session.payment_status !== "paid" || Number(session.amount_total) !== order.budgetCents + order.feeCents || String(session.currency) !== "usd") return;
+  // What was charged: the ads and Sevrii's part, minus any credit from earlier campaigns.
+  const charged = order.budgetCents + order.feeCents - (order.meta.creditCents || 0);
+  if (session.payment_status !== "paid" || Number(session.amount_total) !== charged || String(session.currency) !== "usd") return;
   const pi = typeof session.payment_intent === "string" ? session.payment_intent : "";
   const done = (await sql`
     UPDATE ad_orders SET status = 'in_review', "paidAt" = now(), "paymentIntent" = ${pi}
@@ -290,8 +331,8 @@ export async function markAdOrderPaid(session: Record<string, unknown>): Promise
   const { notifyAdmins } = await import("./notify");
   const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
   await notifyAdmins(
-    "Sevrii · Anuncio pagado por aprobar",
-    `Un cliente pagó un anuncio de $${(order.budgetCents / 100).toFixed(2)} por ${order.days} días.\n${order.flags.length ? `Avisos: ${order.flags.join(", ")}\n` : ""}Revísalo y apruébalo en ${root}/admin/anuncios`,
+    "Sevrii · Pagaron publicidad: crea la campaña",
+    `Un cliente pagó $${(charged / 100).toFixed(2)} de publicidad: $${(order.budgetCents / 100).toFixed(2)} para anuncios${order.meta.creditCents ? ` (incluye $${(order.meta.creditCents / 100).toFixed(2)} a favor de campañas anteriores)` : ""} y $${(order.feeCents / 100).toFixed(2)} de comisión, por ${order.days} días.\n${order.videoUrl ? "Tiene un video subido.\n" : ""}${order.flags.length ? `Avisos: ${order.flags.join(", ")}\n` : ""}Crea su campaña (pídeselo al Claude de Sevrii) y regístrala en ${root}/admin/anuncios`,
     { kind: "ad", userId: order.userId, link: "/admin/anuncios" }
   );
 }
@@ -477,11 +518,11 @@ export function adArea(b: BusinessRow, radiusMiles: number | null): string {
 }
 
 // Created by hand in Sevrii's Meta Business: the ad is live from now for its days.
-export async function markAdOrderLive(order: AdOrder, link: string): Promise<AdOrder> {
+export async function markAdOrderLive(order: AdOrder, link: string, channel: "meta" | "google" = "meta"): Promise<AdOrder> {
   await ensure();
   if (order.status !== "in_review") throw new Error("This ad isn't waiting for approval.");
-  const clean = /^https:\/\/([a-z0-9-]+\.)*(facebook|meta|fb)\.com\//i.test(link.trim()) ? link.trim().slice(0, 500) : "";
-  const meta = { manual: true, ...(clean ? { link: clean } : {}) };
+  const clean = /^https:\/\/([a-z0-9-]+\.)*(facebook|meta|fb|google)\.com\//i.test(link.trim()) ? link.trim().slice(0, 500) : "";
+  const meta = { manual: true, channel, ...(clean ? { link: clean } : {}) };
   const rows = (await sql`
     UPDATE ad_orders SET status = 'active', meta = ${JSON.stringify(meta)}::jsonb, "launchedAt" = now(), "endsAt" = now() + make_interval(days => ${order.days}), note = ''
     WHERE id = ${order.id} AND status = 'in_review' RETURNING *`) as Record<string, unknown>[];

@@ -33,9 +33,10 @@ import { unreadChatsAction } from "@/app/chatActions";
 import { unreadNoticesAction } from "@/app/noticeActions";
 import { missingPayLinksAction } from "@/app/paymentsActions";
 import NoticesView, { BellIcon } from "./NoticesView";
-import { StoreTabs, MarketingTabs, STORE_TABS, type StoreTab } from "./SectionTabs";
+import { StoreTabs, MarketingTabs, STORE_TABS, BUSINESS_MARKETING_TABS, type StoreTab } from "./SectionTabs";
 import CallsView from "./CallsView";
 import ReviewsView from "./ReviewsView";
+import MarketingSimple from "./MarketingSimple";
 import { BRAND_BTN } from "@/lib/panel";
 import { projectLabel } from "@/lib/site";
 
@@ -91,7 +92,7 @@ export default function DashboardTabs({
   const [view, setViewState] = useState<DashboardView>(BRAIN_OFF && initialView === "plan" ? "store" : initialView);
   // The menu's button for an area stays lit on every tab inside it.
   const inArea = (id: DashboardView) =>
-    id === "store" ? (STORE_TABS as DashboardView[]).includes(view) : id === "marketing" ? view === "marketing" || view === "mkvideos" || view === "mkagent" : view === id;
+    id === "store" ? (STORE_TABS as DashboardView[]).includes(view) : id === "marketing" ? view === "marketing" || view === "mkvideos" || view === "mkinvoices" || view === "mkagent" : view === id;
   // Switching profiles happens on /perfiles (Netflix-style); kept for the loader.
   const [switching] = useTransition();
   // Claude comes first in the menu; until it's connected it shows as a
@@ -728,15 +729,32 @@ export default function DashboardTabs({
             }}
           />
         )}
-        {(view === "marketing" || view === "mkvideos") && !storeLocked(currentBusiness) && (
+        {(view === "marketing" || view === "mkvideos") && !storeLocked(currentBusiness) && isWork && (
           <div className="store-tabs-bar">
             <MarketingTabs active={view} lang={lang === "en" ? "en" : "es"} onGo={setView} />
           </div>
         )}
-        {(view === "marketing" || view === "mkvideos" || view === "mkagent") && storeLocked(currentBusiness) && (
+        {(view === "marketing" || view === "mkvideos" || view === "mkinvoices") && !storeLocked(currentBusiness) && !isWork && (
+          <div className="store-tabs-bar">
+            <MarketingTabs active={view} lang={lang === "en" ? "en" : "es"} onGo={setView} ids={BUSINESS_MARKETING_TABS} />
+          </div>
+        )}
+        {(view === "marketing" || view === "mkvideos" || view === "mkinvoices" || view === "mkagent") && storeLocked(currentBusiness) && (
           <StrategyGate area="marketing" business={currentBusiness} lang={lang} onBrain={() => setView("plan")} />
         )}
-        {(view === "marketing" || view === "mkvideos" || view === "mkagent") && !storeLocked(currentBusiness) && (
+        {(view === "marketing" || view === "mkvideos" || view === "mkinvoices" || view === "mkagent") && !storeLocked(currentBusiness) && !isWork && (
+          // Marketing: the owner only puts in the money; Sevrii makes and runs the campaign.
+          <MarketingSimple
+            key={currentBusiness.id}
+            business={currentBusiness}
+            lang={lang}
+            section={view === "mkvideos" ? "videos" : view === "mkinvoices" ? "invoices" : "invest"}
+            onSection={(s) => setView(s === "videos" ? "mkvideos" : s === "invoices" ? "mkinvoices" : "marketing")}
+            onPlans={() => setView("plans")}
+            onPublish={() => setView("store")}
+          />
+        )}
+        {(view === "marketing" || view === "mkvideos" || view === "mkinvoices" || view === "mkagent") && !storeLocked(currentBusiness) && isWork && (
           // Marketing with Claude: strategy and video ideas from Claude, videos uploaded here, ads run by Sevrii.
           <ClaudeMarketing
             key={currentBusiness.id}

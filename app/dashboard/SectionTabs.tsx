@@ -5,10 +5,12 @@
 // customers, videos) lives in these tabs, so the menu stays short.
 
 export type StoreTab = "editpage" | "store" | "chats" | "calls" | "reviews" | "stats" | "customers";
-export type MarketingTab = "marketing" | "mkvideos";
+export type MarketingTab = "marketing" | "mkvideos" | "mkinvoices";
 
 export const STORE_TABS: StoreTab[] = ["editpage", "store", "chats", "calls", "reviews", "stats", "customers"];
 export const MARKETING_TABS: MarketingTab[] = ["marketing", "mkvideos"];
+// A business's Marketing: invest and results, the videos for ads, the invoices.
+export const BUSINESS_MARKETING_TABS: MarketingTab[] = ["marketing", "mkvideos", "mkinvoices"];
 
 const PATH: Record<StoreTab | MarketingTab, string> = {
   editpage: "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4",
@@ -20,6 +22,7 @@ const PATH: Record<StoreTab | MarketingTab, string> = {
   customers: "M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3.5 6",
   marketing: "M3 17l6-6 4 4 8-8M15 7h6v6",
   mkvideos: "M3 7.5A1.5 1.5 0 0 1 4.5 6h10A1.5 1.5 0 0 1 16 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 3 16.5zM16 10.5l5-3v9l-5-3",
+  mkinvoices: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3",
 };
 
 const LABEL: Record<StoreTab | MarketingTab, [string, string]> = {
@@ -32,6 +35,7 @@ const LABEL: Record<StoreTab | MarketingTab, [string, string]> = {
   customers: ["Clientes", "Customers"],
   marketing: ["Marketing", "Marketing"],
   mkvideos: ["Videos", "Videos"],
+  mkinvoices: ["Facturas", "Invoices"],
 };
 
 function Tabs<T extends StoreTab | MarketingTab>({
@@ -72,6 +76,6 @@ export function StoreTabs({ active, lang, onGo, unreadChats = 0 }: { active: Sto
   return <Tabs ids={STORE_TABS} active={active} lang={lang} onGo={onGo} badge={{ chats: unreadChats }} label={lang === "es" ? "Tu tienda" : "Your store"} />;
 }
 
-export function MarketingTabs({ active, lang, onGo }: { active: MarketingTab; lang: "es" | "en"; onGo: (id: MarketingTab) => void }) {
-  return <Tabs ids={MARKETING_TABS} active={active} lang={lang} onGo={onGo} label="Marketing" />;
+export function MarketingTabs({ active, lang, onGo, ids = MARKETING_TABS }: { active: MarketingTab; lang: "es" | "en"; onGo: (id: MarketingTab) => void; ids?: MarketingTab[] }) {
+  return <Tabs ids={ids} active={active} lang={lang} onGo={onGo} label="Marketing" />;
 }

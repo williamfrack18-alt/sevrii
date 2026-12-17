@@ -108,9 +108,15 @@ async function Card({ o, review }: { o: AdOrder; review?: boolean }) {
           <div className="flex flex-col gap-2 pt-1">
             <form action={approveAdAction} className="flex flex-col md:flex-row gap-2 md:items-center">
               <input type="hidden" name="id" value={o.id} />
-              {manual && <input name="link" placeholder="Link de la campaña en Meta (opcional)" className={`${INPUT} grow`} />}
+              {manual && (
+                <select name="channel" defaultValue="meta" className={`${INPUT} md:w-[190px]`} aria-label="Canal">
+                  <option value="meta">Instagram y Facebook</option>
+                  <option value="google">Google (búsquedas)</option>
+                </select>
+              )}
+              {manual && <input name="link" placeholder="Link de la campaña (opcional)" className={`${INPUT} grow`} />}
               <button type="submit" className="h-10 px-5 rounded-full text-[14px] font-semibold text-white whitespace-nowrap" style={{ background: "#15803D" }}>
-                {manual ? "Ya la creé en Meta" : "Aprobar y publicar"}
+                {manual ? "Ya la creé: marcar activa" : "Aprobar y publicar"}
               </button>
             </form>
             <form action={rejectAdAction} className="flex flex-col md:flex-row gap-2 md:items-center">
@@ -138,7 +144,7 @@ export default async function AdsAdminPage() {
       <div>
         <h1 className="text-[28px] font-semibold">Publicidad con Sevrii</h1>
         <p className="mt-2 text-[14px] text-[#52525B]">
-          Anuncios que los clientes pagaron (presupuesto + {feePct()}% de Sevrii). Al rechazar, se devuelve todo el dinero.
+          Publicidad que pagaron los clientes: Sevrii se queda el {feePct()}% y el resto va a los anuncios. Crea cada campaña (o pídesela al Claude de Sevrii) y márcala activa aquí. Al rechazar, se devuelve todo el dinero.
         </p>
         {!adsReady() && (
           <ol className="mt-3 text-[13.5px] text-[#3F3F46] list-decimal pl-5 flex flex-col gap-1">

@@ -25,7 +25,7 @@ export async function approveAdAction(form: FormData): Promise<void> {
   if (!b) return;
   try {
     if (adsReady()) await launchAdOrder(order, b);
-    else await markAdOrderLive(order, String(form.get("link") || ""));
+    else await markAdOrderLive(order, String(form.get("link") || ""), form.get("channel") === "google" ? "google" : "meta");
   } catch (err) {
     await setAdOrderNote(order.id, `Meta: ${(err as Error)?.message || "error"}`);
   }

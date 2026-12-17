@@ -2412,7 +2412,11 @@ export async function campaignBelongs(businessId: string, campaignId: string): P
     SELECT 1 FROM campaigns WHERE id = ${campaignId} AND "businessId" = ${businessId}
     UNION ALL SELECT 1 FROM marketing_videos WHERE id = ${campaignId} AND "businessId" = ${businessId}
   `) as unknown[];
-  return rows.length > 0;
+  if (rows.length > 0) return true;
+  // A paid campaign from Marketing (Sevrii runs it; its link carries ?c=<order id>).
+  if (!campaignId.startsWith("ad_")) return false;
+  const ads = (await sql`SELECT 1 FROM ad_orders WHERE id = ${campaignId} AND "businessId" = ${businessId}`.catch(() => [])) as unknown[];
+  return ads.length > 0;
 }
 
 export type CampaignStats = { views: number; chats: number; contacts: number };
@@ -2433,6 +2437,20 @@ export async function campaignStats(businessId: string, since?: Date): Promise<R
     else if (r.kind === "chat") s.chats = r.n;
     else if (r.kind === "contact") s.contacts = r.n;
   }
+  return out;
+}
+
+// Paid sales that came from a campaign: a payment made through a chat that
+// started from that campaign's link.
+export async function campaignSales(businessId: string): Promise<Record<string, { sales: number; cents: number }>> {
+  await ensureSchema();
+  const rows = (await sql`
+    SELECT c."campaignId", COUNT(*)::int AS n, COALESCE(SUM(p."amountCents"), 0)::int AS cents
+    FROM purchases p JOIN conversations c ON c.id = p."conversationId"
+    WHERE p."businessId" = ${businessId} AND c."campaignId" IS NOT NULL
+    GROUP BY c."campaignId"`.catch(() => [])) as { campaignId: string; n: number; cents: number }[];
+  const out: Record<string, { sales: number; cents: number }> = {};
+  for (const r of rows) out[r.campaignId] = { sales: Number(r.n), cents: Number(r.cents) };
   return out;
 }
 

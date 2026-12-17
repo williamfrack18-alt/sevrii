@@ -71,6 +71,12 @@ export const ICONS: Record<DashboardView, React.JSX.Element> = {
       <path d="M8.5 12h.01M12 12h.01M15.5 12h.01" />
     </>
   ),
+  mkinvoices: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
   mkvideos: (
     <>
       <rect x="3" y="5" width="14" height="14" rx="2.5" />

@@ -2,7 +2,7 @@
 
 import { getCurrentUser } from "@/lib/session";
 import { allow } from "@/lib/guard";
-import { listServices } from "@/lib/db";
+import { campaignSales, campaignStats, listServices } from "@/lib/db";
 import { ensureCustomer, limitsFor } from "@/lib/billing";
 import { attachVideo, getAdVideo, getMarketingPlan, listAdVideos, removeAdVideo, updateVideoAd, type AdVideo, type MarketingPlan } from "@/lib/adVideos";
 import {
@@ -10,7 +10,11 @@ import {
   MAX_DAYS,
   MIN_BUDGET_CENTS,
   MIN_DAILY_CENTS,
+  MIN_TOTAL_CENTS,
+  adCreditCents,
   adsOrderable,
+  daysFor,
+  splitTotal,
   businessPhotos,
   countOrdersToday,
   createAdOrder,
@@ -143,4 +147,140 @@ export async function orderVideoAdAction(input: { videoId: string; dailyUsd: num
     console.error("[ads] order failed", (err as Error)?.message);
     return { ok: false, error: "failed" };
   }
+}
+
+// ---------- Marketing (simple): the owner only puts in the money ----------
+// Sevrii decides the strategy and the channel (Google, YouTube, Instagram or
+// Facebook), makes the ad, runs it, and shows here what it brought. Sevrii's
+// management is included (10%, in the terms); once paid, a campaign runs.
+
+export type SimpleCampaign = {
+  id: string;
+  status: string;
+  paidCents: number;
+  adsCents: number;
+  days: number;
+  channel: string;
+  createdAt: string;
+  paidAt: string | null;
+  launchedAt: string | null;
+  endsAt: string | null;
+  checkoutUrl: string;
+  stats: { spend: number; impressions: number; reach: number; clicks: number } | null;
+  results: { views: number; chats: number; contacts: number; sales: number; salesCents: number };
+};
+
+export type SimpleMarketing = {
+  feePct: number;
+  minUsd: number;
+  orderable: boolean;
+  paid: boolean;
+  published: boolean;
+  creditCents: number;
+  campaigns: SimpleCampaign[];
+  videos: { id: string; url: string; title: string; at: string }[];
+};
+
+export async function simpleMarketingAction(): Promise<SimpleMarketing | null> {
+  const o = await owner();
+  if (!o) return null;
+  const b = o.business;
+  const [orders, results, sales, videos, creditCents] = await Promise.all([
+    listAdOrders(b.id, 30),
+    campaignStats(b.id).catch(() => ({}) as Record<string, { views: number; chats: number; contacts: number }>),
+    campaignSales(b.id).catch(() => ({}) as Record<string, { sales: number; cents: number }>),
+    listAdVideos(b.id).catch(() => [] as AdVideo[]),
+    adCreditCents(b.id).catch(() => 0),
+  ]);
+  const fresh = await Promise.all(orders.map((x) => (x.status === "active" ? refreshAdStats(x).catch(() => x) : Promise.resolve(x))));
+  return {
+    feePct: feePct(),
+    minUsd: MIN_TOTAL_CENTS / 100,
+    orderable: adsOrderable(),
+    paid: limitsFor(o.user).canPublish,
+    published: Boolean(b.published),
+    creditCents,
+    campaigns: fresh.map((x) => {
+      const r = results[x.id] ?? { views: 0, chats: 0, contacts: 0 };
+      const s = sales[x.id] ?? { sales: 0, cents: 0 };
+      return {
+        id: x.id,
+        status: x.status,
+        paidCents: x.budgetCents + x.feeCents - (x.meta.creditCents || 0),
+        adsCents: x.budgetCents,
+        days: x.days,
+        channel: x.meta.channel || (x.meta.campaignId || x.meta.manual ? "meta" : ""),
+        createdAt: x.createdAt,
+        paidAt: x.paidAt,
+        launchedAt: x.launchedAt,
+        endsAt: x.endsAt,
+        checkoutUrl: x.status === "awaiting_payment" ? x.checkoutUrl : "",
+        stats: x.stats.at || x.meta.campaignId ? { spend: x.stats.spend ?? 0, impressions: x.stats.impressions ?? 0, reach: x.stats.reach ?? 0, clicks: x.stats.clicks ?? 0 } : null,
+        results: { ...r, sales: s.sales, salesCents: s.cents },
+      };
+    }),
+    videos: videos.filter((v) => v.status === "uploaded" && v.videoUrl).map((v) => ({ id: v.id, url: v.videoUrl, title: v.title, at: v.uploadedAt || v.createdAt })),
+  };
+}
+
+// "Invertir $100": what they pay. Their latest uploaded video goes along (used
+// if the channel takes video); the page's photos always do.
+export async function orderMarketingAction(input: { totalUsd: number }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const o = await owner();
+  if (!o) return { ok: false, error: "auth" };
+  const { user, business: b } = o;
+  if (!limitsFor(user).canPublish) return { ok: false, error: "plan" };
+  if (!adsOrderable()) return { ok: false, error: "off" };
+  if (!b.published) return { ok: false, error: "unpublished" };
+  const totalCents = Math.round(Number(input.totalUsd) * 100);
+  if (!Number.isFinite(totalCents) || totalCents < MIN_TOTAL_CENTS || totalCents > MAX_BUDGET_CENTS) return { ok: false, error: "amount" };
+  if ((await countOrdersToday(b.id)) >= 5 || !(await allow(`ads:panel:${user.id}`, 10, 60 * 60))) return { ok: false, error: "rate" };
+  const [services, videos, creditCents] = await Promise.all([listServices(b.id), listAdVideos(b.id).catch(() => [] as AdVideo[]), adCreditCents(b.id).catch(() => 0)]);
+  const photos = businessPhotos(b, services.map((x) => x.imageUrl || "").filter(Boolean));
+  const video = videos.find((v) => v.status === "uploaded" && v.videoUrl);
+  const { budgetCents } = splitTotal(totalCents);
+  try {
+    const customerId = await ensureCustomer(user);
+    const order = await createAdOrder({
+      business: b,
+      user,
+      customerId,
+      budgetCents,
+      totalCents,
+      creditCents,
+      days: daysFor(totalCents),
+      // Sevrii writes the ad; this is just what the admin sees first.
+      headline: b.name.slice(0, 60),
+      primaryText: b.site.ctaText || b.pitch || b.description || b.name,
+      description: "",
+      imageUrl: photos[0] || "",
+      videoUrl: video?.videoUrl || "",
+      radiusMiles: null,
+      successPath: "/dashboard?view=marketing",
+    });
+    return { ok: true, url: order.checkoutUrl };
+  } catch (err) {
+    console.error("[ads] marketing order failed", (err as Error)?.message);
+    return { ok: false, error: "failed" };
+  }
+}
+
+// A video for ads (Instagram, Facebook, YouTube): uploaded once, used whenever
+// the channel takes video. Google search doesn't need any.
+export async function addAdVideoAction(url: string): Promise<SimpleMarketing["videos"] | null> {
+  const o = await owner();
+  if (!o) return null;
+  if (!(await allow(`advideo:${o.business.id}`, 40, 60 * 60))) return null;
+  const v = await attachVideo(o.business.id, String(url || "").slice(0, 500));
+  if (!v) return null;
+  const all = await listAdVideos(o.business.id);
+  return all.filter((x) => x.status === "uploaded" && x.videoUrl).map((x) => ({ id: x.id, url: x.videoUrl, title: x.title, at: x.uploadedAt || x.createdAt }));
+}
+
+export async function removeAdVideoAction(id: string): Promise<SimpleMarketing["videos"] | null> {
+  const o = await owner();
+  if (!o) return null;
+  await removeAdVideo(o.business.id, String(id || "").slice(0, 40));
+  const all = await listAdVideos(o.business.id);
+  return all.filter((x) => x.status === "uploaded" && x.videoUrl).map((x) => ({ id: x.id, url: x.videoUrl, title: x.title, at: x.uploadedAt || x.createdAt }));
 }
