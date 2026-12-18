@@ -797,6 +797,7 @@ function ReadyView({
                     : es ? "La cuenta de banco donde te llega el dinero y tus datos. Sevrii nunca ve tus datos bancarios." : "The bank account where your money arrives and your details. Sevrii never sees your bank details."}
               </p>
             </div>
+            {tab === "dinero" && <PayoutInfo es={es} />}
             <section className="p-card p-4 md:p-6 min-w-0">
               <StripeMoney publishableKey={state.publishableKey!} businessId={business.id} lang={lang} only={tab === "pagos" ? "payments" : tab === "dinero" ? "payouts" : "account"} />
             </section>
@@ -891,4 +892,36 @@ function ReadyView({
 // Hovering "Payments" in the menu starts loading it.
 export function warmPayments(businessId: string): void {
   if (!cachedView(`payments:${businessId}`)) loadView(`payments:${businessId}`, loadPaymentsAction).catch(() => {});
+}
+
+// How deposits work, so a new owner isn't left wondering why there's no
+// "withdraw" button: deposits are automatic, the first one waits on Stripe's
+// review, and Instant Payouts cost what Stripe charges for them.
+function PayoutInfo({ es }: { es: boolean }) {
+  const rows = es
+    ? [
+        { t: "Llega solo a tu banco", d: "Stripe deposita tu saldo automáticamente. No tienes que pedirlo." },
+        { t: "El primer depósito tarda de 7 a 14 días", d: "Stripe revisa las cuentas nuevas antes de su primer depósito. Después llegan más rápido." },
+        { t: "¿Lo necesitas ya? Retiro instantáneo", d: "Llega en minutos a tu tarjeta de débito, con 1% de comisión. Stripe lo activa cuando tu cuenta lleva un tiempo cobrando." },
+      ]
+    : [
+        { t: "It reaches your bank on its own", d: "Stripe deposits your balance automatically. You don't have to request it." },
+        { t: "Your first deposit takes 7 to 14 days", d: "Stripe reviews new accounts before their first deposit. After that, deposits arrive faster." },
+        { t: "Need it now? Instant payout", d: "Arrives in minutes to your debit card, for a 1% fee. Stripe turns it on once your account has been taking payments for a while." },
+      ];
+  return (
+    <section className="p-card p-4 md:p-5 flex flex-col gap-3.5">
+      {rows.map((r, i) => (
+        <div key={i} className="flex gap-3 items-start">
+          <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full flex items-center justify-center text-white text-[12px] font-semibold" style={{ background: "#14532d" }}>
+            {i + 1}
+          </span>
+          <span className="min-w-0 flex flex-col gap-0.5">
+            <span className="text-[14.5px] font-medium text-pfg">{r.t}</span>
+            <span className="text-[13.5px] text-pmuted leading-snug">{r.d}</span>
+          </span>
+        </div>
+      ))}
+    </section>
+  );
 }

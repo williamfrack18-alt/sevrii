@@ -267,8 +267,21 @@ export default function DashboardTabs({
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     { id: "chats", label: "Chats" },
-    ...(isWork ? [{ id: "marketing" as DashboardView, label: t.dashboard.marketing }] : [{ id: "payments" as DashboardView, label: "Payments" }]),
+    ...(isWork ? [] : [{ id: "payments" as DashboardView, label: "Payments" }]),
+    // The bar scrolls sideways, so every section is reachable from it.
+    { id: "marketing", label: t.dashboard.marketing },
+    { id: "stats", label: lang === "es" ? "Estadísticas" : "Analytics" },
+    { id: "customers", label: lang === "es" ? "Clientes" : "Customers" },
+    ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
+    { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
+    ...(isWork ? [] : [{ id: "capital" as DashboardView, label: "Capital" }]),
   ];
+  const tabbarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Keep the open section visible in the bar.
+    const on = tabbarRef.current?.querySelector<HTMLElement>(".dash-tab.on");
+    on?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [view]);
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
     if (!moreOpen) return;
@@ -383,9 +396,12 @@ export default function DashboardTabs({
       </header>
 
       {/* Mobile bottom tab bar */}
-      <nav className="dash-tabbar md:hidden" aria-label="Sevrii">
+      <nav ref={tabbarRef} className="dash-tabbar md:hidden" aria-label="Sevrii">
         {tabs.map((tb) => {
-          const on = view === tb.id || (tb.id === "store" && view === "editpage");
+          const on =
+            view === tb.id ||
+            (tb.id === "store" && view === "editpage") ||
+            (tb.id === "marketing" && (view === "mkvideos" || view === "mkinvoices" || view === "mkagent"));
           return (
             <button key={tb.id} type="button" onClick={() => go(tb.id)} aria-current={on ? "page" : undefined} className={`dash-tab ${on ? "on" : ""}`}>
               <span className="relative">

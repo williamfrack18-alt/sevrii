@@ -187,6 +187,8 @@ export async function connectSessionSecret(business: BusinessRow, email: string)
     "components[payments][features][dispute_management]": "true",
     "components[payments][features][capture_payments]": "true",
     "components[payouts][enabled]": "true",
+    // "Retiro instantáneo" button, shown by Stripe once the account is eligible.
+    "components[payouts][features][instant_payouts]": "true",
   });
   return session.client_secret;
 }
