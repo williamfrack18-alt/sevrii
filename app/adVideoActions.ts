@@ -21,6 +21,9 @@ import {
   feePct,
   listAdOrders,
   refreshAdStats,
+  getAdOrder,
+  stopDailyAdOrder,
+  syncDailyAdOrder,
 } from "@/lib/sevriiAds";
 
 // Marketing (with Claude): the strategy and video ideas Claude saved, the
@@ -168,6 +171,9 @@ export type SimpleCampaign = {
   checkoutUrl: string;
   stats: { spend: number; impressions: number; reach: number; clicks: number } | null;
   results: { views: number; chats: number; contacts: number; sales: number; salesCents: number };
+  // "Cada día": charged daily; paidDays so far; planDays chosen (null = until stopped);
+  // charging = still being charged every day (the owner can stop it).
+  daily: { dailyCents: number; paidDays: number; planDays: number | null; charging: boolean; stopping: boolean } | null;
 };
 
 export type SimpleMarketing = {
@@ -192,7 +198,15 @@ export async function simpleMarketingAction(): Promise<SimpleMarketing | null> {
     listAdVideos(b.id).catch(() => [] as AdVideo[]),
     adCreditCents(b.id).catch(() => 0),
   ]);
-  const fresh = await Promise.all(orders.map((x) => (x.status === "active" ? refreshAdStats(x).catch(() => x) : Promise.resolve(x))));
+  // Daily campaigns: count the days paid since the last look (Stripe is the source).
+  const synced = await Promise.all(
+    orders.map((x) =>
+      x.meta.billing === "daily" && x.meta.subscriptionId && !x.meta.chargeEnded && x.status !== "refunded" && x.status !== "rejected"
+        ? syncDailyAdOrder(x.meta.subscriptionId).then((y) => y ?? x).catch(() => x)
+        : Promise.resolve(x)
+    )
+  );
+  const fresh = await Promise.all(synced.map((x) => (x.status === "active" ? refreshAdStats(x).catch(() => x) : Promise.resolve(x))));
   return {
     feePct: feePct(),
     minUsd: MIN_TOTAL_CENTS / 100,
@@ -217,6 +231,16 @@ export async function simpleMarketingAction(): Promise<SimpleMarketing | null> {
         checkoutUrl: x.status === "awaiting_payment" ? x.checkoutUrl : "",
         stats: x.stats.at || x.meta.campaignId ? { spend: x.stats.spend ?? 0, impressions: x.stats.impressions ?? 0, reach: x.stats.reach ?? 0, clicks: x.stats.clicks ?? 0 } : null,
         results: { ...r, sales: s.sales, salesCents: s.cents },
+        daily:
+          x.meta.billing === "daily"
+            ? {
+                dailyCents: x.meta.dailyCents || 0,
+                paidDays: x.meta.paidDays || 0,
+                planDays: x.meta.planDays ?? null,
+                charging: Boolean(x.meta.subscriptionId) && !x.meta.chargeEnded && !x.meta.stopRequested,
+                stopping: Boolean(x.meta.stopRequested) && !x.meta.chargeEnded,
+              }
+            : null,
       };
     }),
     videos: videos.filter((v) => v.status === "uploaded" && v.videoUrl).map((v) => ({ id: v.id, url: v.videoUrl, title: v.title, at: v.uploadedAt || v.createdAt })),
@@ -225,30 +249,42 @@ export async function simpleMarketingAction(): Promise<SimpleMarketing | null> {
 
 // "Invertir $100": what they pay. Their latest uploaded video goes along (used
 // if the channel takes video); the page's photos always do.
-export async function orderMarketingAction(input: { totalUsd: number }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+const DAILY_MIN_USD = 10;
+const DAILY_MAX_USD = 1000;
+
+// "Invertir": how much a day and for how many days. Paid all at once (upfront:
+// daily × days) or charged every day (daily; days null = until they stop it).
+// Their latest uploaded video goes along (used if the channel takes video); the
+// page's photos always do.
+export async function orderMarketingAction(input: { mode: "upfront" | "daily"; dailyUsd: number; days: number | null }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const o = await owner();
   if (!o) return { ok: false, error: "auth" };
   const { user, business: b } = o;
   if (!limitsFor(user).canPublish) return { ok: false, error: "plan" };
   if (!adsOrderable()) return { ok: false, error: "off" };
   if (!b.published) return { ok: false, error: "unpublished" };
-  const totalCents = Math.round(Number(input.totalUsd) * 100);
-  if (!Number.isFinite(totalCents) || totalCents < MIN_TOTAL_CENTS || totalCents > MAX_BUDGET_CENTS) return { ok: false, error: "amount" };
+  const mode = input.mode === "daily" ? "daily" : "upfront";
+  const dailyCents = Math.round(Number(input.dailyUsd) * 100);
+  if (!Number.isFinite(dailyCents) || dailyCents < DAILY_MIN_USD * 100 || dailyCents > DAILY_MAX_USD * 100) return { ok: false, error: "amount" };
+  const days = input.days == null ? null : Math.round(Number(input.days));
+  if (days == null ? mode === "upfront" : !Number.isFinite(days) || days < 1 || days > MAX_DAYS) return { ok: false, error: "days" };
+  const totalCents = days ? dailyCents * days : 0;
+  if (mode === "upfront" && (totalCents < MIN_TOTAL_CENTS || totalCents > 2 * MAX_BUDGET_CENTS)) return { ok: false, error: "amount" };
   if ((await countOrdersToday(b.id)) >= 5 || !(await allow(`ads:panel:${user.id}`, 10, 60 * 60))) return { ok: false, error: "rate" };
   const [services, videos, creditCents] = await Promise.all([listServices(b.id), listAdVideos(b.id).catch(() => [] as AdVideo[]), adCreditCents(b.id).catch(() => 0)]);
   const photos = businessPhotos(b, services.map((x) => x.imageUrl || "").filter(Boolean));
   const video = videos.find((v) => v.status === "uploaded" && v.videoUrl);
-  const { budgetCents } = splitTotal(totalCents);
   try {
     const customerId = await ensureCustomer(user);
     const order = await createAdOrder({
       business: b,
       user,
       customerId,
-      budgetCents,
-      totalCents,
+      budgetCents: mode === "upfront" ? splitTotal(totalCents).budgetCents : 0,
+      totalCents: mode === "upfront" ? totalCents : undefined,
       creditCents,
-      days: daysFor(totalCents),
+      days: days ?? 0,
+      daily: mode === "daily" ? { dailyCents, days } : undefined,
       // Sevrii writes the ad; this is just what the admin sees first.
       headline: b.name.slice(0, 60),
       primaryText: b.site.ctaText || b.pitch || b.description || b.name,
@@ -262,6 +298,21 @@ export async function orderMarketingAction(input: { totalUsd: number }): Promise
   } catch (err) {
     console.error("[ads] marketing order failed", (err as Error)?.message);
     return { ok: false, error: "failed" };
+  }
+}
+
+// "Detener": a daily campaign stops being charged; the day already paid runs.
+export async function stopDailyMarketingAction(id: string): Promise<boolean> {
+  const o = await owner();
+  if (!o) return false;
+  const order = await getAdOrder(String(id || "").slice(0, 40));
+  if (!order || order.businessId !== o.business.id || order.meta.billing !== "daily") return false;
+  try {
+    await stopDailyAdOrder(order);
+    return true;
+  } catch (err) {
+    console.error("[ads] stop daily failed", (err as Error)?.message);
+    return false;
   }
 }
 

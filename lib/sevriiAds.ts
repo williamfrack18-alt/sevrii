@@ -84,7 +84,11 @@ export type AdOrder = {
   checkoutUrl: string;
   sessionId: string;
   paymentIntent: string;
-  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string; manual?: boolean; link?: string; channel?: "meta" | "google" | "youtube"; creditCents?: number };
+  meta: { campaignId?: string; adSetId?: string; adId?: string; creativeId?: string; videoId?: string; manual?: boolean; link?: string; channel?: "meta" | "google" | "youtube"; creditCents?: number;
+    // Charged every day ("Cada día"): the daily amount, the Stripe subscription,
+    // how many days are paid so far, the days chosen (null = until the owner
+    // stops it), and whether the daily charge has ended.
+    billing?: "daily"; dailyCents?: number; subscriptionId?: string; paidDays?: number; paidCents?: number; planDays?: number | null; chargeEnded?: boolean; stopRequested?: boolean; endNotified?: boolean; failNotified?: string };
   stats: { spend?: number; impressions?: number; reach?: number; clicks?: number; at?: string; review?: string };
   note: string;
   createdAt: string;
@@ -227,9 +231,12 @@ export async function createAdOrder(input: {
   totalCents?: number;
   // Money left from earlier campaigns, added to this one's ads (not charged again).
   creditCents?: number;
+  // "Cada día": charged this much every day (days: how many, null = until stopped).
+  daily?: { dailyCents: number; days: number | null };
 }): Promise<AdOrder> {
   await ensure();
   const id = `ad_${randomBytes(9).toString("base64url")}`;
+  if (input.daily) return createDailyAdOrder(id, input as Parameters<typeof createAdOrder>[0] & { daily: { dailyCents: number; days: number | null } });
   const feeCents = input.totalCents ? input.totalCents - input.budgetCents : feeFor(input.budgetCents);
   const creditCents = Math.max(0, Math.round(input.creditCents || 0));
   const { flags, special } = screenAd(`${input.headline}\n${input.primaryText}\n${input.description}`);
@@ -284,6 +291,135 @@ export async function adCreditCents(businessId: string): Promise<number> {
     used += meta.creditCents || 0;
   }
   return Math.max(0, left - used);
+}
+
+// "Cada día": a Stripe subscription on Sevrii's account that charges the daily
+// amount every day (the first day right away). With a number of days it ends
+// on its own; without one it runs until the owner stops it. Each paid day adds
+// 90% to the ads and 10% to Sevrii, like a one-time payment.
+async function createDailyAdOrder(id: string, input: Parameters<typeof createAdOrder>[0] & { daily: { dailyCents: number; days: number | null } }): Promise<AdOrder> {
+  const creditCents = Math.max(0, Math.round(input.creditCents || 0));
+  const { flags, special } = screenAd(`${input.headline}\n${input.primaryText}\n${input.description}`);
+  const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
+  const { dailyCents, days } = input.daily;
+  const back = input.successPath || "/dashboard?view=marketing";
+  const session = await stripe<{ id: string; url: string }>(
+    "POST",
+    "checkout/sessions",
+    {
+      mode: "subscription",
+      customer: input.customerId,
+      client_reference_id: id,
+      "line_items[0][quantity]": "1",
+      "line_items[0][price_data][currency]": "usd",
+      "line_items[0][price_data][unit_amount]": String(dailyCents),
+      "line_items[0][price_data][recurring][interval]": "day",
+      "line_items[0][price_data][product_data][name]": `Publicidad con Sevrii · ${input.business.name} (por día)`.slice(0, 250),
+      "metadata[kind]": "ad_order",
+      "metadata[orderId]": id,
+      "metadata[businessId]": input.business.id,
+      "subscription_data[metadata][kind]": "ad_order",
+      "subscription_data[metadata][orderId]": id,
+      "subscription_data[metadata][businessId]": input.business.id,
+      "subscription_data[description]": days ? `Publicidad con Sevrii: $${(dailyCents / 100).toFixed(2)} al día por ${days} días` : `Publicidad con Sevrii: $${(dailyCents / 100).toFixed(2)} al día hasta que la detengas`,
+      success_url: `${root}${back}&anuncio=pagado`,
+      cancel_url: `${root}${back}`,
+      expires_at: String(Math.floor(Date.now() / 1000) + 23 * 3600),
+    },
+    { idempotencyKey: `ad-order-${id}` }
+  );
+  const meta: AdOrder["meta"] = { billing: "daily", dailyCents, planDays: days, paidDays: 0, paidCents: 0, ...(creditCents ? { creditCents } : {}) };
+  const rows = (await sql`
+    INSERT INTO ad_orders (id, "businessId", "userId", status, "budgetCents", "feeCents", days, headline, "primaryText", description, "imageUrl", "videoUrl", "radiusMiles", flags, special, "checkoutUrl", "sessionId", meta)
+    VALUES (${id}, ${input.business.id}, ${input.user.id}, 'awaiting_payment', ${creditCents}, 0, ${days ?? 0}, ${input.headline}, ${input.primaryText}, ${input.description}, ${input.imageUrl}, ${input.videoUrl || ""}, ${input.radiusMiles}, ${JSON.stringify(flags)}::jsonb, ${special}, ${session.url}, ${session.id}, ${JSON.stringify(meta)}::jsonb)
+    RETURNING *`) as Record<string, unknown>[];
+  return row(rows[0]);
+}
+
+type AdSub = { id: string; status: string; created: number; cancel_at?: number | null; cancel_at_period_end?: boolean; latest_invoice?: string | null; metadata?: Record<string, string> };
+
+// The daily order's checkout was completed: tie the subscription to the order,
+// make it end after the chosen days, and count what's paid.
+export async function startDailyAdOrder(session: Record<string, unknown>): Promise<void> {
+  await ensure();
+  const id = String((session.metadata as Record<string, string> | undefined)?.orderId || session.client_reference_id || "");
+  const subId = typeof session.subscription === "string" ? session.subscription : "";
+  const order = await getAdOrder(id);
+  if (!order || order.meta.billing !== "daily" || !subId) return;
+  if (!order.meta.subscriptionId) {
+    await sql`UPDATE ad_orders SET meta = meta || ${JSON.stringify({ subscriptionId: subId })}::jsonb WHERE id = ${id}`;
+    const days = order.meta.planDays;
+    if (days) {
+      const sub = await stripe<AdSub>("GET", `subscriptions/${encodeURIComponent(subId)}`);
+      // Ends an hour before the next charge after the last day: exactly N charges.
+      await stripe("POST", `subscriptions/${encodeURIComponent(subId)}`, { cancel_at: String(sub.created + days * 86400 - 3600), proration_behavior: "none" }).catch((err) =>
+        console.error("[ads] could not set the end of a daily order", (err as Error)?.message)
+      );
+    }
+  }
+  await syncDailyAdOrder(subId);
+}
+
+// Reads the subscription and its paid invoices and updates the order: paid
+// days, money for the ads and Sevrii's part. Safe to run any number of times
+// (webhooks, and every time the owner opens Marketing).
+export async function syncDailyAdOrder(subId: string): Promise<AdOrder | null> {
+  await ensure();
+  const sub = await stripe<AdSub>("GET", `subscriptions/${encodeURIComponent(subId)}`);
+  const order = await getAdOrder(sub.metadata?.orderId || "");
+  if (!order || order.meta.billing !== "daily") return null;
+  if (order.meta.subscriptionId && order.meta.subscriptionId !== sub.id) return order;
+  const inv = await stripe<{ data: { amount_paid: number; currency: string }[] }>("GET", "invoices", { subscription: sub.id, status: "paid", limit: "100" });
+  const paid = inv.data.filter((x) => x.currency === "usd" && x.amount_paid > 0);
+  const paidCents = paid.reduce((n, x) => n + x.amount_paid, 0);
+  const feeCents = paid.reduce((n, x) => n + Math.round((x.amount_paid * feePct()) / 100), 0);
+  const credit = order.meta.creditCents || 0;
+  const ended = ["canceled", "incomplete_expired", "unpaid"].includes(sub.status);
+  const patch: AdOrder["meta"] = { subscriptionId: sub.id, paidDays: paid.length, paidCents, chargeEnded: ended };
+  const endsAt = sub.cancel_at ? new Date(sub.cancel_at * 1000).toISOString() : null;
+  await sql`
+    UPDATE ad_orders SET "budgetCents" = ${paidCents - feeCents + credit}, "feeCents" = ${feeCents},
+      meta = meta || ${JSON.stringify(patch)}::jsonb,
+      "endsAt" = COALESCE(${endsAt}::timestamptz, "endsAt")
+    WHERE id = ${order.id}`;
+  const { notifyAdmins } = await import("./notify");
+  const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
+  const daily = `$${((order.meta.dailyCents || 0) / 100).toFixed(2)}`;
+  // First day paid: to review, and the admins create the campaign.
+  if (order.status === "awaiting_payment" && paid.length > 0) {
+    const done = (await sql`UPDATE ad_orders SET status = 'in_review', "paidAt" = now() WHERE id = ${order.id} AND status = 'awaiting_payment' RETURNING id`) as { id: string }[];
+    if (done.length) {
+      if (order.videoUrl && adsReady() && !adsTestMode()) await ensureMetaVideo(order).catch(() => {});
+      const ads = ((order.meta.dailyCents || 0) * (100 - feePct())) / 100;
+      await notifyAdmins(
+        "Sevrii · Pagaron publicidad diaria: crea la campaña",
+        `Un cliente empezó publicidad de ${daily} al día (${order.meta.planDays ? `${order.meta.planDays} días` : "hasta que la detenga"}): $${(ads / 100).toFixed(2)} al día para anuncios y el ${feePct()}% de comisión. Pon la campaña con presupuesto diario de $${(ads / 100).toFixed(2)}${credit ? ` (tiene $${(credit / 100).toFixed(2)} a favor de campañas anteriores)` : ""}.\n${order.videoUrl ? "Tiene un video subido.\n" : ""}${order.flags.length ? `Avisos: ${order.flags.join(", ")}\n` : ""}Crea su campaña (pídeselo al Claude de Sevrii) y regístrala en ${root}/admin/anuncios`,
+        { kind: "ad", userId: order.userId, link: "/admin/anuncios" }
+      );
+    }
+  }
+  // A daily charge failed: the admins decide whether to pause the ads.
+  if (sub.status === "past_due" && sub.latest_invoice && order.meta.failNotified !== sub.latest_invoice) {
+    await sql`UPDATE ad_orders SET meta = meta || ${JSON.stringify({ failNotified: sub.latest_invoice })}::jsonb WHERE id = ${order.id}`;
+    await notifyAdmins("Sevrii · Falló el cobro diario de publicidad", `No se pudo cobrar el día de publicidad (${daily}) de la campaña ${order.id}. Stripe lo vuelve a intentar; si no paga, pausa la campaña en ${root}/admin/anuncios`, { kind: "ad", userId: order.userId, link: "/admin/anuncios" });
+  }
+  // No more charges: the campaign has to stop when the paid days are used.
+  if (ended && !order.meta.endNotified && order.status !== "awaiting_payment") {
+    await sql`UPDATE ad_orders SET meta = meta || ${JSON.stringify({ endNotified: true })}::jsonb WHERE id = ${order.id}`;
+    await notifyAdmins("Sevrii · Terminó una publicidad diaria", `La campaña ${order.id} ya no se cobra (${paid.length} días pagados, $${(paidCents / 100).toFixed(2)}). Termínala cuando se usen los $${((paidCents - feeCents + credit) / 100).toFixed(2)} de anuncios, en ${root}/admin/anuncios`, { kind: "ad", userId: order.userId, link: "/admin/anuncios" });
+  }
+  return getAdOrder(order.id);
+}
+
+// The owner stops a daily campaign: no more charges; the day already paid runs.
+export async function stopDailyAdOrder(order: AdOrder): Promise<AdOrder> {
+  if (order.meta.billing !== "daily" || !order.meta.subscriptionId || order.meta.chargeEnded) return order;
+  await stripe("POST", `subscriptions/${encodeURIComponent(order.meta.subscriptionId)}`, { cancel_at_period_end: "true" });
+  await sql`UPDATE ad_orders SET meta = meta || ${JSON.stringify({ stopRequested: true })}::jsonb WHERE id = ${order.id}`;
+  const { notifyAdmins } = await import("./notify");
+  const root = (process.env.SEVRII_SITE_URL || "https://sevrii.com").replace(/\/$/, "");
+  await notifyAdmins("Sevrii · Un cliente detuvo su publicidad diaria", `La campaña ${order.id} no se cobrará más desde mañana. Termínala cuando se use el último día pagado, en ${root}/admin/anuncios`, { kind: "ad", userId: order.userId, link: "/admin/anuncios" });
+  return (await syncDailyAdOrder(order.meta.subscriptionId)) ?? order;
 }
 
 export async function getAdOrder(id: string): Promise<AdOrder | null> {

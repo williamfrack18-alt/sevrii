@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { addAdVideoAction, orderMarketingAction, removeAdVideoAction, simpleMarketingAction, type SimpleCampaign, type SimpleMarketing } from "@/app/adVideoActions";
+import { addAdVideoAction, orderMarketingAction, removeAdVideoAction, simpleMarketingAction, stopDailyMarketingAction, type SimpleCampaign, type SimpleMarketing } from "@/app/adVideoActions";
 import { cachedView, loadView, putView } from "./viewCache";
 import type { ClientBusiness } from "./types";
 
@@ -11,7 +11,10 @@ import type { ClientBusiness } from "./types";
 // runs it and shows here what it brought: how many saw it, visited, wrote and
 // paid. Videos are optional: they're used when the channel takes video.
 
-const AMOUNTS = [20, 50, 100, 200];
+const DAY_OPTIONS = [1, 3, 5, 7, 10, 14, 21, 30, 45, 60];
+const DAILY_MIN = 10;
+const DAILY_MAX = 1000;
+const MAX_DAYS = 60;
 
 // What a campaign usually brings: the average of Google search and Meta
 // (Instagram/Facebook) for local services in the US, from WordStream and
@@ -38,7 +41,6 @@ function estimate(totalUsd: number, feePct: number, creditUsd: number) {
   };
 }
 
-const daysFor = (usd: number) => (usd <= 20 ? 5 : usd <= 50 ? 7 : usd <= 100 ? 10 : usd <= 200 ? 14 : usd <= 500 ? 21 : 30);
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const num = (n: number) => n.toLocaleString("en-US");
 
@@ -62,9 +64,10 @@ export default function MarketingSimple({
   const es = lang !== "en";
   const key = `mk-simple:${business.id}`;
   const [data, setData] = useState<SimpleMarketing | null>(() => cachedView<SimpleMarketing>(key));
-  const [amount, setAmount] = useState(100);
-  const [other, setOther] = useState("");
-  const [isOther, setIsOther] = useState(false);
+  const [amountText, setAmountText] = useState("20");
+  // null = "Indefinida": runs until the owner stops it (only charged every day).
+  const [days, setDays] = useState<number | null>(7);
+  const [mode, setMode] = useState<"upfront" | "daily">("upfront");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -102,10 +105,18 @@ export default function MarketingSimple({
   const fee = data?.feePct ?? 10;
   const min = data?.minUsd ?? 20;
   const credit = data?.creditCents ?? 0;
-  const total = isOther ? Number(other.replace(/[^\d.]/g, "")) || 0 : amount;
-  const valid = total >= min && total <= 5000;
-  const est = estimate(valid ? total : min, fee, credit / 100);
-  const days = daysFor(valid ? total : min);
+  const perDay = Number(amountText) || 0;
+  const nDays = days;
+  const noEnd = nDays === null;
+  const dailyOk = perDay >= DAILY_MIN && perDay <= DAILY_MAX;
+  const daysOk = noEnd || (nDays !== null && nDays >= 1 && nDays <= MAX_DAYS);
+  const total = !noEnd && nDays ? perDay * nDays : 0;
+  const valid = dailyOk && daysOk && (mode === "daily" || (total >= min && total <= 10000));
+  const shownDaily = dailyOk ? perDay : DAILY_MIN;
+  // The estimate: one day, and the whole campaign (a week when it has no end).
+  const span = !noEnd && nDays && daysOk ? nDays : 7;
+  const estDay = estimate(shownDaily, fee, 0);
+  const est = estimate(shownDaily * span, fee, credit / 100);
   const what = (business.category || "").trim().toLowerCase();
 
   async function pay() {
@@ -113,7 +124,7 @@ export default function MarketingSimple({
     setBusy(true);
     setError("");
     try {
-      const r = await orderMarketingAction({ totalUsd: total });
+      const r = await orderMarketingAction({ mode, dailyUsd: perDay, days: noEnd ? null : nDays });
       if (r.ok) {
         window.location.href = r.url;
         return;
@@ -124,7 +135,9 @@ export default function MarketingSimple({
           : r.error === "unpublished"
             ? es ? "Primero publica tu página: ahí llega la gente de tus anuncios." : "Publish your page first: that's where people from your ads land."
             : r.error === "amount"
-              ? es ? `El monto va de $${min} a $5,000.` : `The amount goes from $${min} to $5,000.`
+              ? es ? `Por día va de $${DAILY_MIN} a $${num(DAILY_MAX)}, y el total pagado de una vez desde $${min}.` : `A day goes from $${DAILY_MIN} to $${num(DAILY_MAX)}, and a one-time total from $${min}.`
+              : r.error === "days"
+                ? es ? `Elige de 1 a ${MAX_DAYS} días.` : `Pick 1 to ${MAX_DAYS} days.`
               : r.error === "rate"
                 ? es ? "Ya hiciste varios pedidos hoy. Inténtalo mañana." : "You've made several orders today. Try tomorrow."
                 : es ? "No se pudo abrir el pago. Inténtalo de nuevo." : "Couldn't open the payment. Try again."
@@ -210,72 +223,132 @@ export default function MarketingSimple({
 
         <section className="mk-card">
           <div className="mk-col">
-            <h2>{es ? "¿Cuánto quieres invertir?" : "How much do you want to invest?"}</h2>
-            <div className="mk-amounts">
-              {AMOUNTS.map((a) => (
-                <button key={a} type="button" className={!isOther && amount === a ? "on" : ""} onClick={() => { setIsOther(false); setAmount(a); }}>
-                  ${a}
-                </button>
-              ))}
-              <button type="button" className={isOther ? "on" : ""} onClick={() => setIsOther(true)}>
-                {es ? "Otro" : "Other"}
-              </button>
+            <div className="mk-form-head">
+              <h2>{es ? "¿Cuánto quieres invertir?" : "How much do you want to invest?"}</h2>
+              <p>{es ? "Tú pones el presupuesto. Sevrii hace el anuncio y lo maneja por ti." : "You set the budget. Sevrii makes the ad and runs it for you."}</p>
             </div>
-            {isOther && (
-              <label className="mk-other">
-                <span>$</span>
-                <input inputMode="decimal" autoFocus value={other} onChange={(e) => setOther(e.target.value.replace(/[^\d.]/g, "").slice(0, 7))} placeholder={es ? `Mínimo ${min}` : `At least ${min}`} />
+
+            <div className="mk-field">
+              <span className="mk-label"><i>1</i>{es ? "Presupuesto diario" : "Daily budget"}</span>
+              <label className={`mk-money ${amountText && !dailyOk ? "bad" : ""}`}>
+                <span className="mk-money-sign">$</span>
+                <input
+                  inputMode="decimal"
+                  value={amountText}
+                  onChange={(e) => setAmountText(e.target.value.replace(/[^\d.]/g, "").slice(0, 6))}
+                  placeholder="20"
+                  aria-label={es ? "Dólares al día" : "Dollars a day"}
+                />
+                <span className="mk-money-unit">{es ? "/ día" : "/ day"}</span>
               </label>
-            )}
+              <small className={`mk-hint ${amountText && !dailyOk ? "bad" : ""}`}>{es ? `Mínimo $${DAILY_MIN} al día.` : `At least $${DAILY_MIN} a day.`}</small>
+            </div>
+
+            <div className="mk-field">
+              <span className="mk-label"><i>2</i>{es ? "Duración de la campaña" : "Campaign length"}</span>
+              <label className="mk-select">
+                <svg className="mk-select-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="3.5" y="5" width="17" height="15" rx="3" />
+                  <path d="M3.5 10h17M8 3v4M16 3v4" />
+                </svg>
+                <select
+                  value={days === null ? "none" : String(days)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "none") {
+                      setDays(null);
+                      setMode("daily");
+                    } else setDays(Number(v));
+                  }}
+                >
+                  {DAY_OPTIONS.map((d) => (
+                    <option key={d} value={d}>
+                      {d} {d === 1 ? (es ? "día" : "day") : es ? "días" : "days"}
+                    </option>
+                  ))}
+                  <option value="none">{es ? "Indefinida" : "No end"}</option>
+                </select>
+                <svg className="mk-select-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </label>
+            </div>
+
+            <div className="mk-field">
+              <span className="mk-label"><i>3</i>{es ? "Forma de pago" : "How you pay"}</span>
+              <div className="mk-paytiles" role="radiogroup">
+                <button type="button" role="radio" aria-checked={mode === "upfront"} disabled={noEnd} className={mode === "upfront" ? "on" : ""} onClick={() => setMode("upfront")}>
+                  <span className="mk-paytile-top">
+                    <span className="mk-paytile-ico" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                    <span className="mk-radio" aria-hidden="true" />
+                  </span>
+                  <b>{es ? "Todo hoy" : "All today"}</b>
+                  <strong>{noEnd ? "—" : `$${num(shownDaily * (days || 1))}`}</strong>
+                  <small>{noEnd ? (es ? "Elige cuántos días dura" : "Pick how many days") : es ? "Un solo pago" : "One payment"}</small>
+                </button>
+                <button type="button" role="radio" aria-checked={mode === "daily"} className={mode === "daily" ? "on" : ""} onClick={() => setMode("daily")}>
+                  <span className="mk-paytile-top">
+                    <span className="mk-paytile-ico" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 2l4 4-4 4" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>
+                    </span>
+                    <span className="mk-radio" aria-hidden="true" />
+                  </span>
+                  <b>{es ? "Cada día" : "Every day"}</b>
+                  <strong>
+                    ${num(shownDaily)}
+                    <em>{es ? "/día" : "/day"}</em>
+                  </strong>
+                  <small>{es ? "La detienes cuando quieras" : "Stop it anytime"}</small>
+                </button>
+              </div>
+            </div>
+
+            <div className="mk-summary">
+              <div>
+                <span>{es ? "Hoy pagas" : "You pay today"}</span>
+                <small>
+                  {mode === "upfront" && !noEnd
+                    ? es ? `$${num(shownDaily)} × ${days} ${days === 1 ? "día" : "días"} · gestión incluida` : `$${num(shownDaily)} × ${days} ${days === 1 ? "day" : "days"} · management included`
+                    : noEnd
+                      ? es ? `Luego $${num(shownDaily)} cada día, hasta que la detengas` : `Then $${num(shownDaily)} a day, until you stop it`
+                      : days && days > 1
+                        ? es ? `Luego $${num(shownDaily)} cada día, ${days - 1} ${days - 1 === 1 ? "día" : "días"} más` : `Then $${num(shownDaily)} a day, ${days - 1} more ${days - 1 === 1 ? "day" : "days"}`
+                        : es ? "Gestión incluida" : "Management included"}
+                </small>
+              </div>
+              <b>${num(mode === "upfront" && !noEnd ? shownDaily * (days || 1) : shownDaily)}</b>
+            </div>
             {credit > 0 && (
               <p className="mk-credit">
                 ✓ {es ? `Tienes ${usd(credit)} a favor de campañas anteriores: se suman a esta sin costo.` : `You have ${usd(credit)} left from earlier campaigns: it's added to this one at no cost.`}
               </p>
             )}
-            <ul className="mk-how">
-              {(es
-                ? [
-                    ["Analizamos tu servicio y tu zona", "Para saber dónde están tus clientes."],
-                    ["Elegimos el canal", "Google si te buscan; YouTube, Instagram o Facebook si te tienen que ver."],
-                    ["Creamos y lanzamos tu anuncio", `Corre ${days} días y lleva a la gente a tu página de Sevrii.`],
-                    ["Te mostramos los resultados", "Cuántos lo vieron, visitaron tu página, te escribieron y te pagaron."],
-                  ]
-                : [
-                    ["We study your service and your area", "To know where your customers are."],
-                    ["We pick the channel", "Google if they search for you; YouTube, Instagram or Facebook if they need to see you."],
-                    ["We make and launch your ad", `It runs ${days} days and brings people to your Sevrii page.`],
-                    ["We show you the results", "How many saw it, visited your page, wrote to you and paid."],
-                  ]
-              ).map(([b, s], i) => (
-                <li key={b}>
-                  <span>{i + 1}</span>
-                  <div>
-                    <b>{b}</b>
-                    <small>{s}</small>
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
 
           <div className="mk-col mk-est">
-            <span className="mk-est-kicker">{es ? `Con ${valid ? `$${num(total)}` : "esta inversión"}, podrían escribirte` : `With ${valid ? `$${num(total)}` : "this"}, people who could write to you`}</span>
+            <span className="mk-est-kicker">
+              {es
+                ? `Con $${num(shownDaily)} al día, ${noEnd ? "cada semana" : `en ${span} ${span === 1 ? "día" : "días"}`} podrían escribirte`
+                : `With $${num(shownDaily)} a day, ${noEnd ? "each week" : `in ${span} ${span === 1 ? "day" : "days"}`} people who could write to you`}
+            </span>
             <div className="mk-big">
               {est.lowChats === 0 ? `${es ? "hasta" : "up to"} ${num(est.highChats)}` : `${num(est.lowChats)}–${num(est.highChats)}`}
               <small>{est.highChats === 1 ? (es ? "persona interesada" : "interested person") : es ? "personas interesadas" : "interested people"}</small>
             </div>
             <div className="mk-est-row">
               <div>
-                <b>{num(est.lowVisits)}–{num(est.highVisits)}</b>
-                <small>{es ? "visitas a tu página" : "visits to your page"}</small>
+                <b>{num(estDay.lowVisits)}–{num(estDay.highVisits)}</b>
+                <small>{es ? "visitas al día a tu página" : "visits a day to your page"}</small>
               </div>
               <div>
-                <b>{num(est.lowPeople)}–{num(est.highPeople)}</b>
-                <small>{es ? "personas ven tu anuncio" : "people see your ad"}</small>
+                <b>{num(estDay.lowPeople)}–{num(estDay.highPeople)}</b>
+                <small>{es ? "personas al día ven tu anuncio" : "people a day see your ad"}</small>
               </div>
               <div>
-                <b>{days}</b>
-                <small>{es ? "días de campaña" : "campaign days"}</small>
+                <b>{noEnd ? "∞" : `${num(est.lowVisits)}–${num(est.highVisits)}`}</b>
+                <small>{noEnd ? (es ? "días, hasta que la detengas" : "days, until you stop it") : es ? `visitas en ${span} ${span === 1 ? "día" : "días"}` : `visits in ${span} ${span === 1 ? "day" : "days"}`}</small>
               </div>
             </div>
             <p className="mk-note">{es ? "Aproximado: promedio de Google y de Instagram/Facebook para servicios locales en EE. UU. (2025–2026). Tus resultados pueden ser mayores o menores según tu servicio, tu zona y el canal que elijamos." : "Approximate: the average of Google and Instagram/Facebook for local services in the US (2025–2026). Your results may be higher or lower depending on your service, your area and the channel we pick."}</p>
@@ -299,18 +372,56 @@ export default function MarketingSimple({
               </div>
             ) : (
               <button type="button" className="mk-pay" disabled={!valid || busy} onClick={pay}>
-                <span>{busy ? (es ? "Abriendo el pago…" : "Opening payment…") : es ? `Invertir ${valid ? `$${num(total)}` : ""}` : `Invest ${valid ? `$${num(total)}` : ""}`}</span>
+                <span>
+                  {busy
+                    ? es ? "Abriendo el pago…" : "Opening payment…"
+                    : mode === "daily"
+                      ? es ? `Empezar: $${num(shownDaily)} al día` : `Start: $${num(shownDaily)} a day`
+                      : es ? `Invertir ${valid ? `$${num(total)}` : ""}` : `Invest ${valid ? `$${num(total)}` : ""}`}
+                </span>
                 <span className="mk-pay-arrow" aria-hidden="true">→</span>
               </button>
             )}
             {error && <p className="mk-error">{error}</p>}
             <p className="mk-fine">
-              {es
-                ? "Pago seguro con tarjeta. Sevrii elige el canal, crea el anuncio y lo maneja por ti; la gestión está incluida. Una vez pagada, la campaña se ejecuta y no se puede cancelar. "
-                : "Secure card payment. Sevrii picks the channel, makes the ad and runs it for you; management is included. Once paid, the campaign runs and can't be canceled. "}
+              {mode === "daily"
+                ? es
+                  ? `Pago seguro con tarjeta: se cobran $${num(shownDaily)} cada día${noEnd ? " hasta que la detengas" : nDays ? ` durante ${nDays} ${nDays === 1 ? "día" : "días"}` : ""}. Puedes detenerla cuando quieras: no se cobran más días y lo ya cobrado se usa en tu campaña. La gestión de Sevrii está incluida. `
+                  : `Secure card payment: $${num(shownDaily)} is charged every day${noEnd ? " until you stop it" : nDays ? ` for ${nDays} ${nDays === 1 ? "day" : "days"}` : ""}. Stop it whenever you want: no more days are charged and what's been charged is used in your campaign. Sevrii's management is included. `
+                : es
+                  ? "Pago seguro con tarjeta. Sevrii elige el canal, crea el anuncio y lo maneja por ti; la gestión está incluida. Una vez pagada, la campaña se ejecuta y no se puede cancelar. "
+                  : "Secure card payment. Sevrii picks the channel, makes the ad and runs it for you; management is included. Once paid, the campaign runs and can't be canceled. "}
               <a href="/terminos#s7" target="_blank" rel="noopener">{es ? "Términos" : "Terms"}</a>
             </p>
           </div>
+        </section>
+
+        <section className="mk-howwrap">
+          <h2 className="mk-h2">{es ? "Cómo funciona" : "How it works"}</h2>
+              <ul className="mk-how mk-how-row">
+                {(es
+                  ? [
+                      ["Analizamos tu servicio y tu zona", "Para saber dónde están tus clientes."],
+                      ["Elegimos el canal", "Google si te buscan; YouTube, Instagram o Facebook si te tienen que ver."],
+                      ["Creamos y lanzamos tu anuncio", noEnd ? "Corre cada día hasta que la detengas y lleva a la gente a tu página de Sevrii." : `Corre ${span} ${span === 1 ? "día" : "días"} y lleva a la gente a tu página de Sevrii.`],
+                      ["Te mostramos los resultados", "Cuántos lo vieron, visitaron tu página, te escribieron y te pagaron."],
+                    ]
+                  : [
+                      ["We study your service and your area", "To know where your customers are."],
+                      ["We pick the channel", "Google if they search for you; YouTube, Instagram or Facebook if they need to see you."],
+                      ["We make and launch your ad", noEnd ? "It runs every day until you stop it and brings people to your Sevrii page." : `It runs ${span} ${span === 1 ? "day" : "days"} and brings people to your Sevrii page.`],
+                      ["We show you the results", "How many saw it, visited your page, wrote to you and paid."],
+                    ]
+                ).map(([b, s], i) => (
+                  <li key={b}>
+                    <span>{i + 1}</span>
+                    <div>
+                      <b>{b}</b>
+                      <small>{s}</small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
         </section>
 
         {ran.length > 0 && (
@@ -355,7 +466,7 @@ export default function MarketingSimple({
           ) : (
             <div className="mk-list">
               {campaigns.map((c) => (
-                <CampaignCard key={c.id} c={c} es={es} />
+                <CampaignCard key={c.id} c={c} es={es} onStopped={() => loadView(key, simpleMarketingAction).then((d) => d && (setData(d), putView(key, d))).catch(() => {})} />
               ))}
             </div>
           )}
@@ -448,7 +559,7 @@ export default function MarketingSimple({
                     <div key={c.id} className="mk-inv-row" role="row">
                       <span>{new Date(c.paidAt as string).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" })}</span>
                       <span>
-                        {es ? "Campaña de publicidad" : "Advertising campaign"} · {c.days} {es ? "días" : "days"}
+                        {es ? "Campaña de publicidad" : "Advertising campaign"} · {c.daily ? c.daily.paidDays : c.days} {es ? "días" : "days"}
                         <small>SV-{c.id.replace(/^ad_/, "").toUpperCase().slice(0, 10)}</small>
                       </span>
                       <span className="mk-inv-amt">{usd(c.paidCents)}</span>
@@ -480,7 +591,17 @@ function stepOf(status: string): number {
   return 3;
 }
 
-function CampaignCard({ c, es }: { c: SimpleCampaign; es: boolean }) {
+function CampaignCard({ c, es, onStopped }: { c: SimpleCampaign; es: boolean; onStopped: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  async function stop() {
+    setStopping(true);
+    const ok = await stopDailyMarketingAction(c.id).catch(() => false);
+    setStopping(false);
+    setAsking(false);
+    if (ok) onStopped();
+  }
+  const d = c.daily;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", year: "numeric" }) : "");
   const step = stepOf(c.status);
   const label: Record<string, string> = es
@@ -499,7 +620,11 @@ function CampaignCard({ c, es }: { c: SimpleCampaign; es: boolean }) {
           <small>{es ? "Inversión" : "Investment"}</small>
           <b>{usd(c.paidCents)}</b>
           <small>
-            {date(c.paidAt || c.createdAt)} · {c.days} {es ? "días" : "days"}
+            {d
+              ? es
+                ? `$${num(d.dailyCents / 100)} al día · ${d.paidDays} ${d.paidDays === 1 ? "día pagado" : "días pagados"}${d.planDays ? ` de ${d.planDays}` : ""}`
+                : `$${num(d.dailyCents / 100)} a day · ${d.paidDays} of ${d.planDays || "∞"} days paid`
+              : `${date(c.paidAt || c.createdAt)} · ${c.days} ${es ? "días" : "days"}`}
           </small>
         </div>
         <span className={`mk-chip ${tone}`}>{label[c.status] || c.status}</span>
@@ -559,6 +684,17 @@ function CampaignCard({ c, es }: { c: SimpleCampaign; es: boolean }) {
             {es ? "Ver factura" : "See invoice"}
           </a>
         ) : null}
+        {d?.charging && c.status !== "awaiting_payment" &&
+          (asking ? (
+            <span className="mk-stop-ask">
+              {es ? "¿Detener? Ya no se cobran más días." : "Stop it? No more days will be charged."}
+              <button type="button" className="mk-link-btn" disabled={stopping} onClick={stop}>{stopping ? "…" : es ? "Sí, detener" : "Yes, stop"}</button>
+              <button type="button" className="mk-link-btn ghost" onClick={() => setAsking(false)}>No</button>
+            </span>
+          ) : (
+            <button type="button" className="mk-link-btn ghost" onClick={() => setAsking(true)}>{es ? "Detener cobro diario" : "Stop daily charge"}</button>
+          ))}
+        {d?.stopping && <span className="mk-foot-note">{es ? "Detenida: no se cobran más días. El último día pagado se usa en tu campaña." : "Stopped: no more days are charged. The last paid day is used in your campaign."}</span>}
         {c.status === "in_review" && <span className="mk-foot-note">{es ? "Normalmente queda activa en menos de 24 horas." : "It's usually live in less than 24 hours."}</span>}
       </div>
     </article>

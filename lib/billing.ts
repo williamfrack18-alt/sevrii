@@ -168,11 +168,14 @@ async function customerMissing(customerId: string): Promise<boolean> {
 }
 
 const LIVE = new Set(["active", "trialing", "past_due"]);
+// Daily advertising ("Publicidad con Sevrii", charged every day) is also a
+// subscription on Sevrii's Stripe: it is never the person's Sevrii plan.
+const isAdSub = (s: { metadata?: { kind?: string } | null }) => s.metadata?.kind === "ad_order";
 
 // A subscription of this customer that is still running, if any (Stripe is the source of truth).
 export async function findLiveSubscription(customerId: string): Promise<Sub | null> {
   const list = await stripe<{ data: Sub[] }>("GET", "subscriptions", { customer: customerId, status: "all", limit: "10" });
-  return list.data.find((s) => LIVE.has(s.status)) ?? null;
+  return list.data.find((s) => LIVE.has(s.status) && !isAdSub(s)) ?? null;
 }
 
 export async function listLiveSubscriptions(customerId: string): Promise<Sub[]> {
@@ -182,8 +185,8 @@ export async function listLiveSubscriptions(customerId: string): Promise<Sub[]> 
 
 async function expireOpenCheckouts(customerId: string): Promise<void> {
   try {
-    const open = await stripe<{ data: { id: string }[] }>("GET", "checkout/sessions", { customer: customerId, status: "open", limit: "10" });
-    for (const s of open.data) await stripe("POST", `checkout/sessions/${encodeURIComponent(s.id)}/expire`).catch(() => null);
+    const open = await stripe<{ data: { id: string; metadata?: { kind?: string } }[] }>("GET", "checkout/sessions", { customer: customerId, status: "open", limit: "10" });
+    for (const s of open.data.filter((x) => !isAdSub(x))) await stripe("POST", `checkout/sessions/${encodeURIComponent(s.id)}/expire`).catch(() => null);
   } catch (err) {
     console.error("[billing] could not expire open checkouts", (err as Error)?.message);
   }
@@ -325,7 +328,7 @@ type Sub = {
   cancel_at_period_end: boolean;
   current_period_start?: number;
   current_period_end?: number;
-  metadata?: { userId?: string; plan?: string; billing?: string };
+  metadata?: { userId?: string; plan?: string; billing?: string; kind?: string };
   items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string; unit_amount?: number | null } }[] };
 };
 
@@ -349,6 +352,7 @@ function planFromPrice(priceId: string | undefined): PlanId | null {
 export async function applySubscription(subOrId: Sub | string): Promise<void> {
   const id = typeof subOrId === "string" ? subOrId : subOrId.id;
   const sub = await stripe<Sub & { created?: number; latest_invoice?: string | null }>("GET", `subscriptions/${id}`);
+  if (isAdSub(sub)) return;
   const user = (sub.metadata?.userId && (await getUserById(sub.metadata.userId))) || (await getUserByStripeCustomer(sub.customer));
   if (!user) {
     console.warn("[billing] subscription for unknown customer", sub.customer);
@@ -372,7 +376,7 @@ export async function applySubscription(subOrId: Sub | string): Promise<void> {
   }
   if (!live) {
     // The one on file ended, but another may still be running: use that one.
-    const other = (await listLiveSubscriptions(sub.customer).catch(() => [])).find((x) => x.id !== sub.id);
+    const other = (await listLiveSubscriptions(sub.customer).catch(() => [])).find((x) => x.id !== sub.id && !isAdSub(x));
     if (other) return applySubscription(other.id);
   }
   const item = sub.items?.data?.[0];
@@ -481,13 +485,20 @@ export async function handleStripeEvent(event: { type: string; data: { object: R
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
     // A paid ad order ("Publicidad con Sevrii") goes to the admins' review.
     if ((obj.metadata as Record<string, string> | undefined)?.kind === "ad_order") {
-      const { markAdOrderPaid } = await import("./sevriiAds");
-      await markAdOrderPaid(obj);
+      const { markAdOrderPaid, startDailyAdOrder } = await import("./sevriiAds");
+      if (obj.mode === "subscription") await startDailyAdOrder(obj);
+      else await markAdOrderPaid(obj);
       return;
     }
     const subId = obj.subscription as string | undefined;
     if (subId) await applySubscription(subId);
   } else if (event.type.startsWith("customer.subscription.")) {
+    // A daily ad's subscription renewed, failed or ended: update that campaign.
+    if (isAdSub(obj as { metadata?: { kind?: string } })) {
+      const { syncDailyAdOrder } = await import("./sevriiAds");
+      await syncDailyAdOrder(String(obj.id));
+      return;
+    }
     await applySubscription(String(obj.id));
   }
 }
