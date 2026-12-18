@@ -187,8 +187,6 @@ export async function connectSessionSecret(business: BusinessRow, email: string)
     "components[payments][features][dispute_management]": "true",
     "components[payments][features][capture_payments]": "true",
     "components[payouts][enabled]": "true",
-    // "Retiro instantáneo" button, shown by Stripe once the account is eligible.
-    "components[payouts][features][instant_payouts]": "true",
   });
   return session.client_secret;
 }
@@ -524,3 +522,31 @@ export async function agentSubscriptionEnd(business: BusinessRow, subscriptionId
     return null;
   }
 }
+
+// Where the owner's money is: on its way to the bank (Stripe balance plus
+// payouts not yet arrived) and already deposited, with the estimated arrival
+// date of the next deposit.
+export type MoneyFlow = { comingCents: number; nextArrival: string | null; depositedCents: number };
+export async function moneyFlow(business: BusinessRow): Promise<MoneyFlow | null> {
+  if (!business.stripeAccountId) return null;
+  const account = business.stripeAccountId;
+  type Amt = { amount: number; currency: string }[];
+  const [balance, payouts, txns] = await Promise.all([
+    stripe<{ available: Amt; pending: Amt }>("GET", "balance", {}, { account }),
+    stripe<{ data: { amount: number; status: string; arrival_date: number; currency: string }[] }>("GET", "payouts", { limit: "100" }, { account }),
+    stripe<{ data: { status: string; available_on: number; currency: string }[] }>("GET", "balance_transactions", { limit: "100" }, { account }),
+  ]);
+  const usdSum = (a: Amt) => a.filter((x) => x.currency === "usd").reduce((n, x) => n + x.amount, 0);
+  const onTheWay = payouts.data.filter((p) => p.currency === "usd" && (p.status === "pending" || p.status === "in_transit"));
+  const deposited = payouts.data.filter((p) => p.currency === "usd" && p.status === "paid").reduce((n, p) => n + p.amount, 0);
+  const comingCents = Math.max(0, usdSum(balance.available) + usdSum(balance.pending)) + onTheWay.reduce((n, p) => n + p.amount, 0);
+  // Next date: a payout already sent, else the day the newest pending money
+  // becomes available (automatic payouts go out then).
+  let next = onTheWay.length ? Math.min(...onTheWay.map((p) => p.arrival_date)) : 0;
+  if (!next) {
+    const pend = txns.data.filter((t) => t.currency === "usd" && t.status === "pending").map((t) => t.available_on);
+    if (pend.length) next = Math.max(...pend);
+  }
+  return { comingCents, nextArrival: comingCents > 0 && next ? new Date(next * 1000).toISOString() : null, depositedCents: deposited };
+}
+

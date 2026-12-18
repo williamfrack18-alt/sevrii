@@ -9,6 +9,8 @@ import { packagesWithoutPayLink } from "@/lib/payMatch";
 import { allow } from "@/lib/guard";
 import {
   listReceivedPayments,
+  moneyFlow,
+  type MoneyFlow,
   MAX_AMOUNT_CENTS,
   MIN_AMOUNT_CENTS,
   connectSessionSecret,
@@ -32,6 +34,8 @@ export type PaymentsState = {
   allowed: boolean;
   // Stripe's screens inside the panel (empty: send the owner to Stripe instead).
   publishableKey?: string;
+  // "Tu dinero": on its way to the bank and already deposited.
+  money?: MoneyFlow | null;
 };
 
 async function requireBusiness() {
@@ -56,8 +60,17 @@ export async function loadPaymentsAction(): Promise<PaymentsState> {
     const { status, blocked } = await refreshPayState(business);
     if (status === "ready" && business.payStatus !== "ready") await notifyPaymentsReady(business);
     const fresh = (await getBusinessById(business.id)) ?? business;
-    const payments = status === "ready" ? await listReceivedPayments(fresh) : [];
-    return { ...base, status, blocked, payments };
+    const [payments, money] =
+      status === "ready"
+        ? await Promise.all([
+            listReceivedPayments(fresh),
+            moneyFlow(fresh).catch((err) => {
+              console.error("[payments] money flow failed", (err as Error)?.message);
+              return null;
+            }),
+          ])
+        : [[], null];
+    return { ...base, status, blocked, payments, money };
   } catch (err) {
     console.error("[payments] load failed", (err as Error)?.message);
     return { ...base, error: "stripe" };

@@ -793,11 +793,12 @@ function ReadyView({
                 {tab === "pagos"
                   ? es ? "Cada pago que recibiste. Toca uno para ver el detalle, hacer un reembolso o responder una disputa." : "Every payment you received. Tap one to see it, refund it or answer a dispute."
                   : tab === "dinero"
-                    ? es ? "Tu saldo y cuándo llega cada depósito a tu banco. Stripe guarda el dinero y lo deposita solo." : "Your balance and when each deposit reaches your bank. Stripe holds the money and deposits it for you."
+                    ? es ? "Tu saldo y cuándo te llega cada depósito al banco." : "Your balance and when each deposit reaches your bank."
                     : es ? "La cuenta de banco donde te llega el dinero y tus datos. Sevrii nunca ve tus datos bancarios." : "The bank account where your money arrives and your details. Sevrii never sees your bank details."}
               </p>
             </div>
-            {tab === "dinero" && <PayoutInfo es={es} />}
+            {tab === "dinero" && <MoneyCard es={es} payments={state.payments} money={state.money} />}
+            {tab === "dinero" && <h2 className="-mb-2 text-[17px] font-medium text-pfg">{es ? "Detalle de cada depósito" : "Every deposit in detail"}</h2>}
             <section className="p-card p-4 md:p-6 min-w-0">
               <StripeMoney publishableKey={state.publishableKey!} businessId={business.id} lang={lang} only={tab === "pagos" ? "payments" : tab === "dinero" ? "payouts" : "account"} />
             </section>
@@ -894,34 +895,60 @@ export function warmPayments(businessId: string): void {
   if (!cachedView(`payments:${businessId}`)) loadView(`payments:${businessId}`, loadPaymentsAction).catch(() => {});
 }
 
-// How deposits work, so a new owner isn't left wondering why there's no
-// "withdraw" button: deposits are automatic, the first one waits on Stripe's
-// review, and Instant Payouts cost what Stripe charges for them.
-function PayoutInfo({ es }: { es: boolean }) {
-  const rows = es
-    ? [
-        { t: "Llega solo a tu banco", d: "Stripe deposita tu saldo automáticamente. No tienes que pedirlo." },
-        { t: "El primer depósito tarda de 7 a 14 días", d: "Stripe revisa las cuentas nuevas antes de su primer depósito. Después llegan más rápido." },
-        { t: "¿Lo necesitas ya? Retiro instantáneo", d: "Llega en minutos a tu tarjeta de débito, con 1% de comisión. Stripe lo activa cuando tu cuenta lleva un tiempo cobrando." },
-      ]
-    : [
-        { t: "It reaches your bank on its own", d: "Stripe deposits your balance automatically. You don't have to request it." },
-        { t: "Your first deposit takes 7 to 14 days", d: "Stripe reviews new accounts before their first deposit. After that, deposits arrive faster." },
-        { t: "Need it now? Instant payout", d: "Arrives in minutes to your debit card, for a 1% fee. Stripe turns it on once your account has been taking payments for a while." },
-      ];
+// "Tu dinero" in Sevrii's words: what customers paid, what Sevrii kept, and
+// where the rest is (on its way to the bank or already there). Stripe's own
+// screen stays below for the full detail.
+function MoneyCard({ es, payments, money }: { es: boolean; payments: PaymentsState["payments"]; money: PaymentsState["money"] }) {
+  const gross = payments.reduce((n, p) => n + p.amountCents, 0);
+  const fees = payments.reduce((n, p) => n + p.feeCents, 0);
+  const net = gross - fees;
+  const date = money?.nextArrival
+    ? new Date(money.nextArrival).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: "UTC" })
+    : null;
+  const tile = (label: string, value: string, note: string | null, strong: boolean) => (
+    <div className="min-w-0 rounded-2xl p-3.5 md:p-4 flex flex-col gap-1" style={strong ? { background: "#14532d", color: "#fff" } : { background: "#f4f4f1" }}>
+      <span className="text-[12.5px] leading-tight" style={{ opacity: strong ? 0.8 : 0.65 }}>{label}</span>
+      <span className="text-[22px] md:text-[26px] font-semibold tracking-[-0.02em] leading-none">{value}</span>
+      {note && <span className="text-[12.5px] leading-tight" style={{ opacity: strong ? 0.85 : 0.65 }}>{note}</span>}
+    </div>
+  );
+  const points = es
+    ? ["Sevrii te deposita solo en tu banco. No tienes que pedir nada.", "Tu primer depósito tarda de 7 a 14 días: por seguridad revisamos cada cuenta nueva. Después llegan más rápido."]
+    : ["Sevrii deposits it to your bank automatically. You don't have to request anything.", "Your first deposit takes 7 to 14 days: for security we review every new account. After that they arrive faster."];
   return (
-    <section className="p-card p-4 md:p-5 flex flex-col gap-3.5">
-      {rows.map((r, i) => (
-        <div key={i} className="flex gap-3 items-start">
-          <span className="mt-0.5 h-6 w-6 shrink-0 rounded-full flex items-center justify-center text-white text-[12px] font-semibold" style={{ background: "#14532d" }}>
-            {i + 1}
-          </span>
-          <span className="min-w-0 flex flex-col gap-0.5">
-            <span className="text-[14.5px] font-medium text-pfg">{r.t}</span>
-            <span className="text-[13.5px] text-pmuted leading-snug">{r.d}</span>
-          </span>
+    <section className="p-card p-5 md:p-6 flex flex-col gap-5 min-w-0">
+      <div className="flex flex-col gap-1">
+        <span className="text-[13.5px] text-pmuted">{es ? "Has cobrado" : "You've been paid"}</span>
+        <span className="text-[40px] md:text-[48px] font-semibold tracking-[-0.03em] leading-none text-pfg">{usd(gross)}</span>
+        <span className="text-[13.5px] text-pmuted">
+          {payments.length} {es ? (payments.length === 1 ? "venta" : "ventas") : payments.length === 1 ? "sale" : "sales"}
+        </span>
+      </div>
+      <div className="flex flex-col gap-2 text-[14.5px]">
+        <div className="flex justify-between gap-3">
+          <span className="text-pmuted">{es ? "Comisión Sevrii (5%, todo incluido)" : "Sevrii fee (5%, all included)"}</span>
+          <span className="text-pmuted shrink-0">−{usd(fees)}</span>
         </div>
-      ))}
+        <div className="h-px bg-black/[0.07]" />
+        <div className="flex justify-between gap-3 font-semibold text-pfg">
+          <span>{es ? "Tu ganancia" : "Your earnings"}</span>
+          <span className="shrink-0">{usd(net)}</span>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        {tile(es ? "En camino a tu banco" : "On its way to your bank", money ? usd(money.comingCents) : "—", date ? (es ? `Llega aprox. ${date}` : `Arrives around ${date}`) : null, true)}
+        {tile(es ? "Ya en tu banco" : "Already in your bank", money ? usd(money.depositedCents) : "—", null, false)}
+      </div>
+      <ul className="flex flex-col gap-2">
+        {points.map((p, i) => (
+          <li key={i} className="flex gap-2.5 text-[13.5px] text-pmuted leading-snug">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14532d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-[2px] shrink-0" aria-hidden="true">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            <span>{p}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
