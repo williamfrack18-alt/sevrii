@@ -262,17 +262,17 @@ export default function DashboardTabs({
   // Mobile: the 5 places used every day in the bottom bar; the rest (Affiliates,
   // Capital, Marketing, plan, account) in the sheet the avatar opens at the top right.
   const tabs: { id: DashboardView; label: string }[] = [
+    // The same buttons as the menu on the left of the computer, plus Chats
+    // (used all the time on the phone). Analytics, customers and the rest are
+    // in Store's tabs, like on the computer. The bar scrolls sideways.
     { id: "claude", label: "Claude" },
     { id: "projects", label: homeLabel },
     ...(BRAIN_OFF ? [] : [{ id: "plan" as DashboardView, label: pt.nav.plan }]),
     { id: "store", label: t.dashboard.store },
     { id: "chats", label: "Chats" },
-    ...(isWork ? [] : [{ id: "payments" as DashboardView, label: "Payments" }]),
-    // The bar scrolls sideways, so every section is reachable from it.
-    { id: "marketing", label: t.dashboard.marketing },
-    { id: "stats", label: lang === "es" ? "Estadísticas" : "Analytics" },
-    { id: "customers", label: lang === "es" ? "Clientes" : "Customers" },
     ...(isAgent ? [{ id: "agent" as DashboardView, label: agentLabel }] : []),
+    ...(isWork ? [] : [{ id: "payments" as DashboardView, label: "Payments" }]),
+    { id: "marketing", label: t.dashboard.marketing },
     { id: "affiliates" as DashboardView, label: lang === "es" ? "Afiliados" : "Affiliates" },
     ...(isWork ? [] : [{ id: "capital" as DashboardView, label: "Capital" }]),
   ];
@@ -398,10 +398,8 @@ export default function DashboardTabs({
       {/* Mobile bottom tab bar */}
       <nav ref={tabbarRef} className="dash-tabbar md:hidden" aria-label="Sevrii">
         {tabs.map((tb) => {
-          const on =
-            view === tb.id ||
-            (tb.id === "store" && view === "editpage") ||
-            (tb.id === "marketing" && (view === "mkvideos" || view === "mkinvoices" || view === "mkagent"));
+          // Chats has its own button here; every other Store tab lights Store.
+          const on = tb.id === "chats" ? view === "chats" : tb.id === "store" ? inArea("store") && view !== "chats" : inArea(tb.id);
           return (
             <button key={tb.id} type="button" onClick={() => go(tb.id)} aria-current={on ? "page" : undefined} className={`dash-tab ${on ? "on" : ""}`}>
               <span className="relative">
