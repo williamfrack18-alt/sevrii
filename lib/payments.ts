@@ -187,6 +187,10 @@ export async function connectSessionSecret(business: BusinessRow, email: string)
     "components[payments][features][dispute_management]": "true",
     "components[payments][features][capture_payments]": "true",
     "components[payouts][enabled]": "true",
+    // "Retiro instantáneo": Stripe shows the button once the account is
+    // eligible (a debit card on file, some payment history). Sevrii's fee for
+    // it is set in Stripe (Connect → Platform pricing → Instant Payouts).
+    "components[payouts][features][instant_payouts]": "true",
   });
   return session.client_secret;
 }
@@ -526,13 +530,15 @@ export async function agentSubscriptionEnd(business: BusinessRow, subscriptionId
 // Where the owner's money is: on its way to the bank (Stripe balance plus
 // payouts not yet arrived) and already deposited, with the estimated arrival
 // date of the next deposit.
-export type MoneyFlow = { comingCents: number; nextArrival: string | null; depositedCents: number };
+// instantCents: what can be paid out instantly right now (null: Stripe doesn't
+// offer it to this account yet).
+export type MoneyFlow = { comingCents: number; nextArrival: string | null; depositedCents: number; instantCents: number | null };
 export async function moneyFlow(business: BusinessRow): Promise<MoneyFlow | null> {
   if (!business.stripeAccountId) return null;
   const account = business.stripeAccountId;
   type Amt = { amount: number; currency: string }[];
   const [balance, payouts, txns] = await Promise.all([
-    stripe<{ available: Amt; pending: Amt }>("GET", "balance", {}, { account }),
+    stripe<{ available: Amt; pending: Amt; instant_available?: Amt }>("GET", "balance", {}, { account }),
     stripe<{ data: { amount: number; status: string; arrival_date: number; currency: string }[] }>("GET", "payouts", { limit: "100" }, { account }),
     stripe<{ data: { status: string; available_on: number; currency: string }[] }>("GET", "balance_transactions", { limit: "100" }, { account }),
   ]);
@@ -547,6 +553,29 @@ export async function moneyFlow(business: BusinessRow): Promise<MoneyFlow | null
     const pend = txns.data.filter((t) => t.currency === "usd" && t.status === "pending").map((t) => t.available_on);
     if (pend.length) next = Math.max(...pend);
   }
-  return { comingCents, nextArrival: comingCents > 0 && next ? new Date(next * 1000).toISOString() : null, depositedCents: deposited };
+  const instantCents = balance.instant_available ? usdSum(balance.instant_available) : null;
+  return { comingCents, nextArrival: comingCents > 0 && next ? new Date(next * 1000).toISOString() : null, depositedCents: deposited, instantCents };
+}
+
+// Where the deposits go: the account's bank accounts and debit cards on file
+// (only the bank's name or card brand and the last 4 digits; Sevrii never
+// sees the full numbers). null when Stripe can't tell us.
+export type PayoutDestination = { kind: "bank" | "card"; name: string; last4: string; isDefault: boolean };
+export async function payoutDestinations(business: BusinessRow): Promise<PayoutDestination[] | null> {
+  if (!business.stripeAccountId) return null;
+  try {
+    const list = await stripe<{
+      data: { object: string; bank_name?: string | null; brand?: string | null; last4?: string; default_for_currency?: boolean; currency?: string }[];
+    }>("GET", `accounts/${encodeURIComponent(business.stripeAccountId)}/external_accounts`, { limit: "10" });
+    return list.data.map((x) => ({
+      kind: x.object === "card" ? "card" : "bank",
+      name: (x.object === "card" ? x.brand : x.bank_name) || "",
+      last4: x.last4 || "",
+      isDefault: Boolean(x.default_for_currency),
+    }));
+  } catch (err) {
+    console.error("[payments] destinations failed", (err as Error)?.message);
+    return null;
+  }
 }
 

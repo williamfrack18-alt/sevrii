@@ -514,7 +514,7 @@ function ReadyView({
       ? ([
           ["pagos", es ? "Pagos" : "Payments"],
           ["dinero", es ? "Tu dinero" : "Your money"],
-          ["cuenta", es ? "Cuenta y banco" : "Account and bank"],
+          ["cuenta", es ? "Banco" : "Bank"],
         ] as [PayTab, string][])
       : []),
   ];
@@ -528,13 +528,10 @@ function ReadyView({
           {l.active && !onPage(l) && <span className="pay-tag private">{es ? "Privado" : "Private"}</span>}
           {!l.active && <span className="pay-tag muted">{t.off}</span>}
         </div>
-        <div className="pay-row-u">{l.url.replace(/^https?:\/\//, "")}</div>
+        <div className="pay-row-u">{es ? `Recibes ${usd(netCents(l.amountCents))} por cada pago` : `You get ${usd(netCents(l.amountCents))} per payment`}</div>
       </div>
       <div className="pay-row-amt">
         <b>{usd(l.amountCents)}</b>
-        <span>
-          {t.net} {usd(netCents(l.amountCents))}
-        </span>
       </div>
       <div className="pay-row-act">
         {l.active ? (
@@ -601,46 +598,34 @@ function ReadyView({
 
         {tab === "cobrar" && (
           <>
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">{es ? "Cobra a tus clientes" : "Get paid by your customers"}</h1>
-                <p className="mt-2 text-[14.5px] text-pmuted max-w-[560px]">
-                  {es
-                    ? "Cada link de pago es un botón Pagar en tu página y un link que mandas por WhatsApp. Tus clientes pagan con tarjeta, Apple Pay o Google Pay."
-                    : "Each payment link is a Pay button on your page and a link you send by WhatsApp. Customers pay by card, Apple Pay or Google Pay."}
-                </p>
+            <section className="calls-hero md-hero">
+              <div className="md-hero-main">
+                <span className="md-kicker">{es ? "Cobra a tus clientes" : "Get paid by your customers"}</span>
+                <span className="md-title">{es ? "Manda un link y te pagan en segundos" : "Send a link and get paid in seconds"}</span>
+                <span className="md-sub">{es ? "Con tarjeta, Apple Pay o Google Pay. Cada link también es el botón Pagar de tu página." : "By card, Apple Pay or Google Pay. Each link is also the Pay button on your page."}</span>
               </div>
-              <div className="flex gap-2 shrink-0">
-                <button type="button" onClick={() => setQrFor("page")} className="pay-btn ghost max-md:flex-1 max-md:justify-center">
-                  <Ico d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2" />
-                  <span className="md:hidden">{es ? "QR en persona" : "QR in person"}</span>
-                  <span className="max-md:hidden">{es ? "QR para cobrar en persona" : "QR to charge in person"}</span>
+              <div className="md-mini">
+                <button type="button" onClick={() => hasStripe && setTab("dinero")} disabled={!hasStripe}>
+                  <small>{es ? "Cobrado" : "Collected"}</small>
+                  <b>{usd(total)}</b>
+                  <span>{state.payments.length === 1 ? (es ? "1 pago" : "1 payment") : es ? `${state.payments.length} pagos` : `${state.payments.length} payments`}{hasStripe ? " →" : ""}</span>
                 </button>
-                <button type="button" onClick={() => openForm()} className="pay-btn max-md:flex-1 max-md:justify-center">
-                  <span aria-hidden="true">+</span> {es ? "Nuevo link" : "New link"}
-                  {es && <span className="max-md:hidden">de pago</span>}
+                <div>
+                  <small>{es ? "Links activos" : "Active links"}</small>
+                  <b>{activeLinks.length}</b>
+                  <span>{es ? `${onPageCount} en tu página` : `${onPageCount} on your page`}</span>
+                </div>
+              </div>
+              <div className="md-actions">
+                <button type="button" onClick={() => openForm()} className="md-btn">
+                  <span aria-hidden="true" className="text-[18px] leading-none">+</span> {es ? "Nuevo link de pago" : "New payment link"}
+                </button>
+                <button type="button" onClick={() => setQrFor("page")} className="md-btn ghost">
+                  <Ico d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2" size={16} />
+                  {es ? "QR para cobrar en persona" : "QR to charge in person"}
                 </button>
               </div>
-            </div>
-
-            {/* The numbers that matter, in one line */}
-            <div className="grid grid-cols-3 gap-2 md:gap-3">
-              <div className="pay-kpi">
-                <span>{es ? "Cobrado" : "Collected"}</span>
-                <b>{usd(total)}</b>
-                <small>{state.payments.length === 1 ? (es ? "1 pago recibido" : "1 payment") : es ? `${state.payments.length} pagos recibidos` : `${state.payments.length} payments`}</small>
-              </div>
-              <div className="pay-kpi">
-                <span>{es ? "Links activos" : "Active links"}</span>
-                <b>{activeLinks.length}</b>
-                <small>{es ? `${onPageCount} con botón Pagar en tu página` : `${onPageCount} with a Pay button on your page`}</small>
-              </div>
-              <div className="pay-kpi">
-                <span>{es ? "Comisión" : "Fee"}</span>
-                <b>5%</b>
-                <small>{es ? "Todo incluido · llega a tu banco en ~2 días hábiles" : "All included · reaches your bank in ~2 business days"}</small>
-              </div>
-            </div>
+            </section>
 
             {/* What needs the owner, first */}
             {unpaid.length > 0 && (
@@ -726,42 +711,6 @@ function ReadyView({
               )}
             </section>
 
-            {/* The latest payments; all of them in Pagos */}
-            <section className="p-card p-5 md:p-7">
-              <div className="flex items-center justify-between gap-3 mb-1">
-                <h2 className="text-[19px] font-medium text-pfg">{es ? "Últimos pagos" : "Latest payments"}</h2>
-                {hasStripe && state.payments.length > 0 && (
-                  <button type="button" onClick={() => setTab("pagos")} className="text-[13.5px] font-medium" style={{ color: "#14532d" }}>
-                    {es ? "Ver todos →" : "See all →"}
-                  </button>
-                )}
-              </div>
-              {state.payments.length === 0 ? (
-                <p className="py-4 text-[14px] text-pmuted">{t.noPayments}</p>
-              ) : (
-                <ul className="pay-list">
-                  {state.payments.slice(0, 5).map((p) => (
-                    <li key={p.id} className="pay-pay">
-                      <span className="pay-pay-dot" aria-hidden="true">✓</span>
-                      <div className="min-w-0 grow">
-                        <div className="text-[14.5px] text-pfg truncate">{p.title || "—"}</div>
-                        <div className="text-[12.5px] text-pmuted truncate">
-                          {new Date(p.createdAt).toLocaleDateString(es ? "es-US" : "en-US", { month: "short", day: "numeric" })}
-                          {p.name || p.email ? ` · ${p.name || p.email}` : ""}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-[15px] font-medium text-pfg">{usd(p.amountCents)}</div>
-                        <div className="text-[12px] text-pmuted">
-                          {t.net} {usd(p.amountCents - p.feeCents)}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
             {/* Sevrii's rule, short; the details on demand */}
             <section className="pay-rule">
               <span className="pay-rule-ic" aria-hidden="true">
@@ -785,20 +734,69 @@ function ReadyView({
 
         {tab !== "cobrar" && hasStripe && (
           <>
-            <div>
-              <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">
-                {tab === "pagos" ? (es ? "Pagos" : "Payments") : tab === "dinero" ? (es ? "Tu dinero" : "Your money") : es ? "Cuenta y banco" : "Account and bank"}
-              </h1>
-              <p className="mt-2 text-[14.5px] text-pmuted max-w-[620px]">
-                {tab === "pagos"
-                  ? es ? "Cada pago que recibiste. Toca uno para ver el detalle, hacer un reembolso o responder una disputa." : "Every payment you received. Tap one to see it, refund it or answer a dispute."
-                  : tab === "dinero"
-                    ? es ? "Tu saldo y cuándo te llega cada depósito al banco." : "Your balance and when each deposit reaches your bank."
-                    : es ? "La cuenta de banco donde te llega el dinero y tus datos. Sevrii nunca ve tus datos bancarios." : "The bank account where your money arrives and your details. Sevrii never sees your bank details."}
-              </p>
-            </div>
-            {tab === "dinero" && <MoneyCard es={es} payments={state.payments} money={state.money} />}
-            {tab === "dinero" && <h2 className="-mb-2 text-[17px] font-medium text-pfg">{es ? "Detalle de cada depósito" : "Every deposit in detail"}</h2>}
+            {tab === "pagos" && (
+              <>
+                <div>
+                  <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">{es ? "Tus pagos" : "Your payments"}</h1>
+                  <p className="mt-2 text-[14.5px] text-pmuted max-w-[620px]">
+                    {es ? "Cada pago que te hicieron. Toca uno para ver quién pagó, devolver el dinero o responder un reclamo." : "Every payment you got. Tap one to see who paid, give the money back or answer a claim."}
+                  </p>
+                </div>
+                <div className="md-stats three">
+                  <div>
+                    <small>{es ? "Pagos recibidos" : "Payments received"}</small>
+                    <b>{state.payments.length}</b>
+                    <span>{es ? "Desde que empezaste" : "Since you started"}</span>
+                  </div>
+                  <div>
+                    <small>{es ? "Total cobrado" : "Total collected"}</small>
+                    <b>{usd(total)}</b>
+                    <span>{es ? "Lo que pagaron tus clientes" : "What your customers paid"}</span>
+                  </div>
+                  <div className="hot">
+                    <small>{es ? "Tu ganancia" : "Your earnings"}</small>
+                    <b>{usd(state.payments.reduce((n, p) => n + p.amountCents - p.feeCents, 0))}</b>
+                    <span>{es ? "Después del 5% de Sevrii" : "After Sevrii's 5%"}</span>
+                  </div>
+                </div>
+                <h2 className="-mb-2 text-[17px] font-medium text-pfg">{es ? "Todos tus pagos" : "All your payments"}</h2>
+              </>
+            )}
+            {tab === "cuenta" && (
+              <>
+                <div>
+                  <h1 className="text-[30px] md:text-[40px] leading-[1.05] font-medium tracking-[-0.03em] text-pfg">{es ? "Tu banco" : "Your bank"}</h1>
+                  <p className="mt-2 text-[14.5px] text-pmuted max-w-[620px]">{es ? "La cuenta donde te llega el dinero de tus ventas y tus datos." : "The account where your sales money arrives, and your details."}</p>
+                </div>
+                <BankDestinations es={es} list={state.destinations ?? null} />
+                <div className="md-bank">
+                  {(es
+                    ? [
+                        ["M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6zM9 12l2 2 4-4", "Seguro", "Sevrii nunca ve tus datos bancarios: los guarda Stripe, nuestro procesador de pagos."],
+                        ["M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z", "Cambia tu banco cuando quieras", "Los próximos depósitos llegan a la cuenta nueva."],
+                        ["M13 2L4 14h7l-1 8 9-12h-7z", "Retiro instantáneo", "Agrega una tarjeta de débito para recibir tu dinero en minutos (1% del retiro)."],
+                      ]
+                    : [
+                        ["M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6zM9 12l2 2 4-4", "Safe", "Sevrii never sees your bank details: Stripe, our payment processor, keeps them."],
+                        ["M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z", "Change your bank anytime", "Your next deposits go to the new account."],
+                        ["M13 2L4 14h7l-1 8 9-12h-7z", "Instant payout", "Add a debit card to get your money in minutes (1% of the payout)."],
+                      ]
+                  ).map(([d, b, t]) => (
+                    <div key={b}>
+                      <span className="md-bank-ico" aria-hidden="true">
+                        <Ico d={d} size={18} />
+                      </span>
+                      <span>
+                        <b>{b}</b>
+                        <small>{t}</small>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {tab === "dinero" && <MoneyCard es={es} payments={state.payments} money={state.money} onTab={setTab} />}
+            {tab === "dinero" && <h2 id="pay-detail" className="-mb-2 scroll-mt-24 text-[17px] font-medium text-pfg">{es ? "Cada depósito" : "Every deposit"}</h2>}
             <section className="p-card p-4 md:p-6 min-w-0">
               <StripeMoney publishableKey={state.publishableKey!} businessId={business.id} lang={lang} only={tab === "pagos" ? "payments" : tab === "dinero" ? "payouts" : "account"} />
             </section>
@@ -895,60 +893,192 @@ export function warmPayments(businessId: string): void {
   if (!cachedView(`payments:${businessId}`)) loadView(`payments:${businessId}`, loadPaymentsAction).catch(() => {});
 }
 
-// "Tu dinero" in Sevrii's words: what customers paid, what Sevrii kept, and
-// where the rest is (on its way to the bank or already there). Stripe's own
-// screen stays below for the full detail.
-function MoneyCard({ es, payments, money }: { es: boolean; payments: PaymentsState["payments"]; money: PaymentsState["money"] }) {
+// "Tu dinero": first what the owner cares about (their money and when it
+// reaches the bank, step by step), then the numbers behind it, the latest
+// sales, and Stripe's own screen with every deposit for the full detail.
+function MoneyCard({
+  es,
+  payments,
+  money,
+  onTab,
+}: {
+  es: boolean;
+  payments: PaymentsState["payments"];
+  money: PaymentsState["money"];
+  onTab: (t: PayTab) => void;
+}) {
   const gross = payments.reduce((n, p) => n + p.amountCents, 0);
   const fees = payments.reduce((n, p) => n + p.feeCents, 0);
   const net = gross - fees;
-  const date = money?.nextArrival
-    ? new Date(money.nextArrival).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: "UTC" })
-    : null;
-  const tile = (label: string, value: string, note: string | null, strong: boolean) => (
-    <div className="min-w-0 rounded-2xl p-3.5 md:p-4 flex flex-col gap-1" style={strong ? { background: "#14532d", color: "#fff" } : { background: "#f4f4f1" }}>
-      <span className="text-[12.5px] leading-tight" style={{ opacity: strong ? 0.8 : 0.65 }}>{label}</span>
-      <span className="text-[22px] md:text-[26px] font-semibold tracking-[-0.02em] leading-none">{value}</span>
-      {note && <span className="text-[12.5px] leading-tight" style={{ opacity: strong ? 0.85 : 0.65 }}>{note}</span>}
+  const loc = es ? "es-US" : "en-US";
+  const date = money?.nextArrival ? new Date(money.nextArrival).toLocaleDateString(loc, { day: "numeric", month: "long", timeZone: "UTC" }) : null;
+  const coming = money?.comingCents ?? 0;
+  const deposited = money?.depositedCents ?? 0;
+  // Stripe offers instant payouts to this account and there's money for one ($0.50 minimum).
+  const instant = money?.instantCents != null && money.instantCents >= 50;
+  // Where the money is: 0 = nothing yet, 1 = paid by customers, 2 = on its way, 3 = all in the bank.
+  const stage = payments.length === 0 ? 0 : coming > 0 ? 2 : deposited > 0 ? 3 : 1;
+  const firstDeposit = deposited === 0 && coming > 0;
+  const steps = es ? ["Cobrado", "En camino", "En tu banco"] : ["Paid", "On its way", "In your bank"];
+  const recent = payments.slice(0, 5);
+  const go = (t: PayTab) => {
+    onTab(t);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      <section className="calls-hero md-hero">
+        <div className="md-hero-main">
+          <span className="md-kicker">{stage === 3 ? (es ? "Todo tu dinero ya está en tu banco" : "All your money is in your bank") : es ? "Tu dinero en camino" : "Your money on its way"}</span>
+          <span className="md-amount">{usd(stage === 3 ? deposited : money ? coming : net)}</span>
+          <span className="md-sub">
+            {stage === 0
+              ? es ? "Cuando un cliente te pague, aquí verás tu dinero y cuándo llega a tu banco." : "When a customer pays you, you'll see your money here and when it reaches your bank."
+              : date && coming > 0
+                ? es ? `Llega a tu banco aprox. el ${date}. No tienes que hacer nada.` : `Reaches your bank around ${date}. Nothing to do.`
+                : es ? "Sevrii te lo deposita solo en tu banco." : "Sevrii deposits it to your bank automatically."}
+          </span>
+        </div>
+
+        {stage > 0 && (
+          <ol className="md-steps" aria-label={es ? "Dónde está tu dinero" : "Where your money is"}>
+            {steps.map((s, i) => (
+              <li key={s} className={i + 1 < stage ? "done" : i + 1 === stage ? "now" : ""}>
+                <span className="md-dot">{i + 1 < stage || stage === 3 ? "✓" : ""}</span>
+                <span className="md-step-label">{s}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {firstDeposit && (
+          <p className="md-note">
+            {es ? "Es tu primer depósito: tarda de 7 a 14 días porque revisamos cada cuenta nueva. Los siguientes llegan más rápido." : "It's your first deposit: it takes 7 to 14 days because we review every new account. The next ones arrive faster."}
+          </p>
+        )}
+
+        <div className="md-actions">
+          {instant ? (
+            <button type="button" className="md-btn" onClick={() => document.getElementById("pay-detail")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+              {es ? `Retirar ${usd(money!.instantCents!)} ahora` : `Pay out ${usd(money!.instantCents!)} now`}
+            </button>
+          ) : null}
+          <button type="button" className="md-btn ghost" onClick={() => go("cuenta")}>
+            {es ? "Mi cuenta de banco" : "My bank account"}
+          </button>
+        </div>
+      </section>
+
+      <div className="md-stats">
+        <div>
+          <small>{es ? "Has cobrado" : "You've been paid"}</small>
+          <b>{usd(gross)}</b>
+          <span>{payments.length} {es ? (payments.length === 1 ? "venta" : "ventas") : payments.length === 1 ? "sale" : "sales"}</span>
+        </div>
+        <div>
+          <small>{es ? "Comisión Sevrii" : "Sevrii fee"}</small>
+          <b>−{usd(fees)}</b>
+          <span>{es ? "5%, todo incluido" : "5%, all included"}</span>
+        </div>
+        <div className="hot">
+          <small>{es ? "Tu ganancia" : "Your earnings"}</small>
+          <b>{usd(net)}</b>
+          <span>{es ? "Lo que es tuyo" : "What's yours"}</span>
+        </div>
+        <div>
+          <small>{es ? "Ya en tu banco" : "Already in your bank"}</small>
+          <b>{money ? usd(deposited) : "—"}</b>
+          <span>{es ? "Depositado" : "Deposited"}</span>
+        </div>
+      </div>
+
+      <section className="md-sales p-card">
+        <div className="md-sales-head">
+          <h2>{es ? "Últimas ventas" : "Latest sales"}</h2>
+          {payments.length > 0 && (
+            <button type="button" onClick={() => go("pagos")}>
+              {es ? "Ver todos" : "See all"} →
+            </button>
+          )}
+        </div>
+        {recent.length === 0 ? (
+          <p className="md-empty">{es ? "Todavía no tienes ventas. Comparte tu enlace de pago desde Cobrar." : "No sales yet. Share your payment link from Charge."}</p>
+        ) : (
+          <ul>
+            {recent.map((p) => (
+              <li key={p.id}>
+                <span className="md-sale-ico" aria-hidden="true">{(p.name || p.email || "?").trim().charAt(0).toUpperCase()}</span>
+                <span className="md-sale-main">
+                  <b>{p.name || p.email || (es ? "Cliente" : "Customer")}</b>
+                  <small>
+                    {p.title ? `${p.title} · ` : ""}
+                    {new Date(p.createdAt).toLocaleDateString(loc, { day: "numeric", month: "short" })}
+                  </small>
+                </span>
+                <span className="md-sale-amt">
+                  <b>+{usd(p.amountCents - p.feeCents)}</b>
+                  <small>{es ? `de ${usd(p.amountCents)}` : `of ${usd(p.amountCents)}`}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {!instant && payments.length > 0 && (
+        <div className="md-instant">
+          <span className="md-instant-ico" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+          </span>
+          <span>
+            <b>{es ? "Retiro instantáneo" : "Instant payout"}</b>
+            <small>
+              {es
+                ? "Tu dinero en minutos a tu tarjeta de débito, por 1% del retiro. Se activa cuando tu cuenta lleva un tiempo cobrando y tiene una tarjeta de débito en Cuenta y banco."
+                : "Your money in minutes to your debit card, for 1% of the payout. It turns on once your account has been taking payments for a while and has a debit card in Account and bank."}
+            </small>
+          </span>
+        </div>
+      )}
     </div>
   );
-  const points = es
-    ? ["Sevrii te deposita solo en tu banco. No tienes que pedir nada.", "Tu primer depósito tarda de 7 a 14 días: por seguridad revisamos cada cuenta nueva. Después llegan más rápido."]
-    : ["Sevrii deposits it to your bank automatically. You don't have to request anything.", "Your first deposit takes 7 to 14 days: for security we review every new account. After that they arrive faster."];
+}
+
+// "Tu dinero llega a": the bank account (and debit cards) on file, as Stripe
+// reports them, with only the last 4 digits.
+function BankDestinations({ es, list }: { es: boolean; list: PaymentsState["destinations"] }) {
+  if (!list) return null;
+  const sorted = [...list].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || (a.kind === "bank" ? -1 : 1));
   return (
-    <section className="p-card p-5 md:p-6 flex flex-col gap-5 min-w-0">
-      <div className="flex flex-col gap-1">
-        <span className="text-[13.5px] text-pmuted">{es ? "Has cobrado" : "You've been paid"}</span>
-        <span className="text-[40px] md:text-[48px] font-semibold tracking-[-0.03em] leading-none text-pfg">{usd(gross)}</span>
-        <span className="text-[13.5px] text-pmuted">
-          {payments.length} {es ? (payments.length === 1 ? "venta" : "ventas") : payments.length === 1 ? "sale" : "sales"}
-        </span>
-      </div>
-      <div className="flex flex-col gap-2 text-[14.5px]">
-        <div className="flex justify-between gap-3">
-          <span className="text-pmuted">{es ? "Comisión Sevrii (5%, todo incluido)" : "Sevrii fee (5%, all included)"}</span>
-          <span className="text-pmuted shrink-0">−{usd(fees)}</span>
-        </div>
-        <div className="h-px bg-black/[0.07]" />
-        <div className="flex justify-between gap-3 font-semibold text-pfg">
-          <span>{es ? "Tu ganancia" : "Your earnings"}</span>
-          <span className="shrink-0">{usd(net)}</span>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        {tile(es ? "En camino a tu banco" : "On its way to your bank", money ? usd(money.comingCents) : "—", date ? (es ? `Llega aprox. ${date}` : `Arrives around ${date}`) : null, true)}
-        {tile(es ? "Ya en tu banco" : "Already in your bank", money ? usd(money.depositedCents) : "—", null, false)}
-      </div>
-      <ul className="flex flex-col gap-2">
-        {points.map((p, i) => (
-          <li key={i} className="flex gap-2.5 text-[13.5px] text-pmuted leading-snug">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#14532d" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-[2px] shrink-0" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-            <span>{p}</span>
-          </li>
-        ))}
-      </ul>
+    <section className="calls-hero md-dest">
+      <span className="md-kicker">{es ? "Tu dinero llega a" : "Your money goes to"}</span>
+      {sorted.length === 0 ? (
+        <p className="md-sub">{es ? "Todavía no tienes una cuenta de banco. Agrégala abajo para recibir tus depósitos." : "You don't have a bank account yet. Add it below to get your deposits."}</p>
+      ) : (
+        <ul>
+          {sorted.map((d, i) => (
+            <li key={i}>
+              <span className="md-dest-ico" aria-hidden="true">
+                {d.kind === "card" ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z" /></svg>
+                )}
+              </span>
+              <span className="md-dest-main">
+                <b>{d.name || (d.kind === "card" ? (es ? "Tarjeta de débito" : "Debit card") : es ? "Cuenta de banco" : "Bank account")}</b>
+                <small>
+                  {d.kind === "card" ? (es ? "Tarjeta de débito" : "Debit card") : es ? "Cuenta de banco" : "Bank account"} ••••{d.last4}
+                </small>
+              </span>
+              {d.isDefault && <span className="md-dest-tag">{es ? "Principal" : "Main"}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
+
