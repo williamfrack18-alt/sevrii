@@ -16,28 +16,37 @@ const DAILY_MIN = 10;
 const DAILY_MAX = 1000;
 const MAX_DAYS = 60;
 
-// What a campaign usually brings: the average of Google search and Meta
-// (Instagram/Facebook) for local services in the US, from WordStream and
-// LocaliQ 2025-2026 (home and personal services):
-//   Google: ~$6.83 a click, ~7% of those who see it click, ~$72 per contact.
-//   Meta:   ~$0.65 a click (about 7 in 10 reach the page), ~$12 per 1,000
-//           views (~1.5 views a person), ~$40 per contact.
-// Per ad dollar, averaged: ~0.61 visits, ~28.5 people who see it, ~0.019
-// contacts (~$52 each). Shown as a range around that average, never a promise.
+// What each ad dollar brings, from published US averages (all industries):
+//   Google search  WordStream/LocaliQ 2026: $5.42 a click, 6.64% click, $66.69 a contact.
+//   Facebook       LocaliQ 2026: traffic ads $0.60 a click at 1.93%; lead ads $27.39 a contact.
+//   Instagram      WebFX 2025: feed $7.68 per 1,000 views, $3.35 a click; contacts as Facebook (Meta).
+//   YouTube        StoreGrowers/WebFX 2026: $9.29 per 1,000 views, ~$3.56 a click, ~$60 a contact.
+// Sevrii picks the channel, so the estimate is the average of the four.
+// Shown as a range (±30%) around it, never a promise.
+const CHANNEL_RATES = [
+  { id: "google", name: "Google", views: 1 / 5.42 / 0.0664, visits: 1 / 5.42, contacts: 1 / 66.69 },
+  { id: "facebook", name: "Facebook", views: 1 / 0.6 / 0.0193, visits: 1 / 0.6, contacts: 1 / 27.39 },
+  { id: "instagram", name: "Instagram", views: 1000 / 7.68, visits: 1 / 3.35, contacts: 1 / 27.39 },
+  { id: "youtube", name: "YouTube", views: 1000 / 9.29, visits: 1 / 3.56, contacts: 1 / 60 },
+];
+const avgRate = (k: "views" | "visits" | "contacts") => CHANNEL_RATES.reduce((n, c) => n + c[k], 0) / CHANNEL_RATES.length;
+const PER_DOLLAR = { views: avgRate("views"), visits: avgRate("visits"), contacts: avgRate("contacts") };
+
 function estimate(totalUsd: number, feePct: number, creditUsd: number) {
   const ads = totalUsd * (1 - feePct / 100) + creditUsd;
-  const visits = ads * 0.61;
-  const people = ads * 28.5;
-  const chats = ads * 0.0193;
+  const visits = ads * PER_DOLLAR.visits;
+  const views = ads * PER_DOLLAR.views;
+  const chats = ads * PER_DOLLAR.contacts;
   const lo = (x: number) => Math.max(0, Math.round(x * 0.7));
   const hi = (x: number) => Math.max(1, Math.round(x * 1.3));
+  const round = (x: number) => (x >= 1000 ? Math.round(x / 100) * 100 : Math.round(x / 10) * 10);
   return {
     lowVisits: Math.max(1, lo(visits)),
     highVisits: Math.max(2, hi(visits)),
     lowChats: lo(chats),
     highChats: hi(chats),
-    lowPeople: Math.round(lo(people) / 100) * 100,
-    highPeople: Math.round(hi(people) / 100) * 100,
+    lowPeople: round(lo(views)),
+    highPeople: round(hi(views)),
   };
 }
 
@@ -344,14 +353,43 @@ export default function MarketingSimple({
               </div>
               <div>
                 <b>{num(estDay.lowPeople)}–{num(estDay.highPeople)}</b>
-                <small>{es ? "personas al día ven tu anuncio" : "people a day see your ad"}</small>
+                <small>{es ? "veces al día se muestra tu anuncio" : "times a day your ad is shown"}</small>
               </div>
               <div>
                 <b>{noEnd ? "∞" : `${num(est.lowVisits)}–${num(est.highVisits)}`}</b>
                 <small>{noEnd ? (es ? "días, hasta que la detengas" : "days, until you stop it") : es ? `visitas en ${span} ${span === 1 ? "día" : "días"}` : `visits in ${span} ${span === 1 ? "day" : "days"}`}</small>
               </div>
             </div>
-            <p className="mk-note">{es ? "Aproximado: promedio de Google y de Instagram/Facebook para servicios locales en EE. UU. (2025–2026). Tus resultados pueden ser mayores o menores según tu servicio, tu zona y el canal que elijamos." : "Approximate: the average of Google and Instagram/Facebook for local services in the US (2025–2026). Your results may be higher or lower depending on your service, your area and the channel we pick."}</p>
+            <p className="mk-note">{es ? "Aproximado: promedio real de Google, Facebook, Instagram y YouTube en EE. UU. (2025–2026). Tus resultados pueden ser mayores o menores según tu servicio, tu zona y el canal que elijamos." : "Approximate: the real average of Google, Facebook, Instagram and YouTube in the US (2025–2026). Your results may be higher or lower depending on your service, your area and the channel we pick."}</p>
+            <details className="mk-calc">
+              <summary>{es ? `Ver cómo lo calculamos (por día: $${num(shownDaily)}, de los que $${num(Math.round(shownDaily * (100 - fee)) / 100)} van a anuncios)` : `See how we work it out (a day: $${num(shownDaily)}, of which $${num(Math.round(shownDaily * (100 - fee)) / 100)} goes to ads)`}</summary>
+              <div className="mk-calc-table" role="table">
+                <div className="mk-calc-row head" role="row">
+                  <span>{es ? "Canal" : "Channel"}</span>
+                  <span>{es ? "Se muestra" : "Shown"}</span>
+                  <span>{es ? "Visitas" : "Visits"}</span>
+                  <span>{es ? "Contactos" : "Contacts"}</span>
+                </div>
+                {CHANNEL_RATES.map((c) => {
+                  const ads = shownDaily * (1 - fee / 100);
+                  return (
+                    <div key={c.id} className="mk-calc-row" role="row">
+                      <span>{c.name}</span>
+                      <span>{num(Math.round(ads * c.views))}</span>
+                      <span>{(ads * c.visits).toFixed(1)}</span>
+                      <span>{(ads * c.contacts).toFixed(2)}</span>
+                    </div>
+                  );
+                })}
+                <div className="mk-calc-row avg" role="row">
+                  <span>{es ? "Promedio" : "Average"}</span>
+                  <span>{num(Math.round(shownDaily * (1 - fee / 100) * PER_DOLLAR.views))}</span>
+                  <span>{(shownDaily * (1 - fee / 100) * PER_DOLLAR.visits).toFixed(1)}</span>
+                  <span>{(shownDaily * (1 - fee / 100) * PER_DOLLAR.contacts).toFixed(2)}</span>
+                </div>
+              </div>
+              <small>{es ? "Fuentes: WordStream y LocaliQ 2026 (Google y Facebook), WebFX 2025 (Instagram), StoreGrowers y WebFX 2026 (YouTube). Promedios de todas las industrias en EE. UU." : "Sources: WordStream and LocaliQ 2026 (Google and Facebook), WebFX 2025 (Instagram), StoreGrowers and WebFX 2026 (YouTube). All-industry US averages."}</small>
+            </details>
             {blocked ? (
               <div className="mk-blocked">
                 {blocked === "plan" ? (
