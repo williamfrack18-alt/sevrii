@@ -2119,7 +2119,8 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 .md-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 767px) { .md-stats.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .md-stats.three > div.hot { grid-column: 1 / -1; } }
 .md-bank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 767px) { .md-bank { grid-template-columns: 1fr; } }
+.md-bank.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 767px) { .md-bank, .md-bank.two { grid-template-columns: 1fr; } }
 .md-bank > div { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px rgba(40, 32, 16, 0.07); }
 .md-bank-ico { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; background: #14532d; color: #fff; }
 .md-bank b { display: block; font-size: 14.5px; font-weight: 600; color: #0a0a0a; }
@@ -2132,3 +2133,4 @@ body { font-feature-settings: "ss01" 0; text-rendering: optimizeLegibility; -web
 .md-dest-main b { font-size: 16px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-dest-main small { font-size: 13px; color: rgba(255, 255, 255, 0.65); }
 .md-dest-tag { flex: none; padding: 4px 10px; border-radius: 999px; background: rgba(61, 220, 132, 0.16); color: #3ddc84; font-size: 12px; font-weight: 700; }
+.md-soon { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: #f4f4f1; color: #71717a; font-style: normal; font-size: 11.5px; font-weight: 600; vertical-align: 2px; }

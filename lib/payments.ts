@@ -177,6 +177,11 @@ export async function onboardingUrl(business: BusinessRow, email: string): Promi
 // fraud and chargebacks.
 export async function connectSessionSecret(business: BusinessRow, email: string): Promise<string> {
   const account = await ensureAccount(business, email);
+  // The instant payout button only when Stripe already offers it to this
+  // account (otherwise Stripe shows it but it can't be used).
+  const instant = await stripe<{ instant_available?: unknown[] }>("GET", "balance", {}, { account })
+    .then((b) => Array.isArray(b.instant_available))
+    .catch(() => false);
   const session = await stripe<{ client_secret: string }>("POST", "account_sessions", {
     account,
     "components[account_onboarding][enabled]": "true",
@@ -187,10 +192,10 @@ export async function connectSessionSecret(business: BusinessRow, email: string)
     "components[payments][features][dispute_management]": "true",
     "components[payments][features][capture_payments]": "true",
     "components[payouts][enabled]": "true",
-    // "Retiro instantáneo": Stripe shows the button once the account is
-    // eligible (a debit card on file, some payment history). Sevrii's fee for
-    // it is set in Stripe (Connect → Platform pricing → Instant Payouts).
-    "components[payouts][features][instant_payouts]": "true",
+    // "Retiro instantáneo", only for eligible accounts (a debit card on file,
+    // some payment history). Sevrii's 1% fee is set in Stripe (Connect →
+    // Platform pricing → Instant Payouts).
+    "components[payouts][features][instant_payouts]": instant ? "true" : "false",
   });
   return session.client_secret;
 }

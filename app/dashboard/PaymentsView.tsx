@@ -427,6 +427,8 @@ function ReadyView({
   const unpaidPriced = unpaid.filter((s) => priceFromService(s.price));
   const unpaidNoPrice = unpaid.filter((s) => !priceFromService(s.price));
   const hasStripe = Boolean(state.publishableKey);
+  // Stripe already offers instant payouts to this account: only then is it mentioned.
+  const instantOn = state.money?.instantCents != null;
   const qrItems = [
     { key: "page", label: es ? "Mi página" : "My page", url: `${origin}/site/${business.slug}` },
     ...activeLinks.slice(0, 8).map((l) => ({ key: l.id, label: `${l.title} · ${usd(l.amountCents)}`, url: l.url })),
@@ -774,12 +776,16 @@ function ReadyView({
                     ? [
                         ["M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6zM9 12l2 2 4-4", "Seguro", "Sevrii nunca ve tus datos bancarios: los guarda Stripe, nuestro procesador de pagos."],
                         ["M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z", "Cambia tu banco cuando quieras", "Los próximos depósitos llegan a la cuenta nueva."],
-                        ["M13 2L4 14h7l-1 8 9-12h-7z", "Retiro instantáneo", "Agrega una tarjeta de débito para recibir tu dinero en minutos (1% del retiro)."],
+                        instantOn
+                          ? ["M13 2L4 14h7l-1 8 9-12h-7z", "Retiro instantáneo activado", "Recibe tu dinero en minutos en tu tarjeta de débito, desde Tu dinero (1% del retiro)."]
+                          : ["M13 2L4 14h7l-1 8 9-12h-7z", "Retiro instantáneo", "Cuando tu cuenta esté habilitada, te aparecerá en Tu dinero el botón para retirar al momento a tu tarjeta de débito (1% del retiro)."],
                       ]
                     : [
                         ["M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6zM9 12l2 2 4-4", "Safe", "Sevrii never sees your bank details: Stripe, our payment processor, keeps them."],
                         ["M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z", "Change your bank anytime", "Your next deposits go to the new account."],
-                        ["M13 2L4 14h7l-1 8 9-12h-7z", "Instant payout", "Add a debit card to get your money in minutes (1% of the payout)."],
+                        instantOn
+                          ? ["M13 2L4 14h7l-1 8 9-12h-7z", "Instant payout on", "Get your money in minutes on your debit card, from Your money (1% of the payout)."]
+                          : ["M13 2L4 14h7l-1 8 9-12h-7z", "Instant payout", "Once your account is enabled, a button to pay out right away to your debit card shows up in Your money (1% of the payout)."],
                       ]
                   ).map(([d, b, t]) => (
                     <div key={b}>
@@ -994,6 +1000,25 @@ function MoneyCard({
         </div>
       </div>
 
+      {!instant && (
+        <div className="md-instant">
+          <span className="md-instant-ico" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+          </span>
+          <span className="min-w-0">
+            <b>
+              {es ? "Retiro instantáneo" : "Instant payout"}
+              <em className="md-soon">{es ? "Aún no habilitado" : "Not enabled yet"}</em>
+            </b>
+            <small>
+              {es
+                ? "Cuando tu cuenta esté habilitada para el retiro instantáneo, aquí te aparecerá el botón para retirar tu dinero al momento a tu tarjeta de débito (1% del retiro). Stripe lo habilita cuando tu cuenta lleva un tiempo cobrando."
+                : "Once your account is enabled for instant payouts, a button shows up here to pay your money out right away to your debit card (1% of the payout). Stripe enables it once your account has been taking payments for a while."}
+            </small>
+          </span>
+        </div>
+      )}
+
       <section className="md-sales p-card">
         <div className="md-sales-head">
           <h2>{es ? "Últimas ventas" : "Latest sales"}</h2>
@@ -1027,21 +1052,6 @@ function MoneyCard({
         )}
       </section>
 
-      {!instant && payments.length > 0 && (
-        <div className="md-instant">
-          <span className="md-instant-ico" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
-          </span>
-          <span>
-            <b>{es ? "Retiro instantáneo" : "Instant payout"}</b>
-            <small>
-              {es
-                ? "Tu dinero en minutos a tu tarjeta de débito, por 1% del retiro. Se activa cuando tu cuenta lleva un tiempo cobrando y tiene una tarjeta de débito en Cuenta y banco."
-                : "Your money in minutes to your debit card, for 1% of the payout. It turns on once your account has been taking payments for a while and has a debit card in Account and bank."}
-            </small>
-          </span>
-        </div>
-      )}
     </div>
   );
 }
